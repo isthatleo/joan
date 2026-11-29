@@ -400,7 +400,7 @@ Values below are references found in code. Set only what your deployment uses.
 | `OPENAI_API_KEY` | **Server-only** Copilot credential; first provider in the fallback chain. |
 | `OPENAI_MODEL` | Optional OpenAI model override; defaults to `gpt-4o-mini`. |
 | `NVIDIA_API_KEY` | **Server-only** fallback Copilot credential. |
-| `NVIDIA_MODEL` | Optional NVIDIA model override; defaults to `nvidia/nemotron-3-super-120b-a12b`. |
+| `NVIDIA_MODEL` | Optional NVIDIA model override; defaults to `nvidia/nemotron-3.5-lightning-30b-a3b`. |
 | `OPENROUTER_API_KEY` | **Server-only** fallback Copilot credential. |
 | `OPENROUTER_MODEL` | Optional OpenRouter model override; defaults to `openai/gpt-4o-mini`. |
 | `GROQ_API_KEY` | **Server-only** fallback Copilot credential. |

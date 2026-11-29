@@ -41,7 +41,7 @@ const COPILOT_PROVIDERS: CopilotProviderSpec[] = [
     name: "nvidia",
     apiKeyEnv: "NVIDIA_API_KEY",
     modelEnv: "NVIDIA_MODEL",
-    defaultModel: "nvidia/nemotron-3-super-120b-a12b",
+    defaultModel: "nvidia/nemotron-3.5-lightning-30b-a3b",
     baseURL: "https://integrate.api.nvidia.com/v1",
     tokenParam: "max_tokens",
     jsonObjectResponseFormat: true,
