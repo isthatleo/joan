@@ -625,6 +625,11 @@ async function createTenantSetupInvoice(input: {
   plan: CommercialPlanInput;
   quote: ProvisioningQuote;
   adminUserId?: string | null;
+  commercial?: {
+    agreementId?: string | null;
+    subscriptionId?: string | null;
+    quoteId?: string | null;
+  };
 }) {
   const now = new Date();
   const dueAt = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
@@ -642,6 +647,9 @@ async function createTenantSetupInvoice(input: {
   const [invoice] = await platformDb.insert(platformInvoices).values({
     tenantId: input.tenantId,
     planId: input.plan.id,
+    agreementId: input.commercial?.agreementId || null,
+    subscriptionId: input.commercial?.subscriptionId || null,
+    quoteId: input.commercial?.quoteId || null,
     invoiceNumber: invoiceNumber("SET"),
     status: "sent",
     currency: input.quote.setup.currency,
@@ -659,6 +667,9 @@ async function createTenantSetupInvoice(input: {
       planCode: input.plan.code,
       billingInterval: "implementation",
       setupItems: items,
+      agreementId: input.commercial?.agreementId || null,
+      subscriptionId: input.commercial?.subscriptionId || null,
+      quoteId: input.commercial?.quoteId || null,
     },
   }).returning();
 
@@ -691,6 +702,11 @@ export async function createTenantSubscriptionInvoice(input: {
   plan: CommercialPlanInput;
   quote: ProvisioningQuote;
   adminUserId?: string | null;
+  commercial?: {
+    agreementId?: string | null;
+    subscriptionId?: string | null;
+    quoteId?: string | null;
+  };
 }) {
   const access = input.quote.access;
   if (!access) return null;
@@ -704,6 +720,9 @@ export async function createTenantSubscriptionInvoice(input: {
   const [invoice] = await platformDb.insert(platformInvoices).values({
     tenantId: input.tenantId,
     planId: input.plan.id,
+    agreementId: input.commercial?.agreementId || null,
+    subscriptionId: input.commercial?.subscriptionId || null,
+    quoteId: input.commercial?.quoteId || null,
     invoiceNumber: invoiceNumber(access.interval === "perpetual" ? "LIC" : "SUB"),
     status: "sent",
     currency: access.currency,
@@ -730,6 +749,9 @@ export async function createTenantSubscriptionInvoice(input: {
       planCode: input.plan.code,
       billingInterval: access.interval,
       isRecurring: access.isRecurring,
+      agreementId: input.commercial?.agreementId || null,
+      subscriptionId: input.commercial?.subscriptionId || null,
+      quoteId: input.commercial?.quoteId || null,
     },
   }).returning();
 
@@ -766,6 +788,11 @@ export async function createProvisioningInvoices(input: {
   plan: CommercialPlanInput;
   quote: ProvisioningQuote;
   adminUserId?: string | null;
+  commercial?: {
+    agreementId?: string | null;
+    subscriptionId?: string | null;
+    quoteId?: string | null;
+  };
 }) {
   const setupInvoice = await createTenantSetupInvoice(input);
   const subscriptionInvoice = await createTenantSubscriptionInvoice(input);

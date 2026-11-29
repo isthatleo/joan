@@ -50,6 +50,8 @@ export const WORKFLOW_EVENTS = [
   "tenant.alert.critical",
   "tenant.broadcast.published",
   "tenant.audit.export.ready",
+  "tenant.purge.scheduled",
+  "tenant.purge.completed",
 ] as const;
 
 export type WorkflowEvent = (typeof WORKFLOW_EVENTS)[number];
@@ -276,6 +278,14 @@ const EVENT_GUIDANCE: Record<WorkflowEvent, { steps: string[]; note: string }> =
   "tenant.audit.export.ready": {
     steps: ["Sign in to open audit logs.", "Download the export.", "Store it according to your retention policy."],
     note: "Download links require an authenticated session with audit permissions.",
+  },
+  "tenant.purge.scheduled": {
+    steps: ["Review the workspace archive schedule.", "Export any records your organisation must retain.", "Contact support if the date needs to change."],
+    note: "This notice contains only workspace metadata and never includes patient information.",
+  },
+  "tenant.purge.completed": {
+    steps: ["Confirm the workspace purge with your administrator.", "Retain this message for your records.", "Contact support if you did not expect this action."],
+    note: "Credentials and patient data are never included in this message.",
   },
 };
 
@@ -1039,6 +1049,53 @@ function buildWorkflowEmailBase(input: WorkflowEmailInput): WorkflowEmail {
           ]),
           primaryCta: { label: "Open audit logs", url: tenantPath(input.slug, "/compliance/audit") },
           note: "Download links require an authenticated session with audit permissions.",
+        },
+      };
+
+    case "tenant.purge.scheduled":
+      return {
+        subject: `Workspace archive scheduled: ${input.tenantName || input.slug || "workspace"}`,
+        model: {
+          ...common,
+          event: input.event,
+          eyebrow: "Workspace lifecycle",
+          heading: "Workspace archive scheduled",
+          intro: "Your Joan workspace is scheduled for permanent removal. This notice contains workspace metadata only.",
+          icon: "alert",
+          tone: "warning",
+          badge: "Action required",
+          facts: facts([
+            ["Workspace", input.tenantName],
+            ["Workspace ID", input.slug],
+            ["Scheduled removal", d.purgeDate],
+            ["Support", d.supportContact],
+          ]),
+          steps: EVENT_GUIDANCE[input.event].steps,
+          primaryCta: { label: "Open workspace", url: tenantPath(input.slug, "/") },
+          note: EVENT_GUIDANCE[input.event].note,
+        },
+      };
+
+    case "tenant.purge.completed":
+      return {
+        subject: `Workspace archived: ${input.tenantName || input.slug || "workspace"}`,
+        model: {
+          ...common,
+          event: input.event,
+          eyebrow: "Workspace lifecycle",
+          heading: "Workspace removal complete",
+          intro: "The archived Joan workspace has been permanently removed from the platform.",
+          icon: "security",
+          tone: "info",
+          facts: facts([
+            ["Workspace", input.tenantName],
+            ["Workspace ID", input.slug],
+            ["Removed", d.purgeDate],
+            ["Support", d.supportContact],
+          ]),
+          steps: EVENT_GUIDANCE[input.event].steps,
+          primaryCta: { label: "Contact support", url: `${appUrl()}/support` },
+          note: EVENT_GUIDANCE[input.event].note,
         },
       };
   }

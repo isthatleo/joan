@@ -81,9 +81,24 @@ The live public pricing endpoint confirms the six-plan catalog with mandatory se
 | Teaching Hospital | 12000.00 | 1799.00 | 17990.00 | 32900.00 |
 | National Health System | 25000.00 | 3499.00 | 34990.00 | 139900.00 |
 
+## Result: commercial metadata and lifecycle parity
+
+The remaining parity gaps from the first audit are now implemented in Joan’s platform registry:
+
+- DPA acceptance and plan/module entitlement checks run server-side before a branch is created.
+- Authoritative `tenant_modules` rows are written at provisioning; registry metadata remains a compatibility fallback only.
+- The server-side module gate maps coarse Joan plan keys (`patients`, `laboratory`, `broadcasts`) to the Zyraos portal keys (`patientPortal`, `guardians`, `lab`, `messaging`).
+- Provisioning grants both `hospital_admin` and `owner` roles and records the `Administration` department and role IDs in tenant metadata.
+- Provisioning webhooks are HTTPS-only, domain-allowlisted, HMAC-signed, and derived from configurable platform settings.
+- Audit inserts persist request IP and user agent alongside sanitized metadata.
+- An agreement, quote snapshot, published document/version/event, signatory, and subscription are created before the two invoices; their identifiers are attached to invoice metadata and the billing statement.
+- Purge workers dispatch 30-day, 14-day, and 24-hour notices with dedupe keys written only after successful sends; confirmation recipients are captured before deletion.
+
+Because the platform registry uses `drizzle-orm/neon-http`, these writes use idempotent DDL plus best-effort compensation cleanup rather than a session transaction.
+
 ## Result: production smoke checks
 
-Current production deployment: `dpl_FgAZR39unQ9dgGjEq1CKv4J6y6qU`.
+Production deployment in this verification round: `dpl_AUTyVs9NErRMfyo4dgvVrHDHQHdV`.
 
 - `https://joanhealth.tech/login` → 404
 - `https://joanhealth.tech/master` → 200
@@ -102,9 +117,15 @@ Authenticated `joan-e2e` checks:
 - `/api/tenants/joan-e2e/invoices` → 200
 - `/api/tenant/joan-e2e/system/metrics` → 200
 
+## Verified account configuration
+
+- Resend domain `joanhealth.tech` is verified; receiving is enabled with MX `@` → `receive-euw1.forge.rmta.net` priority `10`.
+- Resend webhook `606a0626-99be-4336-8011-3d714223355e` is enabled for `email.received` at `https://joanhealth.tech/api/resend/email-received`.
+- Resend lifecycle events, three templates, and three automations are live; the temporary setup API keys were deleted.
+- The old Vercel Protection Bypass secret was revoked.
+
 ## Still requires account access
 
-- Resend Receiving MX/webhook setup and webhook signing secret.
-- Resend Automations creation via `npm run email:automations` or the Resend dashboard.
-- Live Resend log verification of the sender display name and invoice/provisioning templates.
+- Post-deploy verification that `RESEND_RECEIVING_WEBHOOK_SECRET` is active in Vercel Production.
+- Live Resend log verification of the sender display name and invoice/provisioning templates after the new deployment.
 - Live Neon console verification of branch metadata; no `NEON_API_KEY` is available in the local shell.

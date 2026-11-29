@@ -3,6 +3,7 @@ import { and, count, eq, ilike, isNull } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db, getTenantDb, platformDb } from "@/lib/db";
 import { roles, tenants, userRoles, users } from "@/lib/db/schema";
+import { tenantModuleAccessDenied } from "@/lib/tenant-module-gate";
 
 export type TenantAccess = {
   ok: boolean;
@@ -291,9 +292,23 @@ export async function getTenantAccess(request: NextRequest, rawSlug: string): Pr
     findUniqueActiveUserByEmail(await loadActiveUsersByEmail(email), email),
   ]);
   const activeRoles = activeUser ? await loadActiveUserRoleNames(activeUser.id) : [];
-  return resolveTenantAccess(rawSlug, activeUser, activeRoles, {
+  const access = await resolveTenantAccess(rawSlug, activeUser, activeRoles, {
     isSuperAdmin: Boolean(platformIdentity?.roles.includes("super_admin")),
   });
+  if (!access.ok || !access.tenant) return access;
+
+  // Authoritative server-side module gate. The signed tenant cookie is routing
+  // state only; this check uses the verified Better Auth session and registry.
+  const deniedModule = await tenantModuleAccessDenied({
+    tenantId: access.tenant.id,
+    roles: access.roles,
+    pathname: request.nextUrl.pathname,
+    metadata: access.tenant.metadata,
+    isSuperAdmin: access.isSuperAdmin,
+  }).catch(() => null);
+  if (deniedModule) return { ...denied(403, deniedModule), tenant: access.tenant };
+
+  return access;
 }
 
 export async function resolveTenantAccess(

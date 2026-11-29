@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { getTenantDbByUrl, platformDb } from "@/lib/db";
+import { user as authUser } from "@/lib/auth-schema";
 import {
   auditLogs,
   branches,
   departments,
   permissions,
+  platformSettings,
   provisioningRuns,
   rolePermissions,
   roles,
@@ -37,6 +39,16 @@ import {
 } from "@/lib/tenant-db/tenant-context";
 import { mergeUserSettings } from "@/lib/user-settings";
 import { sendPlatformWorkflowEmail, sendTenantWorkflowEmail } from "@/lib/email/notify";
+import {
+  cleanupProvisioningPlatformRows,
+  createCommercialChain,
+  ensureProvisioningMetadataSchema,
+  writeTenantModules,
+} from "@/lib/provisioning-metadata";
+import {
+  buildSignedProvisioningWebhook,
+  validateProvisioningWebhookUrl,
+} from "@/lib/provisioning-webhook";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,6 +69,8 @@ const provisionSchema = z.object({
   seedDepartments: z.array(z.string().trim().min(1).max(80)).default([]),
   departments: z.array(z.string().trim().min(1).max(80)).default([]),
   modules: z.array(z.string()).default([]),
+  /** Zyraos requires explicit data-processing-agreement acceptance. */
+  dpaAccepted: z.boolean().default(false),
   /** Optional because Zyraos permits onboarding-only provisioning. */
   billingInterval: z.string().trim().max(24).optional(),
 });
@@ -80,6 +94,7 @@ const DEFAULT_DEPARTMENTS = ["Reception", "General Medicine", "Pharmacy", "Labor
 
 const DEFAULT_ROLES = [
   "hospital_admin",
+  "owner",
   "doctor",
   "nurse",
   "lab_technician",
@@ -121,6 +136,7 @@ const ALL_PERMISSION_KEYS = PERMISSIONS.map(([key]) => key);
 
 const ROLE_PERMISSION_KEYS: Record<string, readonly string[]> = {
   hospital_admin: ALL_PERMISSION_KEYS,
+  owner: ALL_PERMISSION_KEYS,
   doctor: ["patients.read", "patients.update", "appointments.read", "appointments.update", "reports.read", "lab.read"],
   nurse: ["patients.read", "patients.update", "appointments.read", "staff.read"],
   lab_technician: ["patients.read", "lab.read", "lab.update", "reports.read"],
@@ -177,10 +193,51 @@ function publicError(error: unknown, stage: StageKey) {
   }
   const message = error instanceof Error ? error.message : "";
   const safe =
-    /^(Selected subscription plan|Tenant branch|Neon |Admin email|Tenant database branch|DATABASE_URL|BETTER_AUTH_SECRET|TENANT_DB_ENCRYPTION_KEY)/.test(
+    /^(Selected subscription plan|Tenant branch|Neon |Admin email|Tenant database branch|The data processing agreement|The ".+" plan does not include|DATABASE_URL|BETTER_AUTH_SECRET|TENANT_DB_ENCRYPTION_KEY)/.test(
       message,
     );
   return { message: safe ? message : `Provisioning failed at ${stage}`, details: undefined };
+}
+
+async function platformConfigValue(key: string): Promise<unknown> {
+  const direct = await platformDb.query.platformSettings
+    .findFirst({ where: eq(platformSettings.key, key) })
+    .catch(() => null);
+  if (direct?.value !== undefined && direct?.value !== null) return direct.value as unknown;
+
+  const platform = await platformDb.query.platformSettings
+    .findFirst({ where: eq(platformSettings.key, "platform") })
+    .catch(() => null);
+  const value = platform?.value;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const source = value as Record<string, any>;
+  return (
+    source[key] ??
+    source.tenantDefaults?.[key] ??
+    source.integrations?.[key] ??
+    source.provisioning?.[key]
+  );
+}
+
+async function platformFlag(key: string, fallback: boolean) {
+  const value = await platformConfigValue(key);
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") return /^(1|true|yes|on)$/i.test(value);
+  if (value && typeof value === "object") {
+    const source = value as Record<string, unknown>;
+    const candidate = source.enabled ?? source.value;
+    if (typeof candidate === "boolean") return candidate;
+    if (typeof candidate === "string") return /^(1|true|yes|on)$/i.test(candidate);
+  }
+  return fallback;
+}
+
+function requestMetadata(request: NextRequest) {
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return {
+    ipAddress: forwarded || request.headers.get("x-real-ip")?.trim() || null,
+    userAgent: request.headers.get("user-agent")?.trim().slice(0, 300) || null,
+  };
 }
 
 /** Email is advisory: a mail failure must never fail a provisioning run. */
@@ -233,18 +290,60 @@ async function deliverProvisioningWebhook(input: {
   invoices: { setup: string; subscription: string | null };
   database: Record<string, unknown>;
 }) {
-  const url = String(process.env.PROVISIONING_WEBHOOK_URL || "").trim();
+  const integrations = (await platformConfigValue("integrations")) as Record<string, unknown> | undefined;
+  const allowedRaw = await platformConfigValue("provisioningWebhookAllowedDomains");
+  const allowedDomains = Array.isArray(allowedRaw)
+    ? allowedRaw.map((value) => String(value))
+    : Array.isArray(integrations?.provisioningWebhookAllowedDomains)
+      ? (integrations?.provisioningWebhookAllowedDomains as unknown[]).map((value) => String(value))
+      : [];
+
+  let rawUrl = String(process.env.PROVISIONING_WEBHOOK_URL || "").trim();
+  if (!rawUrl) {
+    const configured = await platformConfigValue("provisioningWebhookUrl");
+    if (typeof configured === "string") rawUrl = configured.trim();
+    else if (configured && typeof configured === "object") {
+      const candidate = (configured as Record<string, unknown>).url;
+      if (typeof candidate === "string") rawUrl = candidate.trim();
+    }
+    if (!rawUrl && typeof integrations?.provisioningWebhookUrl === "string") {
+      rawUrl = integrations.provisioningWebhookUrl.trim();
+    }
+  }
+  const url = validateProvisioningWebhookUrl(rawUrl, allowedDomains);
   if (!url) return null;
+
+  const signingSecretRaw = await platformConfigValue("provisioningWebhookSigningSecret");
+  const signingSecret =
+    typeof signingSecretRaw === "string"
+      ? signingSecretRaw.trim()
+      : typeof integrations?.provisioningWebhookSigningSecret === "string"
+        ? integrations.provisioningWebhookSigningSecret.trim()
+        : "";
+  const signingEnabled =
+    (await platformFlag("provisioningWebhookSigningEnabled", true)) &&
+    integrations?.provisioningWebhookSigningEnabled !== false;
+  if (signingEnabled && !signingSecret) {
+    return { ok: false, error: "Webhook signing secret is not configured" };
+  }
+
+  const payload = {
+    id: crypto.randomUUID(),
+    event: "tenant.provisioned",
+    payload: input,
+    sentAt: new Date().toISOString(),
+  };
+  const signed = signingEnabled
+    ? buildSignedProvisioningWebhook(payload, signingSecret)
+    : { body: JSON.stringify(payload), headers: { "Content-Type": "application/json" } };
+
   try {
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: signed.headers,
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
-      body: JSON.stringify({
-        event: "tenant.provisioned",
-        ...input,
-      }),
+      body: signed.body,
     });
     return { ok: response.ok, error: response.ok ? undefined : `Webhook failed (${response.status})` };
   } catch {
@@ -275,6 +374,7 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json().catch(() => ({}));
+  const requestInfo = requestMetadata(request);
   const encoder = new TextEncoder();
   const chunks: string[] = [];
   const send = (event: string, data: any) => {
@@ -292,6 +392,10 @@ export async function POST(request: NextRequest) {
   let succeeded = false;
   let signedContext: string | null = null;
   let createdBranch: { projectId?: string; branchId?: string } | null = null;
+  let createdPlatformTenant = false;
+  let createdAuthUser = false;
+  let adminEmail = "";
+  let commercial: Awaited<ReturnType<typeof createCommercialChain>> | null = null;
 
   try {
     currentStage = "validate";
@@ -303,11 +407,43 @@ export async function POST(request: NextRequest) {
       contactEmail: parsedData.contactEmail.trim().toLowerCase(),
       country: parsedData.country || inferCountryFromCity(parsedData.city) || "",
     };
+    adminEmail = data.adminEmail;
     const selectedPlan = await resolveCommercialPlan(data.plan);
     if (!selectedPlan?.id || selectedPlan.isActive === false) {
       throw new Error("Selected subscription plan is unavailable.");
     }
     const quote = resolveProvisioningQuote(selectedPlan, data.billingInterval);
+
+    if (await platformFlag("requireDpaAcceptance", true)) {
+      if (!data.dpaAccepted) {
+        throw new Error("The data processing agreement must be accepted before provisioning a hospital.");
+      }
+    }
+    if (await platformFlag("enforceModuleEntitlements", true)) {
+      const entitled = new Set((selectedPlan.modules || []).map((module) => String(module).toLowerCase()));
+      if (entitled.size > 0) {
+        const disallowed = data.modules.filter((module) => !entitled.has(String(module).toLowerCase()));
+        if (disallowed.length > 0) {
+          throw new Error(
+            `The "${selectedPlan.name}" plan does not include: ${disallowed.join(", ")}. Choose a different plan or remove these modules.`,
+          );
+        }
+      }
+    }
+
+    // Zyraos verifies the operator identity against the master user table before
+    // creating any branch. Better Auth identity rows live on main here, so the
+    // same check prevents reusing a platform identity as a tenant owner.
+    const platformIdentity = await platformDb
+      .select({ id: authUser.id })
+      .from(authUser)
+      .where(eq(authUser.email, data.adminEmail))
+      .limit(1)
+      .catch(() => []);
+    if (platformIdentity.length > 0) {
+      throw new Error("Admin email is already in use on the platform.");
+    }
+
     stage("validate", "done", {
       plan: selectedPlan.name,
       billingInterval: quote.access?.interval || "onboarding-only",
@@ -330,6 +466,10 @@ export async function POST(request: NextRequest) {
     slug = await uniqueSlug(slugify(data.name));
     const tenantUrl = buildTenantUrl(slug);
     stage("slug", "done", { slug, baseSlug: slugify(data.name), tenantUrl });
+
+    // Idempotent platform-side tables for authoritative module state and the
+    // commercial agreement chain. This runs before any tenant branch is made.
+    await ensureProvisioningMetadataSchema();
 
     currentStage = "hospital";
     stage("hospital", "start");
@@ -360,6 +500,7 @@ export async function POST(request: NextRequest) {
         planCode: selectedPlan.code,
       },
     });
+    createdPlatformTenant = true;
     // The run references the tenant row, so it is created only after the
     // registry entry exists.
     await platformDb.insert(provisioningRuns).values({
@@ -423,6 +564,7 @@ export async function POST(request: NextRequest) {
       passwordHash,
       emailVerified: true,
     });
+    createdAuthUser = true;
 
     await branchDb.insert(userSettings).values({
       userId: adminUserId,
@@ -462,29 +604,66 @@ export async function POST(request: NextRequest) {
     );
     if (assignments.length) await branchDb.insert(rolePermissions).values(assignments);
     const adminRole = insertedRoles.find((role) => role.name === "hospital_admin");
+    const ownerRole = insertedRoles.find((role) => role.name === "owner");
     if (adminRole) await branchDb.insert(userRoles).values({ userId: adminUserId, roleId: adminRole.id });
-    stage("roles", "done", { count: insertedRoles.length, permissions: permissionRows.length });
+    if (ownerRole && ownerRole.id !== adminRole?.id) {
+      await branchDb.insert(userRoles).values({ userId: adminUserId, roleId: ownerRole.id });
+    }
+    stage("roles", "done", {
+      count: insertedRoles.length,
+      permissions: permissionRows.length,
+      ownerRoleId: ownerRole?.id || null,
+    });
 
     currentStage = "departments";
     stage("departments", "start");
     await platformDb.update(provisioningRuns).set({ stage: "departments" }).where(eq(provisioningRuns.id, runId));
-    const deptNames =
+    const requestedDepartments =
       data.seedDepartments.length > 0
         ? data.seedDepartments
         : data.departments.length > 0
           ? data.departments
           : DEFAULT_DEPARTMENTS;
-    await branchDb.insert(departments).values(deptNames.map((name) => ({ tenantId, name })));
+    const deptNames = Array.from(new Set([...requestedDepartments, "Administration"]));
+    const deptRows = await branchDb
+      .insert(departments)
+      .values(deptNames.map((name) => ({ tenantId, name })))
+      .returning();
+    const adminDepartment = deptRows.find((department) => department.name === "Administration");
+    if (adminDepartment || ownerRole) {
+      let metadataExpression = sql`jsonb_set(
+        coalesce(${tenants.metadata}, '{}'::jsonb),
+        '{adminDepartmentId}',
+        ${JSON.stringify(adminDepartment?.id || null)}::jsonb
+      )`;
+      if (ownerRole) {
+        metadataExpression = sql`jsonb_set(
+          ${metadataExpression},
+          '{ownerRoleId}',
+          ${JSON.stringify(ownerRole.id)}::jsonb
+        )`;
+      }
+      await platformDb
+        .update(tenants)
+        .set({ metadata: metadataExpression })
+        .where(eq(tenants.id, tenantId));
+    }
     await branchDb.insert(branches).values({
       tenantId,
       name: "Main Campus",
       address: data.address || null,
     });
-    stage("departments", "done", { count: deptNames.length, departments: deptNames });
+    stage("departments", "done", {
+      count: deptNames.length,
+      departments: deptNames,
+      adminDepartmentId: adminDepartment?.id || null,
+      ownerRoleId: ownerRole?.id || null,
+    });
 
     currentStage = "modules";
     stage("modules", "start");
     await platformDb.update(provisioningRuns).set({ stage: "modules" }).where(eq(provisioningRuns.id, runId));
+    const moduleRows = await writeTenantModules({ tenantId, modules: data.modules });
     await platformDb
       .update(tenants)
       .set({
@@ -494,11 +673,26 @@ export async function POST(request: NextRequest) {
         updatedAt: new Date(),
       })
       .where(eq(tenants.id, tenantId));
-    stage("modules", "done", { count: data.modules.length, modules: data.modules });
+    stage("modules", "done", {
+      count: data.modules.length,
+      modules: data.modules,
+      tracked: moduleRows.tracked,
+    });
 
     currentStage = "billing";
     stage("billing", "start");
     await platformDb.update(provisioningRuns).set({ stage: "billing" }).where(eq(provisioningRuns.id, runId));
+    commercial = await createCommercialChain({
+      tenantId,
+      tenantSlug: slug,
+      tenantName: data.name,
+      plan: selectedPlan,
+      quote,
+      adminName: data.adminFullName,
+      adminEmail: data.adminEmail,
+      portalUrl: buildTenantUrl(slug),
+      requestedBy: access.user?.fullName || access.user?.email || undefined,
+    });
     const { setupInvoice, subscriptionInvoice } = await createProvisioningInvoices({
       tenantId,
       tenantName: data.name,
@@ -506,6 +700,11 @@ export async function POST(request: NextRequest) {
       plan: selectedPlan,
       quote,
       adminUserId,
+      commercial: {
+        agreementId: commercial.agreementId,
+        subscriptionId: commercial.subscriptionId,
+        quoteId: commercial.quoteId,
+      },
     });
     const emailData = provisioningEmailData({
       tenantName: data.name,
@@ -520,6 +719,12 @@ export async function POST(request: NextRequest) {
       portalUrl: buildTenantUrl(slug),
       enabledModules: data.modules,
       departments: deptNames,
+      agreementNumber: commercial.agreementNumber,
+      contractNumber: commercial.contractNumber,
+      contractStatus: commercial.contractStatus,
+      signatoryName: commercial.signatoryName,
+      signatoryEmail: commercial.signatoryEmail,
+      signUrl: commercial.signUrl,
       runId,
       requestedBy: access.user?.fullName || access.user?.email || undefined,
       address: data.address,
@@ -537,6 +742,8 @@ export async function POST(request: NextRequest) {
       subscriptionAmount: subscriptionInvoice?.total || null,
       billingInterval: quote.access?.interval || "onboarding-only",
       status: setupInvoice.status,
+      agreementNumber: commercial.agreementNumber,
+      contractNumber: commercial.contractNumber,
     });
 
     const database = {
@@ -561,6 +768,7 @@ export async function POST(request: NextRequest) {
       action: "tenant.provisioned",
       entity: "tenant",
       entityId: tenantId,
+      ...requestInfo,
       metadata: {
         name: data.name,
         slug,
@@ -578,6 +786,23 @@ export async function POST(request: NextRequest) {
         departments: deptNames,
         isolationMode: "neon-branch",
         database,
+        request: requestInfo,
+        dpaAccepted: data.dpaAccepted,
+        adminDepartmentId: adminDepartment?.id || null,
+        ownerRoleId: ownerRole?.id || null,
+        commercial: {
+          planId: selectedPlan.id,
+          planCode: selectedPlan.code,
+          setupAmount: quote.setup.amount,
+          accessAmount: quote.access?.amount || null,
+          accessInterval: quote.access?.interval || null,
+          agreementId: commercial.agreementId,
+          agreementNumber: commercial.agreementNumber,
+          subscriptionId: commercial.subscriptionId,
+          quoteId: commercial.quoteId,
+          contractNumber: commercial.contractNumber,
+          contractStatus: commercial.contractStatus,
+        },
         billing: {
           currency: quote.setup.currency,
           setupInvoice: setupInvoice.invoiceNumber,
@@ -658,7 +883,8 @@ export async function POST(request: NextRequest) {
       action: "tenant.provisioning.handoff.delivered",
       entity: "tenant",
       entityId: tenantId,
-      metadata: { delivery, ok: handoffOk },
+      ...requestInfo,
+      metadata: { delivery, ok: handoffOk, request: requestInfo },
     });
     stage("handoff", "done", { ok: handoffOk, channels: delivery.length });
 
@@ -678,6 +904,7 @@ export async function POST(request: NextRequest) {
       action: "tenant.provisioning.invoices.sent",
       entity: "tenant",
       entityId: tenantId,
+      ...requestInfo,
       metadata: {
         recipient: data.contactEmail || data.adminEmail,
         currency: quote.setup.currency,
@@ -686,6 +913,7 @@ export async function POST(request: NextRequest) {
         provider: (invoiceMessage as any)?.provider || null,
         providerMessageId: (invoiceMessage as any)?.messageId || null,
         status: (invoiceMessage as any)?.ok ? "success" : "warning",
+        request: requestInfo,
       },
     });
     stage("invoice", "done", {
@@ -710,6 +938,8 @@ export async function POST(request: NextRequest) {
           subscriptionInvoiceId: subscriptionInvoice?.id || null,
           subscriptionInvoiceNumber: subscriptionInvoice?.invoiceNumber || null,
           billingInterval: quote.access?.interval || "onboarding-only",
+          agreementNumber: commercial?.agreementNumber || null,
+          contractNumber: commercial?.contractNumber || null,
           departments: deptNames,
           modules: data.modules,
           database,
@@ -780,7 +1010,33 @@ export async function POST(request: NextRequest) {
           action: "tenant.provisioning.cleanup",
           entity: "tenant_branch",
           entityId: tenantId,
-          metadata: { runId, stage: currentStage, cleanup },
+          ...requestInfo,
+          metadata: { runId, stage: currentStage, cleanup, request: requestInfo },
+        })
+        .catch(() => null);
+    }
+
+    if (createdPlatformTenant || createdAuthUser || commercial) {
+      const platformCleanup = await cleanupProvisioningPlatformRows({
+        tenantId,
+        adminEmail: createdAuthUser ? adminEmail : null,
+      })
+        .then(() => ({ attempted: true, removed: true }))
+        .catch((cleanupError) => ({
+          attempted: true,
+          removed: false,
+          message: `Platform cleanup failed: ${String(cleanupError?.message || cleanupError).slice(0, 120)}`,
+        }));
+      send("cleanup", { scope: "platform", ...platformCleanup });
+      await platformDb
+        .insert(auditLogs)
+        .values({
+          tenantId,
+          action: "tenant.provisioning.platform_rollback",
+          entity: "tenant",
+          entityId: tenantId,
+          ...requestInfo,
+          metadata: { runId, stage: currentStage, cleanup: platformCleanup },
         })
         .catch(() => null);
     }

@@ -170,6 +170,7 @@ function validateForm(form: any): Record<string, string> {
   if (!form.adminFullName || form.adminFullName.trim().length < 2) errors.adminFullName = "Admin full name is required.";
   if (!form.adminEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.adminEmail)) errors.adminEmail = "Enter a valid admin email.";
   if (!form.plan) errors.plan = "Select a plan.";
+  if (form.dpaAccepted !== true) errors.dpaAccepted = "Accept the data processing agreement to continue.";
   if (form.logoUrl && form.logoUrl.length > 0) {
     try { new URL(form.logoUrl); } catch { errors.logoUrl = "Logo URL is invalid."; }
   }
@@ -207,7 +208,7 @@ export default function TenantsPage() {
     name: "", contactEmail: "", contactPhone: "",
     address: "", city: "", country: "", timezone: "UTC",
     logoUrl: "", plan: DEFAULT_PLAN_CODE, billingInterval: "monthly",
-    adminEmail: "", adminFullName: "",
+    dpaAccepted: false, adminEmail: "", adminFullName: "",
     departments: [...DEFAULT_DEPTS],
     modules: [...DEFAULT_MODULES],
   });
@@ -328,13 +329,21 @@ export default function TenantsPage() {
   }, [plans, tenants]);
 
   const openWizard = () => {
+    const defaultPlan =
+      plans.find((plan) => plan.isActive) ||
+      plans.find((plan) => plan.code === DEFAULT_PLAN_CODE) ||
+      plans[0];
     setForm({
       name: "", contactEmail: "", contactPhone: "",
       address: "", city: "", country: "", timezone: "UTC",
-      logoUrl: "", plan: plans.find((plan) => plan.isActive)?.code || DEFAULT_PLAN_CODE,
+      logoUrl: "", plan: defaultPlan?.code || DEFAULT_PLAN_CODE,
       billingInterval: "monthly",
+      dpaAccepted: false,
       adminEmail: "", adminFullName: "",
-      departments: [...DEFAULT_DEPTS], modules: [...DEFAULT_MODULES],
+      departments: [...DEFAULT_DEPTS],
+      modules: Array.isArray(defaultPlan?.modules) && defaultPlan.modules.length > 0
+        ? [...defaultPlan.modules]
+        : [...DEFAULT_MODULES],
     });
     setStep(0);
     setProvisionResult(null);
@@ -356,6 +365,7 @@ export default function TenantsPage() {
         2: ["contactEmail"],
         4: ["logoUrl"],
         5: ["adminFullName", "adminEmail"],
+        8: ["dpaAccepted"],
       };
       const failingStep = Object.entries(stepFields).find(([, fields]) => fields.some(f => v[f]));
       if (failingStep) setStep(parseInt(failingStep[0], 10));
@@ -439,6 +449,7 @@ export default function TenantsPage() {
       logoUrl: input.logoUrl || "",
       plan: input.plan || DEFAULT_PLAN_CODE,
       billingInterval: input.billingInterval || "monthly",
+      dpaAccepted: input.dpaAccepted === true,
       adminEmail: input.adminEmail || "",
       adminFullName: input.adminFullName || "",
       departments: input.departments || input.seedDepartments || [...DEFAULT_DEPTS],
@@ -991,6 +1002,22 @@ export default function TenantsPage() {
                       <Row k="Admin" v={`${form.adminFullName} <${form.adminEmail}>`} />
                       <Row k="Departments" v={form.departments.join(", ")} />
                       <Row k="Modules" v={form.modules.join(", ")} />
+                      <label className="mt-4 flex items-start gap-3 rounded-lg border border-border bg-muted/30 p-3 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.dpaAccepted === true}
+                          onChange={(event) => setForm({ ...form, dpaAccepted: event.target.checked })}
+                          className="mt-0.5 size-4 accent-orange-500"
+                        />
+                        <span>
+                          <span className="block text-sm font-medium text-foreground">
+                            I accept the data processing agreement for this workspace.
+                          </span>
+                          {errors.dpaAccepted && (
+                            <span className="block text-xs text-red-700">{errors.dpaAccepted}</span>
+                          )}
+                        </span>
+                      </label>
                       {Object.keys(errors).length > 0 && (
                         <div className="mt-3 p-3 rounded-lg bg-red-50 border border-red-100 text-xs text-red-700">
                           Please fix the highlighted fields before provisioning.

@@ -37,6 +37,8 @@ const DEFAULT_SETTINGS = {
     requireTenant2fa: false,
     autoProvisionModules: true,
     allowTenantBranding: true,
+    requireDpaAcceptance: true,
+    enforceModuleEntitlements: true,
   },
   security: {
     requireSuperAdmin2fa: true,
@@ -75,6 +77,10 @@ const DEFAULT_SETTINGS = {
     rateLimitWindowSeconds: 60,
     webhookEnabled: false,
     webhookUrl: "",
+    provisioningWebhookUrl: "",
+    provisioningWebhookAllowedDomains: [] as string[],
+    provisioningWebhookSigningEnabled: true,
+    provisioningWebhookSigningSecret: "",
     publicApiEnabled: true,
   },
   maintenance: {

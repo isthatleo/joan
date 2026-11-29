@@ -18,6 +18,14 @@ import { buildRichEmail } from "./zyraos/templates";
 
 type WorkflowData = Record<string, any>;
 
+export type PurgeRecipient = {
+  email: string;
+  userId?: string;
+  name?: string;
+  allowRegistryContact?: boolean;
+  allowInactive?: boolean;
+};
+
 type TenantRecipient = {
   email: string;
   userId?: string;
@@ -344,6 +352,58 @@ export async function sendTenantWorkflowEmail(input: {
     to: input.to,
     event: input.event,
     data: input.data || {},
+  });
+}
+
+type PurgeEvent = Extract<WorkflowEvent, "tenant.purge.scheduled" | "tenant.purge.completed">;
+
+/**
+ * Archived workspaces are intentionally inactive, so purge notices use a
+ * dedicated path that still verifies the recipient on the tenant branch but
+ * does not require the workspace to be active.
+ */
+export async function sendPurgeWorkflowEmail(input: {
+  tenantId: string;
+  slug?: string;
+  to: PurgeRecipient;
+  event: PurgeEvent;
+  data: WorkflowData;
+}): Promise<SendResult> {
+  const tenantId = String(input.tenantId || "").trim();
+  const slug = String(input.slug || "").trim().toLowerCase();
+  const rows = await platformDb
+    .select({
+      id: tenants.id,
+      slug: tenants.slug,
+      name: tenants.name,
+      contactEmail: tenants.contactEmail,
+    })
+    .from(tenants)
+    .where(
+      tenantId && slug
+        ? and(eq(tenants.id, tenantId), eq(tenants.slug, slug))
+        : tenantId
+          ? eq(tenants.id, tenantId)
+          : eq(tenants.slug, slug),
+    )
+    .limit(2)
+    .catch(() => []);
+  if (rows.length !== 1) return { ok: false, error: "Tenant scope could not be resolved" };
+  return deliverTenantEmail({ tenant: rows[0], to: input.to, event: input.event, data: input.data });
+}
+
+/** Confirmation recipients were verified before the branch was removed. */
+export async function sendPostPurgeWorkflowEmail(input: {
+  tenant: { id: string; slug: string; name: string };
+  recipient: { email: string; name?: string };
+  data: WorkflowData;
+}): Promise<SendResult> {
+  return deliver({
+    event: "tenant.purge.completed",
+    recipientEmail: input.recipient.email,
+    recipientName: input.recipient.name || nameFromEmail(input.recipient.email),
+    tenant: input.tenant,
+    data: input.data,
   });
 }
 

@@ -60,6 +60,9 @@ const sampleData: Record<string, string | number> = {
   publishedAt: "2026-11-29T07:00:00Z",
   audience: "All patients",
   format: "CSV",
+  workspaceSlug: "joan-e2e",
+  purgeDate: "2026-12-30",
+  supportContact: "support@joanhealth.tech",
 };
 
 /** Every event must surface the facts its call site is expected to supply. */
@@ -104,6 +107,8 @@ const REQUIRED_FACTS: Record<WorkflowEvent, string[]> = {
   "tenant.alert.critical": ["Queue delay", "2026-11-29T11:00:00Z", "Outpatients"],
   "tenant.broadcast.published": ["2026-11-29T07:00:00Z", "All patients"],
   "tenant.audit.export.ready": ["Admin User", "CSV"],
+  "tenant.purge.scheduled": ["Joan E2E Test Hospital", "joan-e2e", "2026-12-30", "support@joanhealth.tech"],
+  "tenant.purge.completed": ["Joan E2E Test Hospital", "joan-e2e", "2026-12-30", "support@joanhealth.tech"],
 };
 
 test("the template audit covers every catalog event", () => {

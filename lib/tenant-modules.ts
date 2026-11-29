@@ -1,3 +1,32 @@
+/**
+ * Joan's seeded plans use coarse module keys while the Zyraos-style role gate
+ * uses portal-level keys. Keep these aliases server-side so entitlement checks
+ * work for both naming schemes without weakening an explicit `false` value.
+ */
+const MODULE_ALIASES: Record<string, readonly string[]> = {
+  patients: ["patients", "patientPortal", "guardians"],
+  patientportal: ["patients", "patientPortal"],
+  guardian: ["guardians", "patients"],
+  guardians: ["guardians", "patients"],
+  laboratory: ["lab", "laboratory"],
+  lab: ["lab", "laboratory"],
+  broadcasts: ["broadcasts", "messaging"],
+  messaging: ["broadcasts", "messaging"],
+  compliance: ["compliance", "reports", "analytics"],
+};
+
+/** Expands a configured key into every gate key it entitles. */
+export function expandModuleKeys(keys: readonly string[]): string[] {
+  const expanded = new Set<string>();
+  for (const raw of keys) {
+    const key = String(raw || "").trim();
+    if (!key) continue;
+    expanded.add(key);
+    for (const alias of MODULE_ALIASES[key.toLowerCase()] || []) expanded.add(alias);
+  }
+  return [...expanded];
+}
+
 export const DEFAULT_TENANT_MODULES: Record<string, boolean> = {
   appointments: true,
   pharmacy: true,
@@ -24,7 +53,8 @@ export function normalizeTenantModules(input: unknown): Record<string, boolean> 
   const source = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   const normalized: Record<string, boolean> = { ...DEFAULT_TENANT_MODULES };
   for (const [key, value] of Object.entries(source)) {
-    normalized[key] = value === true;
+    const enabled = value === true;
+    for (const alias of expandModuleKeys([key])) normalized[alias] = enabled;
   }
   return normalized;
 }

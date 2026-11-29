@@ -15,6 +15,7 @@ import {
   purgeTenantDatabase,
 } from "@/lib/tenant-db/provision";
 import { eq, desc, sql, and, isNotNull, isNull, lte } from "drizzle-orm";
+import { capturePurgeRecipients, sendPurgeConfirmation } from "@/lib/purge-notifications";
 
 function quoteIdentifier(identifier: string) {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(identifier)) {
@@ -340,10 +341,30 @@ export class TenantService {
 
     const tx = db;
     const [tenantRow] = await tx
-      .select({ id: tenants.id, slug: tenants.slug, metadata: tenants.metadata })
+      .select({
+        id: tenants.id,
+        slug: tenants.slug,
+        name: tenants.name,
+        metadata: tenants.metadata,
+        contactEmail: tenants.contactEmail,
+        adminUserId: tenants.adminUserId,
+        scheduledPurgeAt: tenants.scheduledPurgeAt,
+      })
       .from(tenants)
       .where(eq(tenants.id, id))
       .limit(1);
+
+    // Capture notification recipients before any registry or branch row is
+    // removed; confirmation mail never contains patient or credential data.
+    const purgeContacts = tenantRow
+      ? await capturePurgeRecipients({
+          tenantId: tenantRow.id,
+          slug: tenantRow.slug,
+          name: tenantRow.name,
+          contactEmail: tenantRow.contactEmail,
+          adminUserId: tenantRow.adminUserId,
+        }).catch(() => null)
+      : null;
 
     // Capture external cleanup details before the registry row is removed.
     const branchMetadata =
@@ -412,6 +433,15 @@ export class TenantService {
         deleted: false,
         message: `Neon branch delete failed: ${String(error?.message || error).slice(0, 120)}`,
       }));
+    }
+
+    if (purgeContacts && purgeContacts.recipients.length > 0) {
+      const confirmations = await sendPurgeConfirmation({
+        tenant: purgeContacts.tenant,
+        recipients: purgeContacts.recipients,
+        purgeDate: tenantRow?.scheduledPurgeAt?.toISOString() || new Date().toISOString(),
+      }).catch(() => []);
+      cleanup.notifications = confirmations;
     }
 
     console.log(`Tenant deletion completed successfully for tenant ID: ${id}`);

@@ -603,6 +603,8 @@ export const auditLogs = pgTable("audit_logs", {
   entity: text("entity"),
   entityId: uuid("entity_id"),
   metadata: jsonb("metadata"),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => ({
   auditUserIdx: index("audit_user_idx").on(table.userId),
@@ -730,6 +732,100 @@ export const platformSettings = pgTable("platform_settings", {
   updatedBy: uuid("updated_by"),
 });
 
+/** Authoritative per-tenant module state. Registry-only metadata is kept for
+ *  backwards compatibility, but server-side gates read these rows. */
+export const tenantModules = pgTable("tenant_modules", {
+  ...baseColumns,
+  tenantId: uuid("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  moduleKey: text("module_key").notNull(),
+  moduleName: text("module_name").notNull(),
+  isEnabled: boolean("is_enabled").default(true).notNull(),
+}, (table) => ({
+  tenantModuleUniqueIdx: uniqueIndex("tenant_modules_tenant_key_idx").on(table.tenantId, table.moduleKey),
+  tenantModuleTenantIdx: index("tenant_modules_tenant_idx").on(table.tenantId),
+}));
+
+/** Commercial lifecycle records shared by the platform registry and invoices. */
+export const commercialAgreements = pgTable("commercial_agreements", {
+  ...baseColumns,
+  tenantId: uuid("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  planId: uuid("plan_id").references(() => subscriptionPlans.id),
+  agreementNumber: text("agreement_number").unique().notNull(),
+  status: text("status").default("awaiting_signature").notNull(),
+  currency: text("currency").default("USD").notNull(),
+  values: jsonb("values").default({}).notNull(),
+  metadata: jsonb("metadata").default({}).notNull(),
+  signedAt: timestamp("signed_at"),
+}, (table) => ({
+  commercialAgreementTenantIdx: index("commercial_agreement_tenant_idx").on(table.tenantId),
+}));
+
+export const subscriptions = pgTable("subscriptions", {
+  ...baseColumns,
+  tenantId: uuid("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  planId: uuid("plan_id").references(() => subscriptionPlans.id),
+  agreementId: uuid("agreement_id").references(() => commercialAgreements.id),
+  status: text("status").default("active").notNull(),
+  billingInterval: text("billing_interval"),
+  currentPeriodStart: timestamp("current_period_start"),
+  currentPeriodEnd: timestamp("current_period_end"),
+  metadata: jsonb("metadata").default({}).notNull(),
+}, (table) => ({
+  subscriptionTenantIdx: index("subscription_tenant_idx").on(table.tenantId),
+}));
+
+export const commercialSnapshots = pgTable("commercial_snapshots", {
+  ...baseColumns,
+  agreementId: uuid("agreement_id").references(() => commercialAgreements.id, { onDelete: "cascade" }).notNull(),
+  snapshotKey: text("snapshot_key").notNull(),
+  payload: jsonb("payload").default({}).notNull(),
+}, (table) => ({
+  commercialSnapshotAgreementIdx: index("commercial_snapshot_agreement_idx").on(table.agreementId),
+}));
+
+export const commercialDocuments = pgTable("commercial_documents", {
+  ...baseColumns,
+  agreementId: uuid("agreement_id").references(() => commercialAgreements.id, { onDelete: "cascade" }).notNull(),
+  documentType: text("document_type").notNull(),
+  title: text("title").notNull(),
+  status: text("status").default("published").notNull(),
+  storageKey: text("storage_key"),
+  metadata: jsonb("metadata").default({}).notNull(),
+}, (table) => ({
+  commercialDocumentAgreementIdx: index("commercial_document_agreement_idx").on(table.agreementId),
+}));
+
+export const commercialDocumentVersions = pgTable("commercial_document_versions", {
+  ...baseColumns,
+  documentId: uuid("document_id").references(() => commercialDocuments.id, { onDelete: "cascade" }).notNull(),
+  version: text("version").notNull(),
+  contentHash: text("content_hash").notNull(),
+  metadata: jsonb("metadata").default({}).notNull(),
+}, (table) => ({
+  commercialDocumentVersionDocIdx: index("commercial_document_version_doc_idx").on(table.documentId),
+}));
+
+export const commercialDocumentEvents = pgTable("commercial_document_events", {
+  ...baseColumns,
+  documentId: uuid("document_id").references(() => commercialDocuments.id, { onDelete: "cascade" }).notNull(),
+  eventType: text("event_type").notNull(),
+  metadata: jsonb("metadata").default({}).notNull(),
+}, (table) => ({
+  commercialDocumentEventDocIdx: index("commercial_document_event_doc_idx").on(table.documentId),
+}));
+
+export const contractSignatories = pgTable("contract_signatories", {
+  ...baseColumns,
+  agreementId: uuid("agreement_id").references(() => commercialAgreements.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  role: text("role").default("workspace_administrator").notNull(),
+  status: text("status").default("awaiting_signature").notNull(),
+  signedAt: timestamp("signed_at"),
+}, (table) => ({
+  contractSignatoryAgreementIdx: index("contract_signatory_agreement_idx").on(table.agreementId),
+}));
+
 export const subscriptionPlans = pgTable("subscription_plans", {
   ...baseColumns,
   name: text("name").notNull(),
@@ -805,6 +901,9 @@ export const platformInvoices = pgTable("platform_invoices", {
   ...baseColumns,
   tenantId: uuid("tenant_id").references(() => tenants.id),
   planId: uuid("plan_id").references(() => subscriptionPlans.id),
+  agreementId: uuid("agreement_id"),
+  subscriptionId: uuid("subscription_id"),
+  quoteId: text("quote_id"),
   invoiceNumber: text("invoice_number").unique().notNull(),
   status: text("status").default("draft").notNull(),
   currency: text("currency").default("USD").notNull(),

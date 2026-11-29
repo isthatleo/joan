@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { TenantService } from "@/lib/services/tenant.service";
+import { sendPurgeReminders } from "@/lib/purge-notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +27,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const notices = await sendPurgeReminders().catch(() => ({
+    ranAt: new Date().toISOString(),
+    candidates: 0,
+    notices: [],
+    error: "Reminder dispatch failed",
+  }));
   const service = new TenantService();
-  return NextResponse.json(await service.purgeDueTenants(50));
+  return NextResponse.json({ ...(await service.purgeDueTenants(50)), notices });
 }
 
 export async function GET(req: NextRequest) {

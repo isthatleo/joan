@@ -410,6 +410,10 @@ function SectionRenderer({
           <NumberField label="Rate Limit Requests" value={settings.integrations.rateLimitRequests} onChange={(value) => updateSection("integrations", { rateLimitRequests: value })} />
           <NumberField label="Rate Limit Window Seconds" value={settings.integrations.rateLimitWindowSeconds} onChange={(value) => updateSection("integrations", { rateLimitWindowSeconds: value })} />
           <TextField label="Webhook URL" value={settings.integrations.webhookUrl} onChange={(value) => updateSection("integrations", { webhookUrl: value })} />
+          <TextField label="Provisioning Webhook URL" value={settings.integrations.provisioningWebhookUrl || ""} onChange={(value) => updateSection("integrations", { provisioningWebhookUrl: value })} />
+          <TextArea label="Allowed Webhook Domains (one per line)" value={(settings.integrations.provisioningWebhookAllowedDomains || []).join("\n")} onChange={(value) => updateSection("integrations", { provisioningWebhookAllowedDomains: value.split(/\r?\n/).map((domain) => domain.trim()).filter(Boolean) })} />
+          <TextField label="Provisioning Webhook Signing Secret" value={settings.integrations.provisioningWebhookSigningSecret || ""} onChange={(value) => updateSection("integrations", { provisioningWebhookSigningSecret: value })} />
+          <ToggleRow title="Sign provisioning webhooks" description="HMAC-sign provisioning webhook payloads with the configured secret." checked={settings.integrations.provisioningWebhookSigningEnabled !== false} onChange={(value) => updateSection("integrations", { provisioningWebhookSigningEnabled: value })} />
         </Grid>
       );
     case "maintenance":
