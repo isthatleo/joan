@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PatientService } from "@/lib/services/patient.service";
-import { resolvePermissions, can } from "@/lib/auth/permission-engine";
+import { resolvePermissions, canAny } from "@/lib/auth/permission-engine";
 import { auth } from "@/lib/auth/config";
 import { resolveActiveAppUserFromSession } from "@/lib/api/tenant-access";
 import { getPlanLimitWarningResponse } from "@/lib/tenant-plan-usage";
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     if (!appUser) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const permissions = await resolvePermissions(appUser.id);
-    if (!can(permissions, "patient.read")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!canAny(permissions, ["patient.read", "patients.read"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const tenantId = resolvePatientTenantId(appUser);
     if (!tenantId) return NextResponse.json({ error: "No tenant context" }, { status: 400 });
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     if (!appUser) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const permissions = await resolvePermissions(appUser.id);
-    if (!can(permissions, "patient.write")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!canAny(permissions, ["patient.write", "patients.update"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const tenantId = resolvePatientTenantId(appUser);
     if (!tenantId) {

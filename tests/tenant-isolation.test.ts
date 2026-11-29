@@ -90,6 +90,8 @@ test("tenant-scoped permissions require a verified matching tenant while can() s
 
   // Existing callers keep the old behavior.
   assert.equal(permissionEngine.can(permissions, "patient.read"), true);
+  assert.equal(permissionEngine.canAny(new Map([["patients.read", "tenant"]]), ["patient.read", "patients.read"]), true);
+  assert.equal(permissionEngine.canAny(new Map([["patients.read", "tenant"]]), ["patient.read"]), false);
 
   assert.equal(permissionEngine.canWithTenant(permissions, "patient.read", "tenant-a", { tenantId: "tenant-a" }), true);
   assert.equal(permissionEngine.canWithTenant(permissions, "patient.read", "tenant-a", { tenantId: "tenant-b" }), false);

@@ -86,6 +86,18 @@ export function can(
 }
 
 /**
+ * Tenant seeding uses plural resource keys (`patients.read`) while older routes
+ * used singular keys (`patient.read`). Check both without weakening scopes.
+ */
+export function canAny(
+  permissions: Map<string, string>,
+  required: readonly string[],
+  context?: PermissionContext
+) {
+  return required.some((key) => can(permissions, key, context));
+}
+
+/**
  * Stricter, tenant-aware check. `context.tenantId` must be the tenant id already
  * verified by the server for this request — do not pass a query/body value. A
  * `"tenant"`-scoped permission only passes when it matches that verified tenant.

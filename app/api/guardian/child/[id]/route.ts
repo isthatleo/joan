@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GuardianService } from "@/lib/services/guardian.service";
-import { resolvePermissions, can } from "@/lib/auth/permission-engine";
+import { resolvePermissions, canAny } from "@/lib/auth/permission-engine";
 import { auth } from "@/lib/auth/config";
 import { resolveActiveAppUserFromSession } from "@/lib/api/tenant-access";
 import { db } from "@/lib/db";
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const isOwner = relationship.length > 0;
 
     const permissions = await resolvePermissions(appUser.id);
-    if (!can(permissions, "patient.read.own_child", { isOwner })) {
+    if (!isOwner || !canAny(permissions, ["patient.read.own_child", "patient.read", "patients.read"], { isOwner })) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

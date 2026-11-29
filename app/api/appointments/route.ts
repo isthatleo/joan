@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AppointmentService } from "@/lib/services/appointment.service";
-import { resolvePermissions, can } from "@/lib/auth/permission-engine";
+import { resolvePermissions, canAny } from "@/lib/auth/permission-engine";
 import { auth } from "@/lib/auth/config";
 import { resolveActiveAppUserFromSession } from "@/lib/api/tenant-access";
 
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     if (!appUser) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const permissions = await resolvePermissions(appUser.id);
-    if (!can(permissions, "appointment.read")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!canAny(permissions, ["appointment.read", "appointments.read"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const tenantId = resolveAppointmentTenantId(appUser);
     if (!tenantId) return NextResponse.json({ error: "No tenant context" }, { status: 400 });
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     if (!appUser) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const permissions = await resolvePermissions(appUser.id);
-    if (!can(permissions, "appointment.write")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!canAny(permissions, ["appointment.write", "appointments.update"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const tenantId = resolveAppointmentTenantId(appUser);
     if (!tenantId) return NextResponse.json({ error: "No tenant context" }, { status: 400 });
