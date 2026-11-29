@@ -2,9 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { AppointmentService } from "@/lib/services/appointment.service";
 import { resolvePermissions, can } from "@/lib/auth/permission-engine";
 import { auth } from "@/lib/auth/config";
-import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { resolveActiveAppUserFromSession } from "@/lib/api/tenant-access";
 
 const service = new AppointmentService();
 
@@ -21,14 +19,13 @@ export async function GET(request: NextRequest) {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const permissions = await resolvePermissions(session.user.id);
+    const appUser = await resolveActiveAppUserFromSession(session);
+    if (!appUser) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const permissions = await resolvePermissions(appUser.id);
     if (!can(permissions, "appointment.read")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    const profile = await db.query.users.findFirst({
-      where: eq(users.email, session.user.email),
-      columns: { tenantId: true },
-    });
-    const tenantId = resolveAppointmentTenantId(profile);
+    const tenantId = resolveAppointmentTenantId(appUser);
     if (!tenantId) return NextResponse.json({ error: "No tenant context" }, { status: 400 });
 
     const appointments = await service.getAppointmentsByTenant(tenantId);
@@ -43,14 +40,13 @@ export async function POST(request: NextRequest) {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const permissions = await resolvePermissions(session.user.id);
+    const appUser = await resolveActiveAppUserFromSession(session);
+    if (!appUser) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const permissions = await resolvePermissions(appUser.id);
     if (!can(permissions, "appointment.write")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    const profile = await db.query.users.findFirst({
-      where: eq(users.email, session.user.email),
-      columns: { tenantId: true },
-    });
-    const tenantId = resolveAppointmentTenantId(profile);
+    const tenantId = resolveAppointmentTenantId(appUser);
     if (!tenantId) return NextResponse.json({ error: "No tenant context" }, { status: 400 });
 
     const data = await request.json();

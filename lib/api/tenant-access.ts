@@ -99,6 +99,18 @@ export async function loadActiveUsersByEmail(email: string): Promise<Array<typeo
   }).catch(() => []);
 }
 
+/**
+ * Better Auth identity ids and tenant app-user ids are deliberately different.
+ * Routes that authorize tenant-owned data must resolve the app user from the
+ * verified session email on the active branch, then use that id for roles and
+ * permission lookups.
+ */
+export async function resolveActiveAppUserFromSession(session: SessionLike) {
+  if (!hasVerifiedSession(session)) return null;
+  const email = normalizeEmail(session?.user?.email);
+  return findUniqueActiveUserByEmail(await loadActiveUsersByEmail(email), email);
+}
+
 export async function loadPlatformUserRoleNames(userId: string) {
   const assigned = await platformDb
     .select({ name: roles.name })

@@ -2,10 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { PatientService } from "@/lib/services/patient.service";
 import { resolvePermissions, can } from "@/lib/auth/permission-engine";
 import { auth } from "@/lib/auth/config";
-import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
-import { ilike } from "drizzle-orm";
-import { findUniqueActiveUserByEmail } from "@/lib/api/tenant-access";
+import { resolveActiveAppUserFromSession } from "@/lib/api/tenant-access";
 import { getPlanLimitWarningResponse } from "@/lib/tenant-plan-usage";
 
 const service = new PatientService();
@@ -19,24 +16,18 @@ export function resolvePatientTenantId(appUser: { tenantId?: string | null; role
   return appUser?.tenantId?.toString() || null;
 }
 
-async function resolvePatientCaller(email: string) {
-  const candidates = await db.query.users.findMany({
-    where: ilike(users.email, email),
-    columns: { id: true, email: true, tenantId: true, role: true, isActive: true, deletedAt: true },
-  });
-  return findUniqueActiveUserByEmail(candidates, email);
-}
-
 export async function GET(request: NextRequest) {
   try {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const permissions = await resolvePermissions(session.user.id);
+    const appUser = await resolveActiveAppUserFromSession(session);
+    if (!appUser) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const permissions = await resolvePermissions(appUser.id);
     if (!can(permissions, "patient.read")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    const profile = await resolvePatientCaller(session.user.email);
-    const tenantId = resolvePatientTenantId(profile);
+    const tenantId = resolvePatientTenantId(appUser);
     if (!tenantId) return NextResponse.json({ error: "No tenant context" }, { status: 400 });
 
     const patients = await service.getPatientsByTenant(tenantId);
@@ -51,11 +42,13 @@ export async function POST(request: NextRequest) {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const permissions = await resolvePermissions(session.user.id);
+    const appUser = await resolveActiveAppUserFromSession(session);
+    if (!appUser) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const permissions = await resolvePermissions(appUser.id);
     if (!can(permissions, "patient.write")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    const profile = await resolvePatientCaller(session.user.email);
-    const tenantId = resolvePatientTenantId(profile);
+    const tenantId = resolvePatientTenantId(appUser);
     if (!tenantId) {
       return NextResponse.json({ error: "No tenant context" }, { status: 400 });
     }

@@ -1,19 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolvePermissions, can } from "@/lib/auth/permission-engine";
 import { auth } from "@/lib/auth/config";
+import { resolveActiveAppUserFromSession } from "@/lib/api/tenant-access";
 import { db } from "@/lib/db";
-import { tenantSettings, users } from "@/lib/db/schema";
+import { tenantSettings } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
 
 const QUALITY_KEY = "pharmacy_quality_records";
-
-async function resolveTenantId(user: { id: string; email: string }) {
-  const profile = await db.query.users.findFirst({
-    where: eq(users.email, user.email),
-    columns: { tenantId: true },
-  });
-  return profile?.tenantId || null;
-}
 
 function normalizeRecords(value: unknown): any[] {
   return Array.isArray(value) ? value : [];
@@ -24,10 +17,13 @@ export async function GET(request: NextRequest) {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const permissions = await resolvePermissions(session.user.id);
+    const appUser = await resolveActiveAppUserFromSession(session);
+    if (!appUser) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const permissions = await resolvePermissions(appUser.id);
     if (!can(permissions, "pharmacy.quality.read")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    const tenantId = await resolveTenantId(session.user);
+    const tenantId = appUser.tenantId?.toString() || null;
     if (!tenantId) return NextResponse.json({ error: "No tenant context" }, { status: 400 });
 
     const { searchParams } = new URL(request.url);
@@ -58,10 +54,13 @@ export async function POST(request: NextRequest) {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const permissions = await resolvePermissions(session.user.id);
+    const appUser = await resolveActiveAppUserFromSession(session);
+    if (!appUser) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const permissions = await resolvePermissions(appUser.id);
     if (!can(permissions, "pharmacy.quality.write")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    const tenantId = await resolveTenantId(session.user);
+    const tenantId = appUser.tenantId?.toString() || null;
     if (!tenantId) return NextResponse.json({ error: "No tenant context" }, { status: 400 });
 
     const data = await request.json();
@@ -73,14 +72,14 @@ export async function POST(request: NextRequest) {
       ...data,
       id: data.id || crypto.randomUUID(),
       tenantId,
-      testedBy: session.user.id,
+      testedBy: appUser.id,
       createdAt: new Date().toISOString(),
     };
     const nextRecords = [record, ...normalizeRecords(existing?.value)];
     if (existing) {
-      await db.update(tenantSettings).set({ value: nextRecords, updatedAt: new Date(), updatedBy: session.user.id }).where(eq(tenantSettings.id, existing.id));
+      await db.update(tenantSettings).set({ value: nextRecords, updatedAt: new Date(), updatedBy: appUser.id }).where(eq(tenantSettings.id, existing.id));
     } else {
-      await db.insert(tenantSettings).values({ tenantId, key: QUALITY_KEY, value: nextRecords, updatedBy: session.user.id });
+      await db.insert(tenantSettings).values({ tenantId, key: QUALITY_KEY, value: nextRecords, updatedBy: appUser.id });
     }
 
     return NextResponse.json(record);
