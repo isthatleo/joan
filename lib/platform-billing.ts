@@ -5,7 +5,6 @@ import { platformDb } from "@/lib/db";
 import { loadPlatformIdentityByEmail, loadPlatformSession } from "@/lib/api/tenant-access";
 import {
   auditLogs,
-  emailSendLog,
   notifications,
   platformInvoices,
   roles,
@@ -14,7 +13,7 @@ import {
   userRoles,
   users,
 } from "@/lib/db/schema";
-import { sendEmail } from "@/lib/email/send-email";
+import { sendPlatformInvoiceWorkflowEmail, sendTenantWorkflowEmail } from "@/lib/email/notify";
 
 export const DEFAULT_SUBSCRIPTION_PLANS = [
   {
@@ -466,37 +465,19 @@ export async function createTenantSubscriptionInvoice(input: {
   }
 
   if (input.billingEmail) {
-    const emailResult = await sendEmail({
-      to: input.billingEmail,
-      subject: `Subscription invoice ${invoice.invoiceNumber}`,
-      tenantSlug: input.tenantSlug,
-      template: {
-        variant: "invoice",
-        brandName: input.tenantName,
-        heading: `Invoice ${invoice.invoiceNumber}`,
-        body: `Your ${input.plan.name} subscription invoice has been issued and is due ${dueAt.toLocaleDateString()}.`,
-        statusLabel: invoice.status,
-        summary: [
-          { label: "Plan", value: input.plan.name },
-          { label: "Total", value: `${input.plan.currency} ${amount}` },
-          { label: "Due date", value: dueAt.toLocaleDateString() },
-        ],
-        items: [
-          { label: `${input.plan.name} monthly subscription`, value: `${input.plan.currency} ${amount}` },
-        ],
+    // Authoritative tenant scope from the invoice itself, never a client header.
+    await sendTenantWorkflowEmail({
+      tenantId: input.tenantId,
+      slug: input.tenantSlug,
+      to: { email: input.billingEmail, name: input.tenantName, allowRegistryContact: true },
+      event: "tenant.invoice.created",
+      data: {
+        invoiceNumber: invoice.invoiceNumber,
+        amount: `${input.plan.currency} ${amount}`,
+        dueDate: dueAt.toLocaleDateString(),
+        plan: input.plan.name,
       },
     }).catch(() => null);
-
-    if (!emailResult?.ok) {
-      await platformDb.insert(emailSendLog).values({
-        tenantId: input.tenantId,
-        toAddress: input.billingEmail,
-        subject: `Subscription invoice ${invoice.invoiceNumber}`,
-        provider: "platform",
-        status: "queued",
-        metadata: { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, total: amount, reason: "provider_unavailable" },
-      } as any).catch(() => null);
-    }
   }
 
   return invoice;
@@ -577,36 +558,19 @@ export async function createPlatformInvoice(input: {
     }).catch(() => null);
   }
 
-  if (input.billingEmail) {
-    const emailResult = await sendEmail({
-      to: input.billingEmail,
-      subject: `Platform invoice ${invoice.invoiceNumber}`,
-      tenantSlug: input.tenantSlug,
-      template: {
-        variant: "invoice",
-        brandName: input.tenantName,
-        heading: `Invoice ${invoice.invoiceNumber}`,
-        body: input.notes || "A new platform invoice has been issued for your tenant account.",
-        statusLabel: invoice.status,
-        summary: [
-          { label: "Tenant", value: input.tenantName },
-          { label: "Total", value: `${input.currency} ${total.toFixed(2)}` },
-          { label: "Due date", value: input.dueAt.toLocaleDateString() },
-        ],
-        items: lineItems.map((item) => ({ label: item.description, value: `${input.currency} ${item.total}` })),
+  if (input.billingEmail || adminUser?.id) {
+    await sendPlatformInvoiceWorkflowEmail({
+      tenantId: input.tenantId,
+      slug: input.tenantSlug,
+      billingEmail: input.billingEmail,
+      userId: adminUser?.id,
+      event: "platform.invoice.created",
+      data: {
+        invoiceNumber: invoice.invoiceNumber,
+        amount: `${input.currency} ${total.toFixed(2)}`,
+        dueDate: input.dueAt.toLocaleDateString(),
       },
     }).catch(() => null);
-
-    if (!emailResult?.ok) {
-      await platformDb.insert(emailSendLog).values({
-        tenantId: input.tenantId,
-        toAddress: input.billingEmail,
-        subject: `Platform invoice ${invoice.invoiceNumber}`,
-        provider: "platform",
-        status: "queued",
-        metadata: { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, total: total.toFixed(2), reason: "provider_unavailable" },
-      } as any).catch(() => null);
-    }
   }
 
   await auditPlatformBilling(input.createdBy, "platform_invoice.created", invoice.id, { invoiceNumber, tenantId: input.tenantId, total });

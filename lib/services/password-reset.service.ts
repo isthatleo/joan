@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { passwordResets, users } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
 import { OTPService } from "./otp.service";
+import { sendTenantWorkflowEmail } from "@/lib/email/notify";
 import crypto from "crypto";
 
 const otpService = new OTPService();
@@ -29,6 +30,20 @@ export class PasswordResetService {
         expiresAt,
       })
       .returning();
+
+    // Notify without including the reset token, OTP, or any credential.
+    const user = await db.query.users.findFirst({
+      where: and(eq(users.id, userId), eq(users.tenantId, tenantId)),
+      columns: { email: true, fullName: true },
+    }).catch(() => null);
+    if (user?.email) {
+      await sendTenantWorkflowEmail({
+        tenantId,
+        to: { email: user.email, name: user.fullName || undefined, userId },
+        event: "tenant.password_reset_requested",
+        data: { requestedAt: new Date().toISOString(), expiresIn: "24 hours" },
+      }).catch(() => null);
+    }
 
     return result[0];
   }

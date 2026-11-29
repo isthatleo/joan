@@ -13,6 +13,7 @@ import {
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getPatientBillingStatus, syncPatientCareInvoice } from "@/lib/billing/patient-ledger";
 import { getEligiblePatientIdsForTenant } from "@/lib/patient-access";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 
 export type SupplierRecord = {
   id: string;
@@ -487,6 +488,18 @@ export async function createPrescriptionRecord(tenantId: string, actorId: string
     message: `Prescription ${created.id.slice(-6)} is now available in the pharmacy queue.`,
     metadata: { prescriptionId: created.id },
   });
+
+  if (created.patientId) {
+    await sendTenantPatientWorkflowEmail({
+      tenantId,
+      patientId: created.patientId,
+      event: "tenant.prescription.issued",
+      data: {
+        issuedAt: (created.prescribedAt || new Date()).toISOString(),
+        reference: created.id,
+      },
+    }).catch(() => null);
+  }
 
   return getPrescriptionById(tenantId, created.id);
 }

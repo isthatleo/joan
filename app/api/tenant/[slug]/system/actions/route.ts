@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { auditLogs, systemAlerts, systemMetrics, users } from "@/lib/db/schema";
 import { getTenantAccess, tenantAccessResponse } from "@/lib/api/tenant-access";
 import { getTenantSystemSettings } from "@/lib/tenant-system-settings";
-import { sendTenantRuntimeEmail } from "@/lib/integrations/runtime";
+import { sendTenantRoleWorkflowEmail } from "@/lib/email/notify";
 
 function usageStatus(value: number, threshold: number) {
   if (value >= threshold) return "critical";
@@ -106,14 +106,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
       const [webhookResult, emailResult] = await Promise.all([
         webhook(settings.alertWebhook, { tenant: access.tenant.slug, alert, settings: { healthAlertsEnabled: settings.healthAlertsEnabled } }),
-        settings.alertEmail
-          ? sendTenantRuntimeEmail(access.tenant.slug, {
-              to: settings.alertEmail,
-              subject: "System alert test",
-              html: `<p>${message}</p>`,
-              text: message,
-            }).catch((error: any) => ({ ok: false, provider: "email", error: error?.message || "Email failed" }))
-          : Promise.resolve({ ok: false, provider: "email", skipped: true, error: "No alert email configured" } as any),
+        sendTenantRoleWorkflowEmail({
+          tenantId: access.tenant.id,
+          slug: access.tenant.slug,
+          roles: ["hospital_admin"],
+          event: "tenant.alert.critical",
+          data: {
+            alertType: "system_test",
+            raisedAt: now.toISOString(),
+            area: "system",
+          },
+        }).catch(() => ({ recipients: 0, sent: 0, failed: 0 })),
       ]);
 
       await db.insert(auditLogs).values({

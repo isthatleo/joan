@@ -39,7 +39,12 @@ export async function PATCH(
     const roleId = String(body.roleId || "").trim();
     if (!roleId) return NextResponse.json({ error: "Role is required." }, { status: 400 });
 
-    await setUserTenantRole(tenantId, userId, roleId);
+    await setUserTenantRole(
+      tenantId,
+      userId,
+      roleId,
+      admin.user.fullName || admin.user.email || undefined,
+    );
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error("Failed to update tenant user role:", error);

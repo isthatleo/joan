@@ -1,6 +1,5 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { Resend } from "resend";
 import { neon } from "@neondatabase/serverless";
 import { drizzle as drizzleAuth } from "drizzle-orm/neon-http";
 import { and, eq } from "drizzle-orm";
@@ -9,6 +8,10 @@ import { guardians, patients, roles, tenantSettings, tenants, userRoles, users, 
 import * as authSchema from "@/lib/auth-schema";
 import { mergeUserSettings } from "@/lib/user-settings";
 import { buildTenantLoginUrl } from "@/lib/tenant-routing";
+import {
+  sendTenantPatientWorkflowEmail,
+  sendTenantUserWorkflowEmail,
+} from "@/lib/email/notify";
 
 if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL is required");
@@ -16,7 +19,6 @@ if (!process.env.DATABASE_URL) {
 
 const authSql = neon(process.env.DATABASE_URL, { fullResults: false });
 const authDb = drizzleAuth(authSql, { schema: authSchema });
-const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 const DEFERRED_ACCESS_KEY = "deferred_patient_portal_access";
 
 type DeferredPatientPortalAccess = {
@@ -341,16 +343,24 @@ export async function provisionPatientPortalAccess(input: ProvisionPatientAccess
   ].join("\n");
 
   if (input.email) {
-    if (resend) {
-      await resend.emails.send({
-        from: process.env.EMAIL_FROM || "Joan <onboarding@resend.dev>",
-        to: input.email,
-        subject: "Your patient portal access",
-        text: onboardingMessage,
-      }).catch((error) => {
-        console.error("Failed to send patient onboarding email:", error);
-      });
+    const emailResult = await sendTenantPatientWorkflowEmail({
+      tenantId: input.tenantId,
+      slug: input.tenantSlug,
+      patientId: input.patientId,
+      event: "tenant.portal_access.ready",
+      data: {
+        portal: "patient",
+        loginUrl,
+        updatedAt: new Date().toISOString(),
+      },
+    }).catch(() => ({ ok: false as const, error: "Portal email failed" }));
+    if (emailResult.ok) {
       delivery = "email";
+    } else if (input.phone) {
+      const { NotificationService } = await import("@/lib/services/notification.service");
+      const notifications = new NotificationService();
+      await notifications.sendSMS(input.phone, onboardingMessage, { tenantSlugOrId: input.tenantSlug });
+      delivery = "sms";
     }
   } else if (input.phone) {
     const { NotificationService } = await import("@/lib/services/notification.service");
@@ -527,16 +537,26 @@ export async function provisionGuardianPortalAccess(input: ProvisionPatientAcces
     `You will be required to change this password immediately after first sign in.`,
   ].join("\n");
 
-  if (input.email && resend) {
-    await resend.emails.send({
-      from: process.env.EMAIL_FROM || "Joan <onboarding@resend.dev>",
-      to: input.email,
-      subject: "Your guardian portal access",
-      text: onboardingMessage,
-    }).catch((error) => {
-      console.error("Failed to send guardian onboarding email:", error);
-    });
-    delivery = "email";
+  if (input.email) {
+    const emailResult = await sendTenantUserWorkflowEmail({
+      tenantId: input.tenantId,
+      slug: input.tenantSlug,
+      userId: appUser.id,
+      event: "tenant.portal_access.ready",
+      data: {
+        portal: "guardian",
+        loginUrl,
+        updatedAt: new Date().toISOString(),
+      },
+    }).catch(() => ({ ok: false as const, error: "Portal email failed" }));
+    if (emailResult.ok) {
+      delivery = "email";
+    } else if (input.phone) {
+      const { NotificationService } = await import("@/lib/services/notification.service");
+      const notifications = new NotificationService();
+      await notifications.sendSMS(input.phone, onboardingMessage, { tenantSlugOrId: input.tenantSlug });
+      delivery = "sms";
+    }
   } else if (input.phone) {
     const { NotificationService } = await import("@/lib/services/notification.service");
     const notifications = new NotificationService();

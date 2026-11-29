@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import {getTenantIdBySlug, verifyTenantMembership } from "@/lib/accountant/server";
 import { parseJsonBody, validateFinancePayload } from "@/lib/accountant/finance-api";
 import { paymentCreateSchema } from "@/lib/accountant/route-schemas";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 
 export async function GET(
   request: NextRequest,
@@ -180,13 +181,21 @@ export async function POST(
     // If payment is completed, update invoice amount due
     if (parsed.data.status === "completed") {
       const invoiceResult = await db.$queryRaw`
-        SELECT amount, amount_due, status
+        SELECT amount, amount_due, status, invoice_number, patient_id, currency, due_date
         FROM invoices
         WHERE id = ${parsed.data.invoiceId}
         LIMIT 1
       `;
       const invoice = invoiceResult[0] as
-        | { amount: string | number; amount_due: string | number; status: string }
+        | {
+            amount: string | number;
+            amount_due: string | number;
+            status: string;
+            invoice_number: string | null;
+            patient_id: string | null;
+            currency: string | null;
+            due_date: Date | string | null;
+          }
         | undefined;
 
       if (invoice) {
@@ -205,6 +214,20 @@ export async function POST(
           SET amount_due = ${String(newAmountDue)}, status = ${nextStatus}, updated_at = CURRENT_TIMESTAMP
           WHERE id = ${parsed.data.invoiceId}
         `;
+
+        if (invoice.patient_id) {
+          await sendTenantPatientWorkflowEmail({
+            tenantId,
+            patientId: String(invoice.patient_id),
+            event: "tenant.payment.received",
+            data: {
+              invoiceNumber: String(invoice.invoice_number || parsed.data.invoiceId),
+              amount: `${String(invoice.currency || "UGX")} ${Number(parsed.data.amount).toFixed(2)}`,
+              dueDate: invoice.due_date ? new Date(invoice.due_date).toISOString().slice(0, 10) : undefined,
+              reference: String((paymentInsert[0] as any)?.id || ""),
+            },
+          }).catch(() => null);
+        }
       }
     }
 

@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { eq, and } from "drizzle-orm";
 import { users, doctorSettings } from "@/lib/db/schema";
+import { sendTenantUserWorkflowEmail } from "@/lib/email/notify";
 import bcrypt from "bcryptjs";
 
 export async function POST(request: NextRequest) {
@@ -57,6 +58,14 @@ export async function POST(request: NextRequest) {
         updatedAt: new Date(),
       })
       .where(eq(users.id, session.user.id));
+
+    await sendTenantUserWorkflowEmail({
+      tenantId: user.tenantId || undefined,
+      slug,
+      userId: user.id,
+      event: "tenant.password_changed",
+      data: { changedAt: new Date().toISOString() },
+    }).catch(() => null);
 
     // Update password last changed in settings
     const existingSettings = await db.query.doctorSettings.findFirst({

@@ -7,6 +7,7 @@ import { getTenantAccess } from "@/lib/api/tenant-access";
 import { listActiveProviders } from "@/lib/integrations/server";
 import { sendTenantCollaborationAlert } from "@/lib/integrations/collaboration";
 import { NotificationService } from "@/lib/services/notification.service";
+import { sendTenantWorkflowEmail } from "@/lib/email/notify";
 import {
   getTenantNotificationOverview,
   getTenantNotificationSettings,
@@ -220,7 +221,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         channelResults.push({ channel: "email", ok: false, status: "failed", detail: "Current user has no email address." });
       } else {
         try {
-          await notificationService.sendEmail(currentUser.email, testTitle, testMessage, { tenantSlug: tenant.slug });
+          const emailResult = await sendTenantWorkflowEmail({
+            tenantId: tenant.id,
+            slug: tenant.slug,
+            to: { email: currentUser.email, name: currentUser.fullName || undefined, userId: currentUser.id },
+            event: "tenant.broadcast.published",
+            data: { publishedAt: new Date().toISOString(), audience: "Test notification" },
+          });
+          if (!emailResult.ok) throw new Error(emailResult.error);
           channelResults.push({ channel: "email", ok: true, status: "sent", detail: `Email sent to ${currentUser.email}.` });
         } catch (error: any) {
           channelResults.push({ channel: "email", ok: false, status: "failed", detail: error?.message || "Email send failed" });

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { notifications, appointments, users } from "@/lib/db/schema";
-import { and, gte, lt } from "drizzle-orm";
+import { and, eq, gte, lt } from "drizzle-orm";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 
 export interface NotificationData {
   userId: string;
@@ -237,7 +238,7 @@ export class NotificationService {
     );
   }
 
-  static async notifyTodaysAppointments() {
+  static async notifyTodaysAppointments(tenantId?: string) {
     try {
       // Get today's date
       const today = new Date();
@@ -245,12 +246,16 @@ export class NotificationService {
       const tomorrow = new Date(today);
       tomorrow.setDate(tomorrow.getDate() + 1);
 
-      // Get all appointments for today
+      const dateFilters = [
+        gte(appointments.scheduledAt, today),
+        lt(appointments.scheduledAt, tomorrow),
+      ];
+      if (tenantId) dateFilters.push(eq(appointments.tenantId, tenantId));
+
+      // Get today's appointments, restricted to one tenant when the worker is
+      // invoked with explicit tenant scope.
       const todaysAppointments = await db.query.appointments.findMany({
-        where: and(
-          gte(appointments.scheduledAt, today),
-          lt(appointments.scheduledAt, tomorrow)
-        ),
+        where: and(...dateFilters),
         with: {
           patient: true,
           doctor: true
@@ -269,7 +274,7 @@ export class NotificationService {
             userId: appointment.doctorId,
             type: "appointment",
             title: "Today's Appointment Reminder",
-            message: `You have an appointment with ${appointment.patient?.firstName || ""} ${appointment.patient?.lastName || ""} at ${scheduledAt.toLocaleTimeString()}`,
+            message: `You have an appointment scheduled at ${scheduledAt.toLocaleTimeString()}. Open Joan for details.`,
             metadata: {
               appointmentId: appointment.id,
               patientId: appointment.patientId,
@@ -282,6 +287,9 @@ export class NotificationService {
 
         // Notify admins about today's appointments
         const adminUsers = await db.query.users.findMany({
+          where: tenantId
+            ? and(eq(users.tenantId, tenantId), eq(users.isActive, true))
+            : eq(users.isActive, true),
           // TODO: Filter by admin role when roles are properly implemented
         });
 
@@ -290,7 +298,7 @@ export class NotificationService {
             userId: admin.id,
             type: "appointment",
             title: "Today's Appointments Overview",
-            message: `Appointment scheduled: ${appointment.patient?.firstName || ""} ${appointment.patient?.lastName || ""} with ${appointment.doctor?.fullName || ""} at ${scheduledAt.toLocaleTimeString()}`,
+            message: `An appointment is scheduled at ${scheduledAt.toLocaleTimeString()}. Open Joan for details.`,
             metadata: {
               appointmentId: appointment.id,
               patientId: appointment.patientId,
@@ -300,6 +308,21 @@ export class NotificationService {
             }
           });
           notifications.push(adminNotification);
+        }
+
+        const emailTenantId = tenantId || appointment.tenantId;
+        if (emailTenantId && appointment.patientId) {
+          await sendTenantPatientWorkflowEmail({
+            tenantId: emailTenantId,
+            patientId: appointment.patientId,
+            event: "tenant.appointment.reminder",
+            data: {
+              date: scheduledAt.toISOString().slice(0, 10),
+              time: scheduledAt.toISOString().slice(11, 16),
+              department: "General",
+              reference: appointment.id,
+            },
+          }).catch(() => null);
         }
       }
 

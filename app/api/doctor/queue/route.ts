@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { appointments, patients, queues } from "@/lib/db/schema";
 import { resolveDoctorContext } from "@/lib/doctor/server";
 import { announceQueueDestination, resolveQueueAnnouncements } from "@/lib/receptionist/data";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 
 const ACTIVE_QUEUE_STATUSES = ["waiting", "called", "in-progress"] as const;
 const ALLOWED_QUEUE_STATUSES = ["waiting", "called", "in-progress", "completed", "no-show"] as const;
@@ -309,6 +310,14 @@ export async function PATCH(request: NextRequest) {
 
     if (status === "called") {
       await announceQueueDestination(doctor.tenantId, id, "the doctor's office", doctor.id);
+      if (existing.patientId) {
+        await sendTenantPatientWorkflowEmail({
+          tenantId: doctor.tenantId,
+          patientId: existing.patientId,
+          event: "tenant.queue.called",
+          data: { reference: updated?.queueNumber || id },
+        }).catch(() => null);
+      }
     }
     if (["in-progress", "completed", "no-show"].includes(status)) {
       await resolveQueueAnnouncements(

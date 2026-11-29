@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { appointments, visits } from "@/lib/db/schema";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 import { eq } from "drizzle-orm";
 
 export class AppointmentService {
@@ -19,6 +20,20 @@ export class AppointmentService {
     // Send notifications to all parties
     if (appointment[0]) {
       await this.sendAppointmentNotifications(appointment[0]);
+      const scheduledAt = appointment[0].scheduledAt;
+      if (appointment[0].tenantId && appointment[0].patientId) {
+        await sendTenantPatientWorkflowEmail({
+          tenantId: appointment[0].tenantId,
+          patientId: appointment[0].patientId,
+          event: "tenant.appointment.booked",
+          data: {
+            date: scheduledAt instanceof Date ? scheduledAt.toISOString().slice(0, 10) : undefined,
+            time: scheduledAt instanceof Date ? scheduledAt.toISOString().slice(11, 16) : undefined,
+            department: "General",
+            reference: appointment[0].id,
+          },
+        }).catch(() => null);
+      }
     }
 
     return appointment[0];

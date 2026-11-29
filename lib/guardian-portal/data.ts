@@ -2,6 +2,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getEligiblePatientRowsForTenant } from "@/lib/patient-access";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 import {
   appointments,
   claims,
@@ -528,8 +529,26 @@ export async function updateGuardianAppointment(context: GuardianContext, appoin
   if (!appointment?.patientId) throw new Error("Appointment not found");
   const relation = await db.query.guardianPatients.findFirst({ where: and(eq(guardianPatients.guardianId, context.guardianId), eq(guardianPatients.patientId, appointment.patientId)) });
   if (!relation?.canSchedule) throw new Error("Not authorized for this appointment");
-  await db.update(appointments).set({ doctorId: payload.doctorId ?? appointment.doctorId, scheduledAt: payload.date && payload.timeSlot ? new Date(`${payload.date}T${payload.timeSlot}`) : appointment.scheduledAt, status: payload.status ?? appointment.status, updatedAt: new Date() }).where(eq(appointments.id, appointmentId));
+  const scheduledAt = payload.date && payload.timeSlot ? new Date(`${payload.date}T${payload.timeSlot}`) : appointment.scheduledAt;
+  await db.update(appointments).set({ doctorId: payload.doctorId ?? appointment.doctorId, scheduledAt, status: payload.status ?? appointment.status, updatedAt: new Date() }).where(eq(appointments.id, appointmentId));
   await upsertAppointmentMetadata(context.tenantId, { appointmentId, appointmentType: payload.appointmentType, reason: payload.reason, notes: payload.notes, updatedAt: new Date().toISOString() }, context.userId);
+
+  const becameCancelled = payload.status === "cancelled" && appointment.status !== "cancelled";
+  const changedTime = payload.date && payload.timeSlot && scheduledAt instanceof Date;
+  if (becameCancelled || changedTime) {
+    const iso = scheduledAt instanceof Date ? scheduledAt.toISOString() : "";
+    await sendTenantPatientWorkflowEmail({
+      tenantId: context.tenantId,
+      patientId: appointment.patientId,
+      event: becameCancelled ? "tenant.appointment.cancelled" : "tenant.appointment.rescheduled",
+      data: {
+        date: iso.slice(0, 10) || undefined,
+        time: iso.slice(11, 16) || undefined,
+        department: "General",
+        reference: appointmentId,
+      },
+    }).catch(() => null);
+  }
 }
 
 export async function getGuardianRecordsData(context: GuardianContext) {

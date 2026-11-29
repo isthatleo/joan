@@ -45,4 +45,4 @@ export const ROLE_HOME: Record<AppRole, string> = {
   guardian: "/guardian",
 };
 
-export const PUBLIC_ROUTES = ["/login", "/master", "/signup"];
+export const PUBLIC_ROUTES = ["/master", "/signup"];

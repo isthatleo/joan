@@ -46,7 +46,7 @@ export const PasskeyModal = () => {
 
   const closeModal = () => {
     setOpen(false);
-    router.push("/login");
+    router.push("/");
   };
 
   const validatePasskey = (

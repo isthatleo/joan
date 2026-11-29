@@ -42,3 +42,4 @@ next-env.d.ts
 # committed build/audit logs (should never have been tracked)
 *.log
 audit.log
+.env*

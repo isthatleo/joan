@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import {getTenantIdBySlug, verifyTenantMembership } from "@/lib/accountant/server";
 import { invoiceBulkActionSchema } from "@/lib/accountant/route-schemas";
 import { parseJsonBody, validateFinancePayload } from "@/lib/accountant/finance-api";
-import { sendEmail } from "@/lib/email/send-email";
+import { sendTenantWorkflowEmail } from "@/lib/email/notify";
 
 export async function POST(
   request: NextRequest,
@@ -51,27 +51,16 @@ export async function POST(
         const invoice = (invoiceRows as any[])[0];
         if (!invoice?.email) continue;
 
-        const sendResult = await sendEmail({
-          to: invoice.email,
-          subject: `Payment reminder for invoice ${id}`,
-          tenantSlug: slug,
-          templateName: "invoice-reminder",
-          template: {
-            templateName: "invoice-reminder",
-            recipientName: invoice.full_name || "Customer",
-            heading: "Invoice payment reminder",
-            body: `This is a reminder that invoice ${id} is still outstanding.`,
-            variant: "invoice",
-            items: [
-              { label: "Invoice ID", value: id },
-              { label: "Due Date", value: invoice.due_date ? String(invoice.due_date) : "Unspecified" },
-              { label: "Amount", value: String(invoice.amount_due || "") },
-            ],
+        const sendResult = await sendTenantWorkflowEmail({
+          tenantId,
+          slug,
+          to: { email: invoice.email, allowPatient: true, allowRegistryContact: true },
+          event: "tenant.invoice.overdue",
+          data: {
+            invoiceNumber: id,
+            dueDate: invoice.due_date ? String(invoice.due_date) : undefined,
+            amount: invoice.amount_due ? String(invoice.amount_due) : undefined,
           },
-          tags: [
-            { name: "feature", value: "invoice-reminder" },
-            { name: "invoice_id", value: id },
-          ],
         });
 
         if (sendResult.ok) {

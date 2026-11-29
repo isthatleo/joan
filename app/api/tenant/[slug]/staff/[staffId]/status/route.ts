@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { getTenantIdBySlug } from "@/lib/accountant/server";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
+import { sendTenantUserWorkflowEmail } from "@/lib/email/notify";
 import { getStaffRows, requireTenantAdmin } from "@/lib/tenant-staff";
 
 export async function PATCH(
@@ -30,6 +31,17 @@ export async function PATCH(
     }
 
     await db.update(users).set({ isActive, updatedAt: new Date() }).where(eq(users.id, staffId));
+
+    if (!isActive) {
+      await sendTenantUserWorkflowEmail({
+        tenantId,
+        slug,
+        userId: staffId,
+        allowInactive: true,
+        event: "tenant.user.deactivated",
+        data: { changedBy: admin.user?.fullName || "workspace administrator" },
+      }).catch(() => null);
+    }
 
     return NextResponse.json({
       success: true,

@@ -4,7 +4,7 @@ import {getTenantIdBySlug, verifyTenantMembership } from "@/lib/accountant/serve
 import { db } from "@/lib/db";
 import { parseJsonBody, validateFinancePayload } from "@/lib/accountant/finance-api";
 import { reminderSchema } from "@/lib/accountant/route-schemas";
-import { sendEmail } from "@/lib/email/send-email";
+import { sendTenantWorkflowEmail } from "@/lib/email/notify";
 
 export async function POST(
   request: NextRequest,
@@ -49,34 +49,26 @@ export async function POST(
       return NextResponse.json({ error: "No recipient email available for this invoice" }, { status: 409 });
     }
 
-    const sendResult = await sendEmail({
-      to,
-      subject: `Payment reminder for invoice ${id}`,
-      tenantSlug: slug,
-      templateName: "invoice-reminder",
-      template: {
-        templateName: "invoice-reminder",
-        recipientName: invoice.full_name || "Customer",
-        heading: "Invoice payment reminder",
-        body: parsed.data.note || `This is a reminder that invoice ${id} is still outstanding.`,
-        variant: "invoice",
-        items: [
-          { label: "Invoice ID", value: id },
-          { label: "Due Date", value: invoice.due_date ? String(invoice.due_date) : "Unspecified" },
-          { label: "Amount", value: String(invoice.amount_due || "") },
-        ],
+    const sendResult = await sendTenantWorkflowEmail({
+      tenantId,
+      slug,
+      to: { email: to, allowPatient: true, allowRegistryContact: true },
+      event: "tenant.invoice.overdue",
+      data: {
+        invoiceNumber: id,
+        dueDate: invoice.due_date ? String(invoice.due_date) : undefined,
+        amount: invoice.amount_due ? String(invoice.amount_due) : undefined,
       },
-      tags: [
-        { name: "feature", value: "invoice-reminder" },
-        { name: "invoice_id", value: id },
-      ],
     });
 
     if (!sendResult.ok) {
-      return sendResult.response;
+      return NextResponse.json(
+        { error: "Recipient could not be verified for this workspace." },
+        { status: 409 },
+      );
     }
 
-    return NextResponse.json({ ...sendResult.data, success: true }, { status: 201 });
+    return NextResponse.json({ ...sendResult, success: true }, { status: 201 });
   } catch (error) {
     console.error("Failed to send invoice reminder:", error);
     return NextResponse.json({ error: "Failed to send invoice reminder" }, { status: 500 });

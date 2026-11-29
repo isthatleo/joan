@@ -10,6 +10,7 @@ import { labOrders, labResults, notifications, patients, tenantSettings, users }
 import { parseLabResultData, serializeLabResultData } from "@/lib/doctor/lab-results";
 import { buildStorageAccountingBytes, recordTenantStorageUsage } from "@/lib/tenant-storage-usage";
 import { getPlanLimitWarningResponse } from "@/lib/tenant-plan-usage";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 
 async function resolveTenantId(user: { email: string }) {
   const candidates = await db.query.users.findMany({
@@ -202,6 +203,18 @@ export async function POST(request: NextRequest) {
 
     if (deviceResultId) {
       await markDeviceResultImported(tenantId, deviceResultId, order[0].id);
+    }
+
+    if (order[0].patientId) {
+      await sendTenantPatientWorkflowEmail({
+        tenantId,
+        patientId: order[0].patientId,
+        event: "tenant.lab.result.ready",
+        data: {
+          filedAt: new Date().toISOString(),
+          reference: result?.id || order[0].id,
+        },
+      }).catch(() => null);
     }
 
     // Count only after the upload and all tenant-owned writes have succeeded.

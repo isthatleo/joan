@@ -3,6 +3,7 @@ import { and, eq, ilike, isNull } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { auditLogs, tenants, users } from "@/lib/db/schema";
+import { sendTenantUserWorkflowEmail } from "@/lib/email/notify";
 import { getTenantSecuritySettings } from "@/lib/tenant-security";
 import { createPendingTotpSetup, getUserTwoFactor, issueBackupCodes, setUserTwoFactor } from "@/lib/user-two-factor";
 import { createTotpProvisioningUri, decryptTotpSecret, encryptTotpSecret, generateTotpSecret, verifyTotpCode } from "@/lib/totp";
@@ -102,6 +103,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       entityId: context.user.id,
       metadata: { method: "authenticator" },
     });
+
+    await sendTenantUserWorkflowEmail({
+      tenantId: context.tenant.id,
+      slug,
+      userId: context.user.id,
+      event: "tenant.two_factor_enabled",
+      data: { enabledAt: new Date().toISOString() },
+    }).catch(() => null);
 
     const response = NextResponse.json({ success: true, twoFactor: { enabled: enabled?.enabled }, backupCodes: rawCodes });
     response.cookies.set(`tenant_2fa_verified_${context.tenant.id}`, `${context.user.id}:${Date.now()}`, {

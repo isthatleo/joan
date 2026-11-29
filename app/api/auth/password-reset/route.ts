@@ -4,6 +4,7 @@ import { and, eq, ilike, isNull } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { passwordResets, roles, userRoles, users } from "@/lib/db/schema";
+import { sendTenantUserWorkflowEmail } from "@/lib/email/notify";
 import { PasswordResetService } from "@/lib/services/password-reset.service";
 import { OTPService } from "@/lib/services/otp.service";
 import { z } from "zod";
@@ -91,6 +92,15 @@ export async function POST(request: NextRequest) {
       const result = await passwordResetService.completeReset(validated.resetId, passwordHash);
       if (!result.success) {
         return NextResponse.json(result, { status: 400 });
+      }
+
+      if (resetRequest.tenantId && resetRequest.userId) {
+        await sendTenantUserWorkflowEmail({
+          tenantId: resetRequest.tenantId,
+          userId: resetRequest.userId,
+          event: "tenant.password_changed",
+          data: { changedAt: new Date().toISOString() },
+        }).catch(() => null);
       }
 
       return NextResponse.json({

@@ -39,7 +39,7 @@ const FAQS = [
   {
     question: "How do staff at a hospital access their workspace?",
     answer:
-      "Existing teams use the role selector at /login, or open their organization's own tenant URL to reach its role selector. There is no shared default workspace — each hospital uses its own slug or subdomain.",
+      "Existing teams open their organization's own URL, such as hospital.joanhealth.tech/login, to reach its role selector. There is no shared default workspace and no global /login page — each hospital uses its own slug or subdomain.",
   },
 ];
 

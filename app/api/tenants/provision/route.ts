@@ -29,6 +29,7 @@ import {
   tenantContextCookieOptions,
 } from "@/lib/tenant-db/tenant-context";
 import { mergeUserSettings } from "@/lib/user-settings";
+import { sendPlatformWorkflowEmail, sendTenantWorkflowEmail } from "@/lib/email/notify";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -171,6 +172,19 @@ function publicError(error: unknown, stage: StageKey) {
   return { message: safe ? message : `Provisioning failed at ${stage}`, details: undefined };
 }
 
+/** Email is advisory: a mail failure must never fail a provisioning run. */
+async function notifyPlatform(
+  email: string | null | undefined,
+  event: Parameters<typeof sendPlatformWorkflowEmail>[0]["event"],
+  tenantName: string,
+  data: Record<string, string | number | undefined>,
+) {
+  if (!email) return;
+  await sendPlatformWorkflowEmail({ to: { email }, event, data: { ...data, workspace: tenantName } }).catch(
+    () => null,
+  );
+}
+
 export async function POST(request: NextRequest) {
   // Provisioning creates a live hospital-admin credential and returns its
   // temporary password in the response stream — only a platform super admin
@@ -226,6 +240,12 @@ export async function POST(request: NextRequest) {
       throw new Error("Selected subscription plan is unavailable.");
     }
     stage("validate", "done");
+    await notifyPlatform(
+      access.user?.email,
+      "platform.provisioning.started",
+      data.name,
+      { requestedBy: access.user?.fullName || access.user?.email || undefined, plan: selectedPlan.name },
+    );
 
     currentStage = "slug";
     stage("slug", "start");
@@ -399,6 +419,14 @@ export async function POST(request: NextRequest) {
       status: subscriptionInvoice.status,
       total: subscriptionInvoice.total,
     });
+    const invoiceFacts = {
+      invoiceNumber: subscriptionInvoice.invoiceNumber,
+      amount: subscriptionInvoice.total != null ? String(subscriptionInvoice.total) : undefined,
+      plan: selectedPlan.name,
+    };
+    // createTenantSubscriptionInvoice sends the authoritative tenant-facing
+    // platform.invoice.* notice to a verified tenant hospital_admin. Internal
+    // platform mail must use a provisioning event, never an invoice event.
 
     currentStage = "audit";
     stage("audit", "start");
@@ -442,6 +470,18 @@ export async function POST(request: NextRequest) {
     }).where(eq(provisioningRuns.id, runId));
     stage("audit", "done");
 
+    await notifyPlatform(access.user?.email, "platform.provisioning.ready", data.name, {
+      ...invoiceFacts,
+      adminEmail: data.adminEmail,
+    });
+    await sendTenantWorkflowEmail({
+      tenantId,
+      slug,
+      to: { email: data.adminEmail, name: data.adminFullName },
+      event: "tenant.welcome",
+      data: { role: "hospital_admin", supportEmail: "support@joan.health" },
+    }).catch(() => null);
+
     signedContext = await signTenantContext({
       tenantId,
       slug,
@@ -477,6 +517,11 @@ export async function POST(request: NextRequest) {
       .set({ provisioningStatus: "failed", updatedAt: new Date() })
       .where(eq(tenants.id, tenantId))
       .catch(() => null);
+    await notifyPlatform(access.user?.email, "platform.provisioning.failed", body?.name || "a workspace", {
+      stage: currentStage,
+      runId,
+      detail: safe.message,
+    });
     send("error", {
       ok: false,
       stage: currentStage,

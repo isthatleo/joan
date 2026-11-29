@@ -5,7 +5,6 @@ import { createHash, createHmac } from "crypto";
 import { eq } from "drizzle-orm";
 import twilio from "twilio";
 import { getIntegrationCredentials, getTenantCommunicationSettings } from "@/lib/integrations/server";
-import { sendEmail as sendTenantEmail } from "@/lib/email/send-email";
 
 function getEnvTwilioClient() {
   if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN) return null;
@@ -152,22 +151,6 @@ export class NotificationService {
     } catch (error) {
       console.error("SMS Error:", error);
       throw error;
-    }
-  }
-
-  async sendEmail(email: string, subject: string, body: string, options?: { tenantSlug?: string; provider?: string; from?: string }) {
-    const result = await sendTenantEmail({
-      to: email,
-      subject,
-      text: body,
-      tenantSlug: options?.tenantSlug,
-      provider: options?.provider,
-      from: options?.from,
-    });
-
-    if (!result.ok) {
-      console.error("Email Error:", result.response);
-      throw new Error("Failed to send email");
     }
   }
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createEmergencyAlert, getEmergencyAlerts, getTenantBySlug, requireReceptionistAccess } from "@/lib/receptionist/data";
 import { sendTenantCollaborationAlert } from "@/lib/integrations/collaboration";
 import { getTenantWorkflowSettings, isWorkflowAutomationAllowed } from "@/lib/tenant-workflows";
+import { sendTenantRoleWorkflowEmail } from "@/lib/email/notify";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   try {
@@ -44,6 +45,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const collaborationResults = isWorkflowAutomationAllowed(workflow, "emergencyTeamNotification", "staffNotifications")
       ? await sendTenantCollaborationAlert(tenant.id, announcement, { title: "Emergency alert raised" })
       : [];
+    await sendTenantRoleWorkflowEmail({
+      tenantId: tenant.id,
+      slug: tenant.slug,
+      roles: ["hospital_admin"],
+      event: "tenant.alert.critical",
+      data: {
+        alertType: String(alert.type || payload?.type || "emergency"),
+        raisedAt: new Date().toISOString(),
+        area: "emergency",
+      },
+    }).catch(() => ({ recipients: 0, sent: 0, failed: 0 }));
     return NextResponse.json({
       ...alert,
       collaborationResults,

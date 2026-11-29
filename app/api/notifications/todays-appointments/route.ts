@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { tenants } from "@/lib/db/schema";
 import { NotificationService } from "@/lib/notification-service";
@@ -26,6 +26,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json().catch(() => ({}));
     const slug = typeof body?.slug === "string" ? body.slug.trim() : "";
+    const scopedTenantIds: string[] = [];
 
     if (slug) {
       const [tenant] = await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.slug, slug)).limit(1);
@@ -42,15 +43,27 @@ export async function POST(request: NextRequest) {
           notifications: 0,
         });
       }
+      scopedTenantIds.push(tenant.id);
+    } else {
+      const activeTenants = await db
+        .select({ id: tenants.id })
+        .from(tenants)
+        .where(and(eq(tenants.isActive, true), isNull(tenants.deletedAt)))
+        .catch(() => []);
+      scopedTenantIds.push(...activeTenants.map((tenant) => tenant.id));
     }
 
-    // Generate notifications for today's appointments
-    const notifications = await NotificationService.notifyTodaysAppointments();
-
+    // Generate notifications one tenant at a time so no tenant can receive
+    // another tenant's appointment data through this worker.
+    let notificationCount = 0;
+    for (const tenantId of scopedTenantIds) {
+      const created = await NotificationService.notifyTodaysAppointments(tenantId);
+      notificationCount += created.length;
+    }
     return NextResponse.json({
       success: true,
-      message: `Generated ${notifications.length} appointment notifications`,
-      notifications: notifications.length
+      message: `Generated ${notificationCount} appointment notifications`,
+      notifications: notificationCount
     });
   } catch (error) {
     console.error("Error generating today's appointment notifications:", error);

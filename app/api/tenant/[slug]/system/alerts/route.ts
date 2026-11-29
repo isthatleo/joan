@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { auditLogs, systemAlerts } from "@/lib/db/schema";
 import { getTenantAccess, tenantAccessResponse } from "@/lib/api/tenant-access";
+import { sendTenantRoleWorkflowEmail } from "@/lib/email/notify";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -55,6 +56,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       entityId: created.id,
       metadata: body,
     });
+    if (String(created.severity || "").toLowerCase() === "critical") {
+      await sendTenantRoleWorkflowEmail({
+        tenantId: access.tenant.id,
+        slug: access.tenant.slug,
+        roles: ["hospital_admin"],
+        event: "tenant.alert.critical",
+        data: {
+          alertType: created.type || "system",
+          raisedAt: (created.createdAt || new Date()).toISOString(),
+          area: "system",
+        },
+      }).catch(() => ({ recipients: 0, sent: 0, failed: 0 }));
+    }
     return NextResponse.json(created);
   } catch (error) {
     console.error("Error creating system alert:", error);

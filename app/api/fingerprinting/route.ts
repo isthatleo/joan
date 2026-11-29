@@ -12,6 +12,7 @@ import {
   getLocationFromIp,
   generateSessionToken,
 } from "@/lib/fingerprinting";
+import { sendTenantUserWorkflowEmail } from "@/lib/email/notify";
 
 async function resolveCurrentUser(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers }).catch(() => null);
@@ -110,6 +111,19 @@ export async function POST(request: NextRequest) {
       isBotOrSpider,
       metadata: { timestamp: new Date().toISOString() },
     }).returning({ id: deviceFingerprints.id });
+
+    if (appUser.tenantId) {
+      await sendTenantUserWorkflowEmail({
+        tenantId: appUser.tenantId,
+        userId: appUser.id,
+        event: "tenant.security.login_alert",
+        data: {
+          occurredAt: new Date().toISOString(),
+          device: [deviceInfo.browser, deviceInfo.os].filter(Boolean).join(" on ") || "Unknown device",
+          location: [location.city, location.country].filter(Boolean).join(", ") || "Unknown location",
+        },
+      }).catch(() => null);
+    }
 
     return NextResponse.json({
       success: true,

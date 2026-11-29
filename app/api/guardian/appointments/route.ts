@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { eq, and, gte, desc, inArray } from "drizzle-orm";
 import { appointments, users, patients, guardianPatients, visits } from "@/lib/db/schema";
 import { resolveGuardianForTenant } from "@/lib/api/guardian-auth";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 
 export async function GET(request: NextRequest) {
   try {
@@ -150,6 +151,20 @@ export async function POST(request: NextRequest) {
         status: "scheduled",
       })
       .returning();
+
+    if (newAppointment[0]) {
+      await sendTenantPatientWorkflowEmail({
+        tenantId: tenant.id,
+        slug,
+        patientId: childId,
+        event: "tenant.appointment.booked",
+        data: {
+          date,
+          time: timeSlot,
+          reference: newAppointment[0].id,
+        },
+      }).catch(() => null);
+    }
 
     return NextResponse.json({
       success: true,

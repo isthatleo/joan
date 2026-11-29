@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Baby,
@@ -100,7 +99,6 @@ type TenantRoleLoginProps = {
   slug: string;
   tenantId?: string | null;
   tenantName: string;
-  backHref?: string;
 };
 
 export function formatTenantName(slug: string) {
@@ -123,7 +121,6 @@ export function TenantRoleLogin({
   slug,
   tenantId,
   tenantName,
-  backHref = "/login",
 }: TenantRoleLoginProps) {
   const searchParams = useSearchParams();
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
@@ -335,13 +332,6 @@ export function TenantRoleLogin({
           ))}
         </div>
 
-        {!accessAudience ? (
-          <div className="mt-8 flex flex-col items-center gap-3 text-sm">
-            <Link href={backHref} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
-              Back to Main Login
-            </Link>
-          </div>
-        ) : null}
       </div>
     );
   }

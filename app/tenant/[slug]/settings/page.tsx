@@ -1802,7 +1802,7 @@ export default function TenantSettingsPage() {
         sessionStorage.removeItem("active_tenant_workflow");
       } catch {}
       await authClient.signOut().catch(() => null);
-      router.replace("/login");
+      router.replace("/");
     } catch (e: any) {
       toast.error(`Archive failed: ${e?.message}`);
     } finally {

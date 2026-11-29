@@ -4,6 +4,7 @@ import { z } from "zod";
 import { platformDb } from "@/lib/db";
 import { platformInvoices, subscriptionPlans, tenants } from "@/lib/db/schema";
 import { auditPlatformBilling, requireSuperAdmin } from "@/lib/platform-billing";
+import { sendPlatformInvoiceWorkflowEmail } from "@/lib/email/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ error: "Invalid invoice update", details: parsed.error.issues }, { status: 400 });
   }
 
+  const existing = await platformDb.query.platformInvoices.findFirst({
+    where: eq(platformInvoices.id, id),
+  });
+  if (!existing) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
+
   const update: any = { ...parsed.data, updatedAt: new Date() };
   if (typeof parsed.data.amountPaid === "number") update.amountPaid = parsed.data.amountPaid.toFixed(2);
   if (parsed.data.status === "paid") update.paidAt = new Date();
@@ -73,5 +79,35 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     invoiceNumber: invoice.invoiceNumber,
     status: invoice.status,
   });
+
+  const invoiceEvent =
+    invoice.status === "paid" && existing.status !== "paid"
+      ? "platform.invoice.paid"
+      : invoice.status === "overdue" && existing.status !== "overdue"
+        ? "platform.invoice.overdue"
+        : null;
+
+  if (invoiceEvent && invoice.tenantId) {
+    const [tenant] = await platformDb
+      .select({ slug: tenants.slug })
+      .from(tenants)
+      .where(eq(tenants.id, invoice.tenantId))
+      .limit(1)
+      .catch(() => []);
+    const metadata = (existing.metadata && typeof existing.metadata === "object" ? existing.metadata : {}) as Record<string, any>;
+    await sendPlatformInvoiceWorkflowEmail({
+      tenantId: invoice.tenantId,
+      slug: tenant?.slug,
+      billingEmail: invoice.billingEmail,
+      userId: metadata.pesapal?.initiatedBy || metadata.createdBy || metadata.initiatedBy,
+      event: invoiceEvent,
+      data: {
+        invoiceNumber: invoice.invoiceNumber,
+        amount: `${invoice.currency} ${Number(invoice.total || 0).toFixed(2)}`,
+        dueDate: invoice.dueAt ? invoice.dueAt.toISOString().slice(0, 10) : undefined,
+      },
+    }).catch(() => null);
+  }
+
   return NextResponse.json({ invoice });
 }

@@ -31,7 +31,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   let result: unknown;
   if (action === "send-email") {
-    result = await sendTenantRuntimeEmail(slug, body.payload || {});
+    return NextResponse.json(
+      { error: "Raw integration email is disabled. Use verified workflow notifications." },
+      { status: 403 },
+    );
   } else if (action === "send-sms") {
     result = await sendTenantRuntimeSms(slug, String(body.payload?.phone || ""), String(body.payload?.message || ""));
   } else if (action === "create-payment") {

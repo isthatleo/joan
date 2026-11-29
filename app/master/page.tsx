@@ -90,8 +90,8 @@ export default function MasterLoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-foreground p-6">
       <div className="w-full max-w-md">
-        <Link href="/login" className="mb-6 inline-block text-sm text-background/60 hover:text-background">
-          ← Back to hospital login
+        <Link href="/" className="mb-6 inline-block text-sm text-background/60 hover:text-background">
+          ← Back to Joan home
         </Link>
         <div className="rounded-2xl border border-background/10 bg-background p-8 shadow-2xl">
           <div className="mb-6 text-center">

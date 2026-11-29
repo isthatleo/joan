@@ -2,6 +2,7 @@ import * as crypto from "node:crypto";
 import { and, desc, eq, ilike, inArray, isNull } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { getAvailablePaymentMethods, validatePaymentMethod } from "@/lib/billing-settings";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 import { db } from "@/lib/db";
 import {
   appointments,
@@ -733,6 +734,29 @@ export async function updatePatientAppointment(
     },
     context.userId,
   );
+
+  const scheduledAt = payload.scheduledAt ? new Date(payload.scheduledAt) : existing.scheduledAt;
+  const iso = scheduledAt instanceof Date && !Number.isNaN(scheduledAt.getTime()) ? scheduledAt.toISOString() : "";
+  const becameCancelled = payload.status === "cancelled" && existing.status !== "cancelled";
+  const changedTime =
+    payload.scheduledAt &&
+    existing.scheduledAt instanceof Date &&
+    scheduledAt instanceof Date &&
+    existing.scheduledAt.getTime() !== scheduledAt.getTime();
+
+  if (becameCancelled || changedTime) {
+    await sendTenantPatientWorkflowEmail({
+      tenantId: context.tenantId,
+      patientId: context.patientId,
+      event: becameCancelled ? "tenant.appointment.cancelled" : "tenant.appointment.rescheduled",
+      data: {
+        date: iso.slice(0, 10) || undefined,
+        time: iso.slice(11, 16) || undefined,
+        department: "General",
+        reference: appointmentId,
+      },
+    }).catch(() => null);
+  }
 }
 
 export async function getPatientPrescriptionsData(context: ResolvedPatientContext) {
@@ -817,6 +841,17 @@ export async function requestPatientPrescriptionRefill(context: ResolvedPatientC
     notes: null,
   };
   await setTenantSettingValue(context.tenantId, PATIENT_REFILLS_KEY, [next, ...requests], context.userId);
+
+  await sendTenantPatientWorkflowEmail({
+    tenantId: context.tenantId,
+    patientId: context.patientId,
+    event: "tenant.refill.requested",
+    data: {
+      reference: prescriptionId,
+      updatedAt: next.requestedAt,
+    },
+  }).catch(() => null);
+
   return next;
 }
 

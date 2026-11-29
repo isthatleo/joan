@@ -159,10 +159,15 @@ export function getTenantLoginPath(slug: string, hostname?: string | null) {
 export function getResolvedTenantLoginPath(
   pathname?: string | null,
   hostname?: string | null,
-  fallbackSlug?: string | null
+  fallbackSlug?: string | null,
+  role?: AppRole | null
 ) {
   const slug = resolveTenantSlug(pathname, hostname, fallbackSlug);
-  return slug ? getTenantLoginPath(slug, hostname) : "/login";
+  if (slug) return getTenantLoginPath(slug, hostname);
+  // There is no global login page. Platform users return to the master
+  // console; tenant users without a resolved workspace return to the public
+  // site, where they can open their organization's tenant URL.
+  return role === "super_admin" ? "/master" : "/";
 }
 
 export function withTenantPrefix(path: string, slug?: string | null, hostname?: string | null) {

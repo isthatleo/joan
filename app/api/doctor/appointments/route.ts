@@ -3,6 +3,7 @@ import { and, asc, eq, gte, ilike, isNull, lte, or, sql } from "drizzle-orm";
 import { appointments, patients } from "@/lib/db/schema";
 import { db } from "@/lib/db";
 import { resolveDoctorContext } from "@/lib/doctor/server";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 
 function getDateRange(scope: string) {
   const now = new Date();
@@ -162,6 +163,18 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Appointment id is required" }, { status: 400 });
     }
 
+    const existing = await db.query.appointments.findFirst({
+      where: and(
+        eq(appointments.id, id),
+        eq(appointments.tenantId, doctor.tenantId),
+        eq(appointments.doctorId, doctor.id),
+      ),
+      columns: { id: true, patientId: true, status: true, scheduledAt: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Appointment not found" }, { status: 404 });
+    }
+
     const updateData: Record<string, unknown> = {};
     if (body.status) updateData.status = String(body.status);
     if (body.scheduledAt) {
@@ -186,6 +199,25 @@ export async function PATCH(request: NextRequest) {
 
     if (!updated) {
       return NextResponse.json({ error: "Appointment not found" }, { status: 404 });
+    }
+
+    const becameCancelled = updateData.status === "cancelled" && existing.status !== "cancelled";
+    const changedTime =
+      updateData.scheduledAt instanceof Date &&
+      existing.scheduledAt instanceof Date &&
+      existing.scheduledAt.getTime() !== updateData.scheduledAt.getTime();
+    if (existing.patientId && (becameCancelled || changedTime)) {
+      const scheduledAt = updated.scheduledAt instanceof Date ? updated.scheduledAt.toISOString() : "";
+      await sendTenantPatientWorkflowEmail({
+        tenantId: doctor.tenantId,
+        patientId: existing.patientId,
+        event: becameCancelled ? "tenant.appointment.cancelled" : "tenant.appointment.rescheduled",
+        data: {
+          date: scheduledAt.slice(0, 10) || undefined,
+          time: scheduledAt.slice(11, 16) || undefined,
+          reference: updated.id,
+        },
+      }).catch(() => null);
     }
 
     return NextResponse.json(updated);

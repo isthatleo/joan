@@ -6,6 +6,7 @@ import { db, platformDb } from "@/lib/db";
 import { auditLogs, notifications, roles, userRoles, users } from "@/lib/db/schema";
 import { resolvePlan } from "@/lib/platform-billing";
 import { getTenantPlanUsage } from "@/lib/tenant-plan-usage";
+import { sendPlatformWorkflowEmail } from "@/lib/email/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     };
 
     const superAdmins = await platformDb
-      .select({ id: users.id })
+      .select({ id: users.id, email: users.email, fullName: users.fullName })
       .from(users)
       .leftJoin(userRoles, eq(userRoles.userId, users.id))
       .leftJoin(roles, eq(roles.id, userRoles.roleId))
@@ -59,6 +60,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .catch(() => []);
 
     const uniqueIds = [...new Set(superAdmins.map((row) => row.id).filter(Boolean))];
+    // Send through the authoritative platform recipient check; never trust the
+    // active branch role lookup alone for platform email delivery.
+    for (const admin of superAdmins.filter((row) => row.email)) {
+      await sendPlatformWorkflowEmail({
+        to: { email: admin.email!, name: admin.fullName || undefined },
+        event: "platform.upgrade_request",
+        data: {
+          currentPlan: usage.plan.name,
+          requestedPlan: requestedPlan.name,
+          requestedBy: actor?.fullName || actor?.email || undefined,
+        },
+      }).catch(() => null);
+    }
     if (uniqueIds.length) {
       await platformDb.insert(notifications).values(uniqueIds.map((userId) => ({
         userId,

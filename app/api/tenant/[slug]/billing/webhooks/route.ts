@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { payments, invoices, auditLogs, tenants } from "@/lib/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { getIntegrationCredentials } from "@/lib/integrations/server";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 
 function verifySignature(rawBody: string, signatureHeader: string | null, secret: string): boolean {
   if (!signatureHeader) return false;
@@ -65,15 +66,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     // Update invoice status if payment succeeded
-    if (eventType === 'payment.succeeded' && invoiceId) {
-      const invoice = await db.query.invoices.findFirst({
-        where: and(
-          eq(invoices.id, invoiceId),
-          eq(invoices.tenantId, tenant.id)
-        )
-      });
+    let invoice = null as null | typeof invoices.$inferSelect;
+    if (invoiceId) {
+      invoice =
+        (await db.query.invoices.findFirst({
+          where: and(eq(invoices.id, invoiceId), eq(invoices.tenantId, tenant.id)),
+        })) || null;
 
-      if (invoice) {
+      if (invoice && eventType === 'payment.succeeded') {
         // Check if this payment completes the invoice
         const totalPaid = await db
           .select({ total: sql<number>`SUM(${payments.amount})` })
@@ -92,6 +92,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             .where(eq(invoices.id, invoiceId));
         }
       }
+    }
+
+    if (invoice?.patientId && (eventType === "payment.succeeded" || eventType === "payment.failed")) {
+      await sendTenantPatientWorkflowEmail({
+        tenantId: tenant.id,
+        patientId: invoice.patientId,
+        event: eventType === "payment.succeeded" ? "tenant.payment.received" : "tenant.payment.failed",
+        data: {
+          invoiceNumber: invoice.invoiceNumber || invoice.id.slice(0, 8),
+          amount: `${String((invoice as any).currency || "UGX")} ${Number(amount || 0).toFixed(2)}`,
+          dueDate: invoice.dueDate ? new Date(invoice.dueDate as any).toISOString().slice(0, 10) : undefined,
+          reference: paymentId || invoiceId,
+        },
+      }).catch(() => null);
     }
 
     // Audit log

@@ -17,6 +17,7 @@
     "tenant:seed-e2e": "tsx scripts/seed-e2e-tenant.ts",
     "tenant:attach-e2e-branch": "tsx scripts/attach-e2e-branch.ts",
     "tenant:clean-e2e-main": "tsx scripts/clean-e2e-from-main.ts",
+    "email:assets": "node scripts/generate-email-assets.mjs",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",

@@ -234,7 +234,7 @@ export function Topbar({ breadcrumbs, onMobileMenuClick }: TopbarProps) {
     logout();
     const hostname = typeof window !== "undefined" ? window.location.hostname : null;
     const storedSlug = typeof window !== "undefined" ? sessionStorage.getItem("active_tenant_slug") : null;
-    router.push(getResolvedTenantLoginPath(pathname, hostname, storedSlug));
+    router.push(getResolvedTenantLoginPath(pathname, hostname, storedSlug, user?.role));
   };
 
   // Close dropdowns when clicking outside

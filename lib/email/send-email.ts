@@ -1,11 +1,11 @@
 import { Resend } from "resend";
 import { z } from "zod";
 import { createHash, createHmac } from "crypto";
-import { db } from "@/lib/db";
-import { emailSendLog } from "@/lib/db/schema";
-import { getIntegrationCredentials, getTenantCommunicationSettings } from "@/lib/integrations/server";
-import { getTenantIdBySlug } from "@/lib/accountant/server";
-import { eq } from "drizzle-orm";
+import { getTenantDb, platformDb } from "@/lib/db";
+import { emailSendLog, integrations, tenantSettings, tenants } from "@/lib/db/schema";
+import { decryptSecret } from "@/lib/crypto";
+import { getProvider } from "@/lib/integrations/providers";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
 const AttachmentSchema = z.object({
   filename: z.string().min(1),
@@ -63,6 +63,7 @@ export const sendEmailSchema = z
     tags: z.array(z.object({ name: z.string(), value: z.string() })).optional(),
     scheduledAt: z.string().datetime().optional(),
     tenantSlug: z.string().trim().min(1).optional(),
+    tenantId: z.string().uuid().optional(),
   })
   .superRefine((value, ctx) => {
     if (!value.template && !value.html && !value.text) {
@@ -74,7 +75,9 @@ export const sendEmailSchema = z
     }
   });
 
-const DEFAULT_FROM = process.env.EMAIL_FROM || "Joan <onboarding@resend.dev>";
+import { buildMedicalEmailText, getEmailAssetBaseUrl, renderMedicalEmail } from "./render";
+import type { EmailIconName, EmailTone, MedicalEmailModel } from "./model";
+
 const FALLBACK_PROVIDER_ORDER = ["resend", "brevo", "sendgrid", "mailgun", "mailgram", "aws-ses"] as const;
 
 type ProviderId = (typeof FALLBACK_PROVIDER_ORDER)[number] | "gmail";
@@ -94,101 +97,85 @@ function toRecipientList(value: string | string[]) {
   return Array.isArray(value) ? value : [value];
 }
 
+/**
+ * Email providers restrict tag names/values to a narrow ASCII alphabet. Our
+ * workflow event names contain dots, so normalize them once before dispatch
+ * instead of leaking provider-specific characters into every transport.
+ */
+export function sanitizeTags(tags: SendEmailPayload["tags"]) {
+  if (!tags) return undefined;
+  const normalize = (value: string) =>
+    value
+      .trim()
+      .replace(/[^A-Za-z0-9_-]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 80);
+  return tags
+    .map((tag) => ({ name: normalize(tag.name), value: normalize(tag.value) }))
+    .filter((tag) => tag.name && tag.value);
+}
+
 function stripHtml(value: string) {
   return value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/\"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+function templateToModel(template: EmailTemplatePayload): MedicalEmailModel {
+  const toneByStatus: Record<string, EmailTone> = {
+    default: "info",
+    success: "success",
+    warning: "warning",
+    danger: "critical",
+    info: "info",
+  };
+  const iconByVariant: Record<string, EmailIconName> = {
+    default: "message",
+    alert: "alert",
+    success: "provisioning",
+    invoice: "invoice",
+    report: "report",
+  };
+  const recipientName = template.recipientName || template.firstName || "there";
+  const intro =
+    template.body?.trim() ||
+    stripHtml(template.bodyHtml || "") ||
+    "We have an update for you. Review the details below and take action if needed.";
 
-function nl2br(value: string) {
-  return escapeHtml(value).replace(/\n/g, "<br />");
+  return {
+    event: template.templateName || "generic",
+    eyebrow: template.previewLabel || template.brandName || "Service update",
+    heading: template.heading || `Hello ${recipientName},`,
+    intro,
+    recipientName,
+    tenantName: template.brandName === "Joan Healthcare" ? undefined : template.brandName,
+    appUrl: getEmailAssetBaseUrl(),
+    supportEmail: template.supportEmail || "support@joan.health",
+    tone: template.statusTone ? toneByStatus[template.statusTone] || "info" : "info",
+    icon: template.variant ? iconByVariant[template.variant] || "message" : "message",
+    badge: template.statusLabel,
+    facts: [
+      ...(template.summary || []).map((item) => ({ label: item.label, value: item.value })),
+      ...(template.items || []).map((item) => ({ label: item.label, value: item.value })),
+    ].slice(0, 4),
+    sections: (template.sections || []).map((section) => ({
+      title: section.title,
+      body: section.body?.trim() || stripHtml(section.bodyHtml || ""),
+    })),
+    primaryCta: template.ctaUrl && template.ctaLabel ? { label: template.ctaLabel, url: template.ctaUrl } : undefined,
+    secondaryCta:
+      template.secondaryCtaUrl && template.secondaryCtaLabel
+        ? { label: template.secondaryCtaLabel, url: template.secondaryCtaUrl }
+        : undefined,
+    note: template.footerNote,
+  };
 }
 
 function renderTemplateHtml(template: EmailTemplatePayload) {
-  const brandName = template.brandName || "Joan Healthcare";
-  const brandColor = template.brandColor || "#0F766E";
-  const heading = template.heading || `Hello ${template.recipientName || template.firstName || "there"},`;
-  const body = template.bodyHtml?.trim()
-    ? template.bodyHtml
-    : `<p style="margin:0;line-height:1.7;color:#334155;">${nl2br(template.body || "We have an update for you. Review the details below and take action if needed.")}</p>`;
-  const summary = (template.summary || [])
-    .map((item) => `
-      <div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;background:#f8fafc;">
-        <p style="margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;">${escapeHtml(item.label)}</p>
-        <p style="margin:0;font-size:14px;font-weight:600;color:#0f172a;">${escapeHtml(item.value)}</p>
-      </div>
-    `)
-    .join("");
-  const items = (template.items || [])
-    .map((item, index, arr) => `
-      <div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;${index < arr.length - 1 ? "border-bottom:1px solid #e2e8f0;" : ""}">
-        <p style="margin:0;color:#475569;">${escapeHtml(item.label)}</p>
-        <p style="margin:0;font-weight:600;color:#0f172a;">${escapeHtml(item.value)}</p>
-      </div>
-    `)
-    .join("");
-  const sections = (template.sections || [])
-    .map((section) => `
-      <div style="border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin-top:16px;background:#ffffff;">
-        <h2 style="margin:0 0 10px;font-size:18px;color:#0f172a;">${escapeHtml(section.title)}</h2>
-        ${section.bodyHtml?.trim() ? section.bodyHtml : `<p style="margin:0;line-height:1.7;color:#334155;">${nl2br(section.body || "")}</p>`}
-      </div>
-    `)
-    .join("");
-  const ctas = `
-    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:20px;">
-      ${template.ctaLabel && template.ctaUrl ? `<a href="${escapeHtml(template.ctaUrl)}" style="display:inline-block;background:${brandColor};color:#ffffff;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:600;">${escapeHtml(template.ctaLabel)}</a>` : ""}
-      ${template.secondaryCtaLabel && template.secondaryCtaUrl ? `<a href="${escapeHtml(template.secondaryCtaUrl)}" style="display:inline-block;border:1px solid #cbd5e1;color:#0f172a;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:600;">${escapeHtml(template.secondaryCtaLabel)}</a>` : ""}
-    </div>
-  `;
-
-  return `<!DOCTYPE html>
-  <html>
-    <head>
-      <meta charSet="utf-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1" />
-      <title>${escapeHtml(heading)}</title>
-    </head>
-    <body style="background:#e2e8f0;font-family:Arial,Helvetica,sans-serif;margin:0;padding:24px 12px;">
-      <div style="max-width:680px;margin:0 auto;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 18px 40px rgba(15,23,42,.12);">
-        <div style="padding:28px 28px 24px;color:#ffffff;background:linear-gradient(135deg, ${brandColor}, #0f172a);">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;">
-            <span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.84;font-weight:700;">${escapeHtml(template.previewLabel || "Transactional update")}</span>
-            ${template.statusLabel ? `<span style="border-radius:999px;padding:6px 10px;font-size:11px;font-weight:700;background:#e2e8f0;color:#0f172a;">${escapeHtml(template.statusLabel)}</span>` : ""}
-          </div>
-          ${template.brandLogoUrl ? `<img src="${escapeHtml(template.brandLogoUrl)}" alt="${escapeHtml(brandName)}" height="36" style="margin-bottom:18px;" />` : `<p style="color:#ffffff;font-size:20px;font-weight:700;margin:0 0 18px;">${escapeHtml(brandName)}</p>`}
-          <h1 style="font-size:28px;line-height:1.2;margin:0 0 10px;">${escapeHtml(heading)}</h1>
-          <p style="font-size:15px;line-height:1.7;margin:0;color:rgba(255,255,255,.88);">${escapeHtml(template.body || "We have an update for you. Review the details below and take action if needed.")}</p>
-        </div>
-        <div style="padding:28px;">
-          ${summary ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px;">${summary}</div>` : ""}
-          ${body}
-          ${items ? `<div style="border:1px solid #e2e8f0;border-radius:14px;padding:0 16px;margin-top:16px;background:#ffffff;">${items}</div>` : ""}
-          ${sections}
-          ${ctas}
-          ${template.footerNote ? `<p style="margin-top:18px;color:#64748b;font-size:13px;">${escapeHtml(template.footerNote)}</p>` : ""}
-        </div>
-        <div style="height:1px;background:#e2e8f0;"></div>
-        <div style="padding:18px 28px 24px;">
-          <p style="margin:0 0 8px;font-size:12px;color:#64748b;">Need help? Contact <a href="mailto:${escapeHtml(template.supportEmail || "support@joan.health")}" style="color:${brandColor};">${escapeHtml(template.supportEmail || "support@joan.health")}</a></p>
-          <p style="margin:0;font-size:12px;color:#64748b;">&copy; ${new Date().getFullYear()} ${escapeHtml(brandName)}. All rights reserved.</p>
-        </div>
-      </div>
-    </body>
-  </html>`;
+  return renderMedicalEmail(templateToModel(template));
 }
 
 function buildTextBody(payload: SendEmailPayload) {
   if (payload.text?.trim()) return payload.text.trim();
-  if (payload.template?.body?.trim()) return payload.template.body.trim();
-  if (payload.template?.bodyHtml?.trim()) return stripHtml(payload.template.bodyHtml);
+  if (payload.template) return buildMedicalEmailText(templateToModel(payload.template));
   if (payload.html?.trim()) return stripHtml(payload.html);
   return payload.subject;
 }
@@ -211,17 +198,68 @@ function pickFromAddress(payload: SendEmailPayload, credentials: Record<string, 
       ? `${credentials.fromName} <${credentials.fromEmail}>`
       : credentials.fromEmail;
   }
-  return DEFAULT_FROM;
+  const configured = process.env.EMAIL_FROM?.trim();
+  if (configured) return configured;
+  // The Resend test sender is only suitable for local development. Production
+  // must configure EMAIL_FROM (or a verified tenant integration sender).
+  return process.env.NODE_ENV === "production" ? null : "Joan <onboarding@resend.dev>";
+}
+
+async function loadTenantCredentials(scopedDb: any, tenantId: string, provider: ProviderId) {
+  const [row] = await scopedDb
+    .select()
+    .from(integrations)
+    .where(
+      and(
+        eq(integrations.tenantId, tenantId),
+        eq(integrations.provider, provider),
+        eq(integrations.isActive, true),
+        isNull(integrations.deletedAt),
+      ),
+    )
+    .limit(1)
+    .catch(() => []);
+
+  if (!row) return {};
+  const spec = getProvider(provider);
+  const config = (row.config || {}) as Record<string, any>;
+  const credentials: Record<string, string> = {};
+  for (const field of spec?.fields || []) {
+    const value = config[field.key];
+    if (value == null) continue;
+    credentials[field.key] = field.type === "password" ? decryptSecret(String(value)) : String(value);
+  }
+  if (row.accountName) credentials.fromName = String(row.accountName);
+  return credentials;
 }
 
 async function resolveProvider(payload: SendEmailPayload): Promise<ResolvedProvider | null> {
-  let tenantId: string | null = null;
-  let communicationSettings: Record<string, any> = {};
+  let tenantId: string | null = payload.tenantId || null;
 
-  if (payload.tenantSlug) {
-    tenantId = await getTenantIdBySlug(payload.tenantSlug);
-    if (tenantId) {
-      communicationSettings = await getTenantCommunicationSettings(tenantId).catch(() => ({}));
+  if (!tenantId && payload.tenantSlug) {
+    const [row] = await platformDb
+      .select({ id: tenants.id })
+      .from(tenants)
+      .where(eq(tenants.slug, payload.tenantSlug.trim().toLowerCase()))
+      .limit(1)
+      .catch(() => []);
+    tenantId = row?.id || null;
+  }
+
+  // Integration credentials and communication preferences are tenant-owned and
+  // must be read from that tenant's branch, never from whichever branch a
+  // request happened to be routed to.
+  const scopedDb = tenantId ? await getTenantDb({ tenantId }).catch(() => null) : null;
+  const communicationSettings: Record<string, any> = {};
+  if (scopedDb) {
+    const [preference] = await scopedDb
+      .select({ value: tenantSettings.value })
+      .from(tenantSettings)
+      .where(and(eq(tenantSettings.tenantId, tenantId as string), eq(tenantSettings.key, "communication")))
+      .limit(1)
+      .catch(() => []);
+    if (preference?.value && typeof preference.value === "object") {
+      Object.assign(communicationSettings, preference.value);
     }
   }
 
@@ -231,37 +269,42 @@ async function resolveProvider(payload: SendEmailPayload): Promise<ResolvedProvi
   ) as ProviderId[];
 
   for (const provider of candidates) {
-    const credentials = tenantId
-      ? ((await getIntegrationCredentials(tenantId, provider).catch(() => null)) || {})
-      : {};
+    const credentials =
+      scopedDb && tenantId ? await loadTenantCredentials(scopedDb, tenantId, provider) : {};
 
     if (provider === "resend") {
       const apiKey = credentials.apiKey || process.env.RESEND_API_KEY || "";
       if (!apiKey) continue;
       const resolvedCredentials = { ...credentials, apiKey };
+      const fromAddress = pickFromAddress(payload, resolvedCredentials);
+      if (!fromAddress) continue;
       return {
         provider,
         tenantId,
         credentials: resolvedCredentials,
-        fromAddress: pickFromAddress(payload, resolvedCredentials),
+        fromAddress,
       };
     }
 
     if (["brevo", "sendgrid", "mailgun", "mailgram"].includes(provider) && credentials.apiKey) {
+      const fromAddress = pickFromAddress(payload, credentials);
+      if (!fromAddress) continue;
       return {
         provider,
         tenantId,
         credentials,
-        fromAddress: pickFromAddress(payload, credentials),
+        fromAddress,
       };
     }
 
     if (provider === "aws-ses" && credentials.accessKey && credentials.secretKey && credentials.region) {
+      const fromAddress = pickFromAddress(payload, credentials);
+      if (!fromAddress) continue;
       return {
         provider,
         tenantId,
         credentials,
-        fromAddress: pickFromAddress(payload, credentials),
+        fromAddress,
       };
     }
   }
@@ -546,6 +589,8 @@ export async function sendEmail(
   options?: {
     idempotencyKey?: string;
     sourceLogId?: string;
+    /** Sanitized workflow facts for verified workflow retries only. */
+    workflowData?: Record<string, string | number | undefined>;
   }
 ) {
   const resolvedProvider = await resolveProvider(payload);
@@ -558,17 +603,65 @@ export async function sendEmail(
 
   const recipients = toRecipientList(payload.to);
   const templateName = payload.templateName || payload.template?.templateName;
+  // Tag values such as `tenant.welcome` are valid workflow identifiers but not
+  // valid provider tags; sanitize before any transport sees them.
+  const normalizedPayload = payload.tags ? { ...payload, tags: sanitizeTags(payload.tags) } : payload;
   const html = buildHtmlBody(payload);
   const text = buildTextBody(payload);
-  const metadata = {
+  const idempotencyKey = options?.idempotencyKey || null;
+  // Log metadata deliberately excludes the rendered HTML, template body and
+  // request payload; email logs must never become a secondary record store.
+    const metadata = {
     hasAttachments: Boolean(payload.attachments?.length),
-    tags: payload.tags || [],
     sourceLogId: options?.sourceLogId || null,
-    sendRequest: payload,
-    preferredProvider: payload.provider || null,
+    event: templateName || null,
+    scope: resolvedProvider.tenantId ? "tenant" : "platform",
+    data: options?.workflowData
+      ? Object.fromEntries(
+          Object.entries(options.workflowData).filter(
+            ([, value]) =>
+              typeof value === "string" || typeof value === "number" || typeof value === "boolean",
+          ),
+        )
+      : undefined,
+    idempotencyKey,
   };
 
-  const [logRow] = await db
+  const logDb =
+    (resolvedProvider.tenantId
+      ? await getTenantDb({ tenantId: resolvedProvider.tenantId }).catch(() => null)
+      : null) || platformDb;
+
+  if (idempotencyKey) {
+    const existing = await logDb.query.emailSendLog.findFirst({
+      where: and(
+        eq(emailSendLog.template, templateName || (payload.template ? "rich" : payload.html ? "html" : "text")),
+        eq(emailSendLog.toAddress, recipients.join(",")),
+        sql`${emailSendLog.metadata} ->> 'idempotencyKey' = ${idempotencyKey}`,
+      ),
+      columns: { id: true, status: true, provider: true, providerMessageId: true },
+    }).catch(() => null);
+    if (existing && ["queued", "sent", "delivered"].includes(String(existing.status || ""))) {
+      return {
+        ok: true as const,
+        data: {
+          logId: existing.id,
+          messageId: existing.providerMessageId || null,
+          provider: existing.provider || resolvedProvider.provider,
+          deduped: true,
+        },
+        response: Response.json({
+          ok: true,
+          logId: existing.id,
+          messageId: existing.providerMessageId || null,
+          provider: existing.provider || resolvedProvider.provider,
+          deduped: true,
+        }),
+      };
+    }
+  }
+
+  const [logRow] = await logDb
     .insert(emailSendLog)
     .values({
       tenantId: resolvedProvider.tenantId,
@@ -583,11 +676,14 @@ export async function sendEmail(
     .returning({ id: emailSendLog.id });
 
   const logId = logRow.id;
-  const idempotencyKey = options?.idempotencyKey || `email-log/${logId}`;
-  const result = await dispatchEmail(payload, resolvedProvider, html, text, idempotencyKey);
+  // App-level dedupe uses the stable workflow key above. Provider-level
+  // idempotency is per log row so a failed attempt never poisons every retry
+  // with a cached provider error.
+  const dispatchIdempotencyKey = `${idempotencyKey || "email-log"}/${logId}`;
+  const result = await dispatchEmail(normalizedPayload, resolvedProvider, html, text, dispatchIdempotencyKey);
 
   if (!result.ok) {
-    await db
+    await logDb
       .update(emailSendLog)
       .set({ status: "failed", error: String(result.error || "Failed to send email"), updatedAt: new Date() })
       .where(eq(emailSendLog.id, logId));
@@ -601,7 +697,7 @@ export async function sendEmail(
     };
   }
 
-  await db
+  await logDb
     .update(emailSendLog)
     .set({
       status: "sent",

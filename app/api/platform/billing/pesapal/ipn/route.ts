@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, ne } from "drizzle-orm";
 import { db, platformDb } from "@/lib/db";
-import { auditLogs, notifications, platformInvoices } from "@/lib/db/schema";
+import { auditLogs, notifications, platformInvoices, tenants } from "@/lib/db/schema";
 import { getPesapalConfig, getPesapalTransactionStatus, requestPesapalToken } from "@/lib/billing/pesapal";
+import { sendPlatformInvoiceWorkflowEmail } from "@/lib/email/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,12 @@ async function handleIpn(request: NextRequest) {
     const invoice = await platformDb.query.platformInvoices.findFirst({ where: eq(platformInvoices.id, invoiceId) });
     if (!invoice) throw new Error(`No platform invoice found for merchant reference ${invoiceId}`);
 
+    const [tenant] = await platformDb
+      .select({ slug: tenants.slug })
+      .from(tenants)
+      .where(eq(tenants.id, invoice.tenantId || ""))
+      .limit(1)
+      .catch(() => []);
     const invoiceMetadata = (invoice.metadata && typeof invoice.metadata === "object" ? invoice.metadata : {}) as Record<string, any>;
     const trackedOrderId = invoiceMetadata?.pesapal?.orderTrackingId;
     if (trackedOrderId && trackedOrderId !== orderTrackingId) {
@@ -103,6 +110,21 @@ async function handleIpn(request: NextRequest) {
             ? `Invoice ${invoice.invoiceNumber} has been paid in full via Pesapal.`
             : `A payment of ${transaction.currency} ${transaction.amount.toFixed(2)} was received for invoice ${invoice.invoiceNumber}.`,
           metadata: { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, actionUrl: `/billing/platform-invoices/${invoice.id}` },
+        }).catch(() => null);
+      }
+
+      if (invoice.tenantId && nowPaidInFull) {
+        await sendPlatformInvoiceWorkflowEmail({
+          tenantId: invoice.tenantId,
+          slug: tenant?.slug,
+          billingEmail: invoice.billingEmail,
+          userId: invoiceMetadata?.pesapal?.initiatedBy,
+          event: "platform.invoice.paid",
+          data: {
+            invoiceNumber: invoice.invoiceNumber,
+            amount: `${transaction.currency || invoice.currency} ${money(transaction.amount).toFixed(2)}`,
+            dueDate: invoice.dueAt ? invoice.dueAt.toISOString().slice(0, 10) : undefined,
+          },
         }).catch(() => null);
       }
     }

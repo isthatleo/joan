@@ -291,13 +291,21 @@ Current landing-page integration labels:
 
 Additional runtime/observability packages:
 
-- **OpenAI-compatible SDK** — grounded Copilot with OpenAI → NVIDIA → OpenRouter → Groq fallback.
+- **OpenAI-compatible SDK** — grounded Copilot with OpenAI → NVIDIA → OpenRouter → Groq → Gemini → Neon AI Gateway fallback.
 - **Socket.IO + Redis** — real-time queue and notification updates.
 - **Twilio** — SMS notifications, with optional WhatsApp number support.
 - **Resend** — transactional email and contact routing.
 - **Stripe** — payment tooling.
 - **Sentry**, **Vercel Analytics**, and **Speed Insights** — runtime observability.
 - **Supabase client mapping** — `next.config.ts` maps `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` into `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+
+### Transactional email
+
+All outbound mail goes through the server-only mailer in `lib/email/`. Workflow senders (`sendTenantWorkflowEmail` and `sendPlatformWorkflowEmail`) resolve the tenant from platform registry data, verify that the recipient is an active app user on that tenant's own Neon branch, and refuse ambiguous or cross-tenant recipients. Client-supplied tenant headers are never used to choose a recipient or provider.
+
+The shared design system in `lib/email/render.ts` renders table-based HTML with inline styles, locally generated PNG artwork, absolute asset URLs, and a plain-text companion. Event copy lives in `lib/email/catalog.ts`; subjects never contain patient names and bodies never contain clinical values, results, or note text. Email logs store only delivery metadata, never rendered content.
+
+Regenerate the email artwork with `npm run email:assets`.
 
 ---
 
@@ -417,7 +425,8 @@ Values below are references found in code. Set only what your deployment uses.
 | `REDIS_URL` | Redis connection; defaults to `redis://localhost:6379` where used. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | SMS credentials and sender. |
 | `TWILIO_WHATSAPP_NUMBER` | Optional WhatsApp sender. |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Email credentials and sender identity. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | **Server-only** Resend credential and verified sender identity for transactional email. `EMAIL_FROM` is required in production so the mailer never falls back to Resend's test sender. |
+| `EMAIL_ASSET_BASE_URL`, `APP_URL` | Optional absolute base URL for email assets and deep links; falls back to `NEXT_PUBLIC_APP_URL`, `VERCEL_URL`, then `https://joanhealth.tech`. |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | Mapped by `next.config.ts` into public Supabase variables. |
 
 ### Realtime and TURN

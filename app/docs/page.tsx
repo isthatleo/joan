@@ -76,15 +76,15 @@ const ROUTES: Array<{ path: string; label: string; detail: string; icon: LucideI
     icon: Building2,
   },
   {
-    path: "/login",
-    label: "Global role selector",
-    detail: "Manual selector only; it does not choose a default tenant.",
+    path: "/master",
+    label: "Super admin login",
+    detail: "Platform-only console access; no tenant workspace is selected.",
     icon: KeyRound,
   },
   {
-    path: "/tenant-login/[slug]",
+    path: "<slug>.joanhealth.tech/login",
     label: "Tenant role login",
-    detail: "Manual entry point for a specific tenant workspace.",
+    detail: "The canonical sign-in page for a specific tenant workspace.",
     icon: Users,
   },
   {
@@ -431,12 +431,12 @@ function MethodBadge({ method }: { method: "GET" | "POST" | "PUT" }) {
 
 const FAQS: Array<{ question: string; answer: ReactNode }> = [
   {
-    question: "Why do I land on a role selector instead of a tenant?",
+    question: "Where do I sign in?",
     answer: (
       <>
-        This is expected after the routing revert. <InlineCode>{"/login"}</InlineCode> is the manual global role
-        selector and does not pick a default tenant. Use your organization’s tenant URL or{" "}
-        <InlineCode>{"/tenant-login/<slug>"}</InlineCode> to reach the tenant role picker.
+        There is no global <InlineCode>{"/login"}</InlineCode>. Open your organization’s tenant URL, for example{" "}
+        <InlineCode>{"hospital.joanhealth.tech/login"}</InlineCode>. Platform operators use{" "}
+        <InlineCode>{"/master"}</InlineCode>.
       </>
     ),
   },
@@ -681,10 +681,10 @@ npm run dev:socket`}
                   handlers and tenant-scoped services enforce permissions on the server.
                 </p>
 
-                <Callout tone="warning" icon={KeyRound} title="Global selector is not tenant routing">
-                  <InlineCode>{"/login"}</InlineCode> is the manual global role selector. After the revert it does
-                  not resolve or redirect to a default tenant. Tenant members use their organization’s tenant URL or
-                  a tenant role login page.
+                <Callout tone="warning" icon={KeyRound} title="Tenant sign-in only">
+                  There is no global <InlineCode>{"/login"}</InlineCode> page. Tenant members sign in at{" "}
+                  <InlineCode>{"<slug>.joanhealth.tech/login"}</InlineCode> or the root-domain tenant login route.
+                  Platform operators use <InlineCode>{"/master"}</InlineCode>.
                 </Callout>
 
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -729,15 +729,17 @@ npm run dev:socket`}
                 <CodeBlock
                   label="Subdomain rewrites"
                   code={`north.example.com/            -> /tenant/north/login
+north.example.com/login      -> /tenant/north/login
 north.example.com/doctor     -> /tenant/north/doctor
-acme.localhost:3000/          -> /tenant/acme/login
+acme.localhost:3000/login    -> /tenant/acme/login
 acme.localhost:3000/reception -> /tenant/acme/reception`}
                 />
 
                 <p className="text-[14px] leading-7 text-slate-600 dark:text-slate-400">
-                  On the root domain, open <InlineCode>{"/tenant-login/<slug>"}</InlineCode> for the manual tenant
-                  role selector. There is no automatic default-tenant resolver after the revert. Once inside a
-                  tenant, role homes use these segments under{" "}
+                  The canonical sign-in is <InlineCode>{"<slug>.joanhealth.tech/login"}</InlineCode>. On the root
+                  domain, open <InlineCode>{"/tenant-login/<slug>"}</InlineCode> for the same tenant role selector.
+                  The apex <InlineCode>{"/login"}</InlineCode> route does not exist. Once inside a tenant, role
+                  homes use these segments under{" "}
                   <InlineCode>{"/tenant/<slug>/"}</InlineCode> on the root domain, or at the root on a tenant
                   subdomain.
                 </p>

@@ -8,6 +8,7 @@ import { parseJsonBody, validateFinancePayload } from "@/lib/accountant/finance-
 import { reportGenerateSchema } from "@/lib/accountant/route-schemas";
 import { ensureDefaultReportTemplates } from "@/lib/accountant/report-service";
 import { buildReportSnapshot } from "@/lib/accountant/report-builder";
+import { sendTenantUserWorkflowEmail } from "@/lib/email/notify";
 
 function resolveTemplateDataset(template: typeof accountantReportTemplates.$inferSelect | null) {
   const config = template?.config;
@@ -116,6 +117,19 @@ export async function POST(
       .update(accountantReports)
       .set({ downloadUrl })
       .where(eq(accountantReports.id, created.id));
+
+    const recipientUserId = requestedByUserId || session.user.id;
+    await sendTenantUserWorkflowEmail({
+      tenantId,
+      slug,
+      userId: recipientUserId,
+      event: "tenant.report.ready",
+      data: {
+        reportName: created.name,
+        generatedAt: (created.generatedAt || new Date()).toISOString(),
+        requestedBy: session.user.email || "workspace user",
+      },
+    }).catch(() => null);
 
     return NextResponse.json({
       id: created.id,

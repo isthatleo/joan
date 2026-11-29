@@ -83,13 +83,14 @@ async function activeProviderCandidates(tenantSlugOrId: string, providers: strin
   return providers.filter((provider) => active.includes(provider));
 }
 
-export async function sendTenantRuntimeEmail(tenantSlugOrId: string, payload: Omit<SendEmailPayload, "tenantSlug">) {
-  const result = await sendEmail({ ...payload, tenantSlug: tenantSlugOrId });
-  if (!result.ok) {
-    const body = await result.response.json().catch(() => ({}));
-    return { ok: false, provider: payload.provider || "email", error: body?.error || "Email send failed" };
-  }
-  return { ok: true, provider: result.data.provider, data: result.data };
+export async function sendTenantRuntimeEmail(_tenantSlugOrId: string, _payload: Omit<SendEmailPayload, "tenantSlug">) {
+  // Raw runtime email is intentionally disabled. Workflow notifications must go
+  // through lib/email/notify.ts so recipients are verified on the tenant branch.
+  return {
+    ok: false as const,
+    provider: "email",
+    error: "Raw integration email is disabled. Use verified workflow notifications.",
+  };
 }
 
 export async function sendTenantRuntimeSms(tenantSlugOrId: string, phone: string, message: string) {

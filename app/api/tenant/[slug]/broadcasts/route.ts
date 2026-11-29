@@ -6,6 +6,7 @@ import { getTenantIdBySlug } from "@/lib/accountant/server";
 import { db } from "@/lib/db";
 import { auditLogs, notifications, roles, userRoles, users } from "@/lib/db/schema";
 import { requireTenantAdmin } from "@/lib/tenant-staff";
+import { sendTenantRoleWorkflowEmail } from "@/lib/email/notify";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -251,6 +252,16 @@ async function publishDueScheduledBroadcasts(tenantId: string) {
       metadata: { ...meta, status: "sent", sentAt: new Date().toISOString(), recipientCount: result.recipientCount },
       updatedAt: new Date(),
     }).where(eq(notifications.id, record.id));
+    await sendTenantRoleWorkflowEmail({
+      tenantId,
+      roles: [...new Set(cleanAudience(meta.targetAudience).flatMap((audience) => TARGET_ROLE_MAP[audience] || [audience]))],
+      excludeUserId: creatorId,
+      event: "tenant.broadcast.published",
+      data: {
+        publishedAt: new Date().toISOString(),
+        audience: cleanAudience(meta.targetAudience).join(", "),
+      },
+    }).catch(() => ({ recipients: 0, sent: 0, failed: 0 }));
   }
 }
 
@@ -436,6 +447,16 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         updatedAt: new Date(),
       }).where(eq(notifications.id, record.id));
       await db.insert(auditLogs).values({ tenantId, userId: currentUser.id, action: "broadcast.sent", entity: "broadcast", entityId: record.id, metadata: { broadcastId, recipientCount: result.recipientCount } }).catch(() => null);
+      await sendTenantRoleWorkflowEmail({
+        tenantId,
+        roles: [...new Set(cleanAudience(meta.targetAudience).flatMap((audience) => TARGET_ROLE_MAP[audience] || [audience]))],
+        excludeUserId: currentUser.id,
+        event: "tenant.broadcast.published",
+        data: {
+          publishedAt: new Date().toISOString(),
+          audience: cleanAudience(meta.targetAudience).join(", "),
+        },
+      }).catch(() => ({ recipients: 0, sent: 0, failed: 0 }));
       return NextResponse.json({ success: true, recipientCount: result.recipientCount });
     }
 

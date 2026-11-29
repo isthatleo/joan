@@ -1,7 +1,7 @@
 import { and, eq, isNull, lte } from "drizzle-orm";
-import { sendEmail } from "@/lib/email/send-email";
 import { db } from "@/lib/db";
-import { accountantReportTemplates, accountantReports, scheduledAccountantReports, tenants, users } from "@/lib/db/schema";
+import { accountantReportTemplates, accountantReports, roles, scheduledAccountantReports, tenants, userRoles, users } from "@/lib/db/schema";
+import { sendTenantUserWorkflowEmail } from "@/lib/email/notify";
 import {
   buildReportSnapshot,
   getReportBranding,
@@ -157,22 +157,10 @@ async function createOrReuseScheduledGeneratedReport(args: {
   };
 }
 
-function buildEmailTemplate(reportName: string, reportType: string, reportUrl: string, snapshot: Awaited<ReturnType<typeof buildReportSnapshot>>) {
-  return {
-    templateName: "scheduled-report",
-    heading: reportName,
-    preheader: `${reportType} report is ready`,
-    body: "A scheduled accountant report has been generated and attached for review.",
-    ctaLabel: "Open Report",
-    ctaUrl: reportUrl,
-    summary: snapshot.summary,
-    sections: snapshot.sections.slice(0, 3).map((section) => ({
-      title: section.title,
-      body: "description" in section && typeof section.description === "string" ? section.description : "",
-    })),
-    footerNote: "This is an automated scheduled report delivery.",
-    variant: "report" as const,
-  };
+function normalizeRoleName(value: string | null | undefined) {
+  const role = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (role === "admin" || role === "hospitaladmin") return "hospital_admin";
+  return role;
 }
 
 async function sendScheduledReportEmails(args: {
@@ -181,71 +169,52 @@ async function sendScheduledReportEmails(args: {
   schedule: ScheduledRow;
   report: typeof accountantReports.$inferSelect;
 }) {
-  const metadata = (args.report.metadata || {}) as Record<string, any>;
-  const snapshot = metadata.snapshot;
-  const templateConfig = (metadata.templateConfig || {}) as Record<string, any>;
-  const branding = await getReportBranding(args.tenant.id);
-  const format = normalizeScheduledFormat(args.schedule.format);
-  const reportUrl = `${process.env.NEXT_PUBLIC_APP_URL || "https://joanhealth.tech/"}/tenant/${args.tenant.slug}/accountant/reports/${args.report.id}`;
-
-  const htmlContent = renderReportHtml({
-    branding,
-    reportName: args.report.name,
-    reportType: args.report.type,
-    description: args.report.description,
-    snapshot,
-    templateConfig,
-  });
-  const csvContent = renderReportCsv(snapshot);
-  const pdfContent = Buffer.from(
-    renderReportPdf({
-      branding,
-      reportName: args.report.name,
-      reportType: args.report.type,
-      description: args.report.description,
-      snapshot,
-      templateConfig,
-    })
-  );
-
-  const attachmentContent = format === "pdf" ? pdfContent : format === "html" ? htmlContent : csvContent;
-  const emailLogIds: string[] = [];
+  // Reports may contain financial/PHI-adjacent detail. Do not email attachments;
+  // only notify verified tenant users with accountant/admin roles.
   const recipients = Array.isArray(args.schedule.recipients) ? (args.schedule.recipients as string[]) : [];
+  const allowlisted = new Set(["hospital_admin", "accountant"]);
+  const rows = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      baseRole: users.role,
+      linkedRole: roles.name,
+      isActive: users.isActive,
+    })
+    .from(users)
+    .leftJoin(userRoles, eq(userRoles.userId, users.id))
+    .leftJoin(roles, eq(roles.id, userRoles.roleId))
+    .where(and(eq(users.tenantId, args.tenant.id), isNull(users.deletedAt)))
+    .limit(500)
+    .catch(() => []);
 
+  const byEmail = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) {
+    const email = String(row.email || "").trim().toLowerCase();
+    if (!email || row.isActive === false) continue;
+    const memberRoles = [normalizeRoleName(row.baseRole), normalizeRoleName(row.linkedRole)];
+    if (!memberRoles.some((role) => allowlisted.has(role))) continue;
+    if (!byEmail.has(email)) byEmail.set(email, row);
+  }
+
+  const emailLogIds: string[] = [];
   for (const recipient of recipients) {
-    const emailResult = await sendEmail(
-      {
-        to: recipient,
-        subject: `${args.report.name} is ready`,
-        tenantSlug: args.tenant.slug,
-        templateName: "scheduled-report",
-        template: buildEmailTemplate(args.report.name, args.report.type, reportUrl, snapshot) as any,
-        attachments: [
-          {
-            filename: `${args.report.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "scheduled-report"}.${fileExtensionForFormat(format)}`,
-            content: encodeAttachment(attachmentContent),
-            contentType: contentTypeForFormat(format),
-          },
-        ],
-        tags: [
-          { name: "category", value: "scheduled-report" },
-          { name: "scheduleId", value: args.schedule.id },
-          { name: "reportId", value: args.report.id },
-        ],
+    const normalized = String(recipient || "").trim().toLowerCase();
+    const user = byEmail.get(normalized);
+    if (!user) continue;
+
+    const emailResult = await sendTenantUserWorkflowEmail({
+      tenantId: args.tenant.id,
+      slug: args.tenant.slug,
+      userId: user.id,
+      event: "tenant.report.ready",
+      data: {
+        reportName: args.report.name,
+        generatedAt: (args.report.generatedAt || new Date()).toISOString(),
+        requestedBy: "scheduled report",
       },
-      {
-        idempotencyKey: `scheduled-report/${args.schedule.id}/${args.schedule.nextRun.toISOString()}/${recipient}/${format}`,
-      }
-    );
-
-    if (!emailResult.ok) {
-      const payload = await emailResult.response.json().catch(() => null);
-      throw new Error(payload?.error || "Failed to send scheduled report email");
-    }
-
-    if (emailResult.data.logId) {
-      emailLogIds.push(emailResult.data.logId);
-    }
+    });
+    if (emailResult.ok && emailResult.logId) emailLogIds.push(emailResult.logId);
   }
 
   return emailLogIds;

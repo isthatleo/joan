@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { notifications, roles, userRoles, users } from "@/lib/db/schema";
 import { FeedbackService } from "@/lib/services/feedback.service";
+import { sendTenantRoleWorkflowEmail, sendTenantUserWorkflowEmail } from "@/lib/email/notify";
 
 const service = new FeedbackService();
 
@@ -263,6 +264,18 @@ export async function POST(request: NextRequest) {
       destinationLabel: routing.label,
       routingReason: routing.reason,
     });
+    if (resolvedScope === "tenant" && currentUser.tenantId) {
+      await sendTenantRoleWorkflowEmail({
+        tenantId: currentUser.tenantId,
+        roles: ["hospital_admin"],
+        event: "tenant.feedback.received",
+        data: {
+          reference: feedback.id,
+          type: String(type || "feedback"),
+          updatedAt: new Date().toISOString(),
+        },
+      }).catch(() => ({ recipients: 0, sent: 0, failed: 0 }));
+    }
 
     return NextResponse.json({ feedback, routing });
   } catch (error) {
@@ -311,6 +324,25 @@ export async function PUT(request: NextRequest) {
         status: status || fullFeedback.status,
         resolution,
       });
+      const nextStatus = String(status || fullFeedback.status || "").toLowerCase();
+      const ownerTenantId = fullFeedback.user?.tenantId || feedbackAccess.tenantId;
+      if (
+        ["resolved", "closed"].includes(nextStatus) &&
+        fullFeedback.user?.id &&
+        fullFeedback.user.id !== currentUser.id &&
+        ownerTenantId
+      ) {
+        await sendTenantUserWorkflowEmail({
+          tenantId: ownerTenantId,
+          userId: fullFeedback.user.id,
+          event: "tenant.feedback.resolved",
+          data: {
+            reference: feedbackId,
+            type: String(fullFeedback.type || "feedback"),
+            updatedAt: new Date().toISOString(),
+          },
+        }).catch(() => null);
+      }
     }
 
     return NextResponse.json({ feedback: updatedFeedback });

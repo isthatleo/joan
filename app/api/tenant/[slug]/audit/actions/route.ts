@@ -6,6 +6,7 @@ import { auditLogs, provisioningRuns } from "@/lib/db/schema";
 import { getTenantAccess, tenantAccessResponse } from "@/lib/api/tenant-access";
 import { getTenantAuditSettings } from "@/lib/tenant-audit-settings";
 import { uploadTenantObjectToStorageProviders } from "@/lib/integrations/runtime";
+import { sendTenantUserWorkflowEmail } from "@/lib/email/notify";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -55,6 +56,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         entityId: access.tenant.id,
         metadata: { exportId: payload.id, logs: logs.length, provisioning: provisioning.length, storageDeliveries },
       });
+      if (access.user?.id) {
+        await sendTenantUserWorkflowEmail({
+          tenantId: access.tenant.id,
+          slug: access.tenant.slug,
+          userId: access.user.id,
+          event: "tenant.audit.export.ready",
+          data: {
+            requestedBy: access.user.email || "workspace user",
+            generatedAt: payload.exportedAt,
+            format: String(payload.format || "json"),
+          },
+        }).catch(() => null);
+      }
       return NextResponse.json({ ...payload, storageDeliveries });
     }
 

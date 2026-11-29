@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { departments, roles, tenantSettings, tenants, userRoles, users, userSettings } from "@/lib/db/schema";
 import * as authSchema from "@/lib/auth-schema";
 import { mergeUserSettings } from "@/lib/user-settings";
+import { sendTenantWorkflowEmail } from "@/lib/email/notify";
 import { buildTenantLoginUrl as buildTenantDomainLoginUrl } from "@/lib/tenant-routing";
 import {
   getRequestUserFromHeaders,
@@ -644,6 +645,16 @@ export async function createStaffMember(input: {
     passwordHash,
     emailVerified: true,
   });
+
+  // Account notice only: credentials stay in the authenticated UI and are
+  // never written into an email body or subject.
+  await sendTenantWorkflowEmail({
+    tenantId: input.tenantId,
+    slug: input.tenantSlug,
+    to: { email, name: input.fullName, userId: appUser.id },
+    event: "tenant.user.added",
+    data: { role: input.role, addedBy: "workspace administrator" },
+  }).catch(() => null);
 
   return {
     staff: appUser,

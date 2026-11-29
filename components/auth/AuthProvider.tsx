@@ -288,7 +288,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
             logout();
             if (!isPublicAuthRoute) {
-              router.replace(getResolvedTenantLoginPath(pathname, hostname, storedSlug));
+              router.replace(getResolvedTenantLoginPath(pathname, hostname, storedSlug, currentUser?.role));
             }
           } catch {
             if (cancelled) return;
@@ -296,7 +296,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const storedSlug = typeof window !== "undefined" ? sessionStorage.getItem("active_tenant_slug") : null;
             logout();
             if (!isPublicAuthRoute) {
-              router.replace(getResolvedTenantLoginPath(pathname, hostname, storedSlug));
+              router.replace(getResolvedTenantLoginPath(pathname, hostname, storedSlug, currentUser?.role));
             }
           }
         }, 1_200);
@@ -363,7 +363,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       logout();
 
       if (!isPublicAuthRoute) {
-        router.push(getResolvedTenantLoginPath(pathname, hostname, storedSlug));
+        router.push(getResolvedTenantLoginPath(pathname, hostname, storedSlug, currentUser?.role));
       }
     }
 

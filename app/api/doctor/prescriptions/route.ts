@@ -3,6 +3,7 @@ import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { inventoryItems, patients, prescriptionItems, prescriptions, visits } from "@/lib/db/schema";
 import { resolveDoctorContext } from "@/lib/doctor/server";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 import { syncPatientCareInvoice } from "@/lib/billing/patient-ledger";
 import {
   createMedicationAdministrationRecords,
@@ -240,6 +241,16 @@ export async function POST(request: NextRequest) {
       patientId,
       items: insertedItems,
     });
+
+    await sendTenantPatientWorkflowEmail({
+      tenantId: doctor.tenantId,
+      patientId,
+      event: "tenant.prescription.issued",
+      data: {
+        issuedAt: (prescription.prescribedAt || new Date()).toISOString(),
+        reference: prescription.id,
+      },
+    }).catch(() => null);
 
     const patientName = `${patient.firstName || ""} ${patient.lastName || ""}`.trim() || "A patient";
     const takeHomeCount = insertedItems.filter((item) => isTakeHomeRoute(item.route)).length;

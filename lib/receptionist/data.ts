@@ -28,6 +28,7 @@ import {
   syncDeferredPatientPortalAccesses,
 } from "@/lib/receptionist/access";
 import { getEligiblePatientIdsForTenant } from "@/lib/patient-access";
+import { sendTenantPatientWorkflowEmail } from "@/lib/email/notify";
 import {
   addVisitPaymentSelection,
   getLatestVisitPaymentSelectionsByPatient,
@@ -496,6 +497,10 @@ export async function updateReceptionAppointment(
   appointmentId: string,
   patch: { status?: string; scheduledAt?: string | Date | null },
 ) {
+  const existing = await db.query.appointments.findFirst({
+    where: and(eq(appointments.tenantId, tenantId), eq(appointments.id, appointmentId)),
+    columns: { id: true, patientId: true, status: true, scheduledAt: true },
+  });
   const updates: Record<string, unknown> = {
     updatedAt: new Date(),
   };
@@ -513,9 +518,43 @@ export async function updateReceptionAppointment(
     .set(updates as any)
     .where(and(eq(appointments.tenantId, tenantId), eq(appointments.id, appointmentId)));
 
-  return db.query.appointments.findFirst({
+  const updated = await db.query.appointments.findFirst({
     where: and(eq(appointments.tenantId, tenantId), eq(appointments.id, appointmentId)),
   });
+
+  if (updated?.patientId && existing) {
+    const scheduledAt = updated.scheduledAt instanceof Date ? updated.scheduledAt : null;
+    const facts = {
+      date: scheduledAt?.toISOString().slice(0, 10),
+      time: scheduledAt?.toISOString().slice(11, 16),
+      department: "General",
+      reference: updated.id,
+    };
+    const becameCancelled = patch.status === "cancelled" && existing.status !== "cancelled";
+    const changedTime =
+      patch.scheduledAt !== undefined &&
+      existing.scheduledAt instanceof Date &&
+      scheduledAt instanceof Date &&
+      existing.scheduledAt.getTime() !== scheduledAt.getTime();
+
+    if (becameCancelled) {
+      await sendTenantPatientWorkflowEmail({
+        tenantId,
+        patientId: updated.patientId,
+        event: "tenant.appointment.cancelled",
+        data: facts,
+      }).catch(() => null);
+    } else if (changedTime) {
+      await sendTenantPatientWorkflowEmail({
+        tenantId,
+        patientId: updated.patientId,
+        event: "tenant.appointment.rescheduled",
+        data: facts,
+      }).catch(() => null);
+    }
+  }
+
+  return updated;
 }
 
 export async function getReceptionAppointmentById(tenantId: string, appointmentId: string) {
@@ -617,7 +656,23 @@ export async function rescheduleReceptionAppointment(
     payload.updatedBy || null,
   );
 
-  return getReceptionAppointmentById(tenantId, appointmentId);
+  const updated = await getReceptionAppointmentById(tenantId, appointmentId);
+  if (updated?.patientId) {
+    const scheduledAt = payload.scheduledAt ? new Date(payload.scheduledAt) : null;
+    await sendTenantPatientWorkflowEmail({
+      tenantId,
+      patientId: updated.patientId,
+      event: payload.status?.match(/cancel/i) ? "tenant.appointment.cancelled" : "tenant.appointment.rescheduled",
+      data: {
+        date: scheduledAt && !Number.isNaN(scheduledAt.getTime()) ? scheduledAt.toISOString().slice(0, 10) : undefined,
+        time: scheduledAt && !Number.isNaN(scheduledAt.getTime()) ? scheduledAt.toISOString().slice(11, 16) : undefined,
+        department: "General",
+        reference: appointmentId,
+      },
+    }).catch(() => null);
+  }
+
+  return updated;
 }
 
 export async function searchReceptionPatients(tenantId: string, query: string) {
@@ -950,6 +1005,17 @@ export async function checkInReceptionPatient(
     where: and(eq(patients.tenantId, tenantId), eq(patients.id, patientId)),
   });
 
+  await sendTenantPatientWorkflowEmail({
+    tenantId,
+    patientId,
+    event: "tenant.checkin.confirmed",
+    data: {
+      reference: queueEntry?.queueNumber || appointment?.id || "check-in",
+      department: "General",
+      waitTime: formatMinutes(Math.max(10, ((queueEntry?.position || 1) - 1) * 8)),
+    },
+  }).catch(() => null);
+
   return {
     patient: {
       id: patient?.id || patientId,
@@ -1055,9 +1121,23 @@ export async function updateReceptionQueueStatus(tenantId: string, queueId: stri
     );
   }
 
-  return db.query.queues.findFirst({
+  const updatedQueue = await db.query.queues.findFirst({
     where: and(eq(queues.tenantId, tenantId), eq(queues.id, queueId)),
   });
+
+  if (status === "called" && updatedQueue?.patientId) {
+    await sendTenantPatientWorkflowEmail({
+      tenantId,
+      patientId: updatedQueue.patientId,
+      event: "tenant.queue.called",
+      data: {
+        reference: updatedQueue.queueNumber || queueId,
+        department: "General",
+      },
+    }).catch(() => null);
+  }
+
+  return updatedQueue;
 }
 
 export async function getWaitingRoomPatients(tenantId: string) {

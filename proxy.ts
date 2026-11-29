@@ -21,8 +21,13 @@ export async function proxy(request: NextRequest) {
   const hostname = request.headers.get("host") || "";
   const url = request.nextUrl.clone();
   const pathname = url.pathname;
+  const subdomain = getSubdomain(hostname);
 
-  const platformRequest = isPlatformPath(pathname);
+  // There is no global /login. On a tenant subdomain, /login is the tenant's
+  // own role picker and must be rewritten like any other tenant page; on the
+  // root domain it is a platform path (and intentionally has no route).
+  const tenantLoginOnSubdomain = pathname === "/login" && Boolean(subdomain);
+  const platformRequest = isPlatformPath(pathname) && !tenantLoginOnSubdomain;
   const signed = await verifyTenantContext(request.cookies.get(TENANT_CONTEXT_COOKIE)?.value).catch(() => null);
 
   let tenantSlug: string | null = null;
@@ -33,7 +38,8 @@ export async function proxy(request: NextRequest) {
     const cookieSlug = request.cookies.get(LEGACY_TENANT_COOKIE)?.value || null;
     const subdomain = getSubdomain(hostname);
 
-    tenantSlug = normalizeSlug(pathSlug || signed?.slug || cookieSlug || subdomain);
+    // An explicit path or the request host outranks a stale signed cookie.
+    tenantSlug = normalizeSlug(pathSlug || subdomain || signed?.slug || cookieSlug);
     if (signed && (!tenantSlug || signed.slug === tenantSlug)) {
       tenantId = signed.tenantId || null;
     }
@@ -53,7 +59,6 @@ export async function proxy(request: NextRequest) {
   }
 
   let response: NextResponse;
-  const subdomain = getSubdomain(hostname);
   if (
     subdomain &&
     !platformRequest &&
@@ -123,6 +128,8 @@ function isPlatformPath(pathname: string): boolean {
   if (pathname.startsWith("/api/platform/")) return true;
   if (pathname.startsWith("/docs")) return true;
   if (pathname.startsWith("/contact")) return true;
+  // /login is platform-only here; proxy() special-cases tenant subdomains so
+  // tenant.joanhealth.tech/login reaches /tenant/<slug>/login instead.
   if (pathname.startsWith("/login")) return true;
   return false;
 }

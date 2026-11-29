@@ -4,7 +4,7 @@ import { z } from "zod";
 import { checkRateLimit, getClientIp } from "@/lib/api/utils";
 import { db } from "@/lib/db";
 import { activityLogs, feedbacks, notifications, roles, userRoles, users } from "@/lib/db/schema";
-import { sendEmail } from "@/lib/email/send-email";
+import { sendPlatformSuperAdminWorkflowEmail } from "@/lib/email/notify";
 
 const contactSchema = z.object({
   firstName: z.string().trim().min(1).max(80),
@@ -145,29 +145,18 @@ export async function POST(request: NextRequest) {
     let emailDelivered = false;
     if (superAdmins.length > 0) {
       try {
-        const emailResult = await sendEmail({
-          to: superAdmins.map((admin) => admin.email),
-          replyTo: body.workEmail,
-          subject: `[Joan Contact] ${body.subject}`,
-          template: {
-            previewLabel: "Website contact message",
-            heading: "New contact message for super admin review",
-            body: `${fullName} from ${body.organization} sent a ${body.topic.replaceAll("_", " ")} request.`,
-            brandName: "Joan Healthcare OS",
-            summary: [
-              { label: "From", value: `${fullName} · ${body.workEmail}` },
-              { label: "Organization", value: body.organization },
-              { label: "Role", value: body.role.replaceAll("_", " ") },
-              { label: "Topic", value: body.topic },
-              { label: "Urgency", value: body.urgency },
-              { label: "Reference", value: submission.id },
-            ],
-            sections: [{ title: body.subject, body: body.message }],
-            footerNote: "Review and respond from the super admin feedback console.",
+        // The public form body is stored in the authenticated feedback console.
+        // The email deliberately omits names, addresses and free-text content.
+        const emailResult = await sendPlatformSuperAdminWorkflowEmail({
+          event: "platform.feedback.received",
+          data: {
+            reference: submission.id,
+            topic: body.topic.replaceAll("_", " "),
+            priority: PRIORITY[body.urgency],
+            receivedAt: new Date().toISOString(),
           },
-          tags: [{ name: "type", value: "contact_request" }],
         });
-        emailDelivered = emailResult.ok;
+        emailDelivered = emailResult.failed === 0 && emailResult.sent > 0;
       } catch (error) {
         console.error("[contact] Failed to send super admin email:", error);
       }

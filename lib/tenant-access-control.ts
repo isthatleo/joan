@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { permissions, rolePermissions, roles, tenantSettings, userRoles, userSettings, users } from "@/lib/db/schema";
 import { normalizeRole, requireTenantAdmin, STAFF_ROLE_LABELS } from "@/lib/tenant-staff";
+import { sendTenantUserWorkflowEmail } from "@/lib/email/notify";
 
 export { requireTenantAdmin };
 
@@ -287,7 +288,12 @@ export async function setRolePermissions(tenantId: string, roleId: string, permi
   }
 }
 
-export async function setUserTenantRole(tenantId: string, userId: string, roleId: string) {
+export async function setUserTenantRole(
+  tenantId: string,
+  userId: string,
+  roleId: string,
+  changedBy?: string | null,
+) {
   const [user, role] = await Promise.all([
     db.query.users.findFirst({ where: and(eq(users.id, userId), eq(users.tenantId, tenantId), isNull(users.deletedAt)) }),
     db.query.roles.findFirst({ where: and(eq(roles.id, roleId), eq(roles.tenantId, tenantId)) }),
@@ -299,6 +305,17 @@ export async function setUserTenantRole(tenantId: string, userId: string, roleId
   if (tenantRoleIds.length) await db.delete(userRoles).where(and(eq(userRoles.userId, userId), inArray(userRoles.roleId, tenantRoleIds)));
   await db.insert(userRoles).values({ userId, roleId });
   await db.update(users).set({ role: normalizeRole(role.name), updatedAt: new Date() }).where(eq(users.id, userId));
+
+  await sendTenantUserWorkflowEmail({
+    tenantId,
+    userId,
+    event: "tenant.user.role_changed",
+    data: {
+      role: normalizeRole(role.name),
+      changedBy: changedBy || "workspace administrator",
+      effectiveAt: new Date().toISOString(),
+    },
+  }).catch(() => null);
 }
 
 export async function getTenantUserAccessDetail(tenantId: string, userId: string) {

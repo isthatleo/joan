@@ -3,6 +3,7 @@ import { db, platformDb } from "@/lib/db";
 import { patients, platformInvoices, roles, subscriptionPlans, tenants, userRoles, users } from "@/lib/db/schema";
 import { DEFAULT_SUBSCRIPTION_PLANS, ensureDefaultSubscriptionPlans, resolvePlan } from "@/lib/platform-billing";
 import { bytesToGb, getTenantStorageUsageBytes } from "@/lib/tenant-storage-usage";
+import { sendTenantRoleWorkflowEmail } from "@/lib/email/notify";
 
 const PATIENT_ROLE_TOKENS = ["patient", "guardian"];
 
@@ -248,5 +249,25 @@ export function buildPlanLimitWarningResponse(
 /** Fails soft: a usage-lookup error must never block the entity already created. */
 export async function getPlanLimitWarningResponse(tenantId: string, resource: PlanLimitWarningResource) {
   const usage = await getTenantPlanUsage(tenantId).catch(() => null);
-  return buildPlanLimitWarningResponse(usage, resource);
+  const response = buildPlanLimitWarningResponse(usage, resource);
+  if (usage && response.planWarning) {
+    const metric =
+      resource === "staff"
+        ? { used: usage.usage.staff, limit: usage.limits.staff }
+        : resource === "clients"
+          ? { used: usage.usage.clients, limit: usage.limits.clients }
+          : { used: usage.usage.storageGb, limit: usage.limits.storageGb };
+    await sendTenantRoleWorkflowEmail({
+      tenantId,
+      roles: ["hospital_admin"],
+      event: "tenant.plan.limit.warning",
+      data: {
+        resource,
+        used: roundUsage(metric.used),
+        limit: metric.limit,
+        plan: usage.plan.name,
+      },
+    }).catch(() => ({ recipients: 0, sent: 0, failed: 0 }));
+  }
+  return response;
 }

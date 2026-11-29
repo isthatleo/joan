@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { auditLogs, platformSettings } from "@/lib/db/schema";
 import { requireSuperAdmin } from "@/lib/platform-billing";
+import { sendPlatformSuperAdminWorkflowEmail } from "@/lib/email/notify";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -194,6 +195,13 @@ export async function PUT(request: NextRequest) {
         syncVersion: merged.sync.version,
       },
     });
+    await sendPlatformSuperAdminWorkflowEmail({
+      event: "platform.security_alert",
+      data: {
+        eventType: "platform.settings.updated",
+        occurredAt: new Date().toISOString(),
+      },
+    }).catch(() => ({ recipients: 0, sent: 0, failed: 0 }));
 
     return NextResponse.json({ success: true, settings: merged });
   } catch (error) {
@@ -225,6 +233,13 @@ export async function POST(request: NextRequest) {
       entity: "platform_settings",
       metadata: { syncVersion: resetSettings.sync.version },
     });
+    await sendPlatformSuperAdminWorkflowEmail({
+      event: "platform.security_alert",
+      data: {
+        eventType: "platform.settings.reset",
+        occurredAt: new Date().toISOString(),
+      },
+    }).catch(() => ({ recipients: 0, sent: 0, failed: 0 }));
 
     return NextResponse.json({ success: true, settings: resetSettings });
   } catch (error) {

@@ -47,7 +47,7 @@ export default function SignupPage() {
           body: JSON.stringify({ userId, roleName: "super_admin" }),
         });
       }
-      router.push("/login");
+      router.push("/master");
     } catch (err: any) {
       setError(err?.message || "Signup failed");
     } finally {
@@ -75,10 +75,10 @@ export default function SignupPage() {
             New accounts must be created by your Super Admin or Hospital Admin from inside Joan.
           </p>
           <Link
-            href="/login"
+            href="/master"
             className="mt-5 inline-block rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
           >
-            Go to login
+            Open super admin login
           </Link>
         </div>
       </div>
