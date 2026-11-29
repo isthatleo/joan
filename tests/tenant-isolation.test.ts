@@ -9,14 +9,13 @@ registerHooks({
   resolve(specifier: string, context: any, nextResolve: any) {
     if (specifier === "@/lib/db") return { url: "tenant-isolation:db", shortCircuit: true };
     if (specifier === "@/lib/auth") return { url: "tenant-isolation:auth", shortCircuit: true };
-    if (specifier === "@/lib/auth/config") return { url: "tenant-isolation:auth-config", shortCircuit: true };
     return nextResolve(specifier, context);
   },
   load(url: string, context: any, nextLoad: any) {
     if (url === "tenant-isolation:db") {
       return { format: "module", source: "export const db = {}; export const platformDb = {};", shortCircuit: true };
     }
-    if (url === "tenant-isolation:auth" || url === "tenant-isolation:auth-config") {
+    if (url === "tenant-isolation:auth") {
       return {
         format: "module",
         source: "export const auth = { api: { getSession: async () => null } };",
@@ -28,6 +27,8 @@ registerHooks({
 });
 
 const modules = Promise.all([
+  import("@/lib/auth"),
+  import("@/lib/auth/config"),
   import("@/lib/auth/permission-engine"),
   import("@/lib/api/tenant-access"),
   import("@/lib/tenant-staff"),
@@ -37,9 +38,12 @@ const modules = Promise.all([
   import("@/app/api/roles/route"),
   import("@/app/api/staff/route"),
   import("@/app/api/patients/route"),
+  import("@/app/api/appointments/route"),
   import("@/app/api/audit-logs/route"),
   import("@/app/api/tenant/[slug]/accountant/analytics/financial/export/route"),
 ]).then(([
+  auth,
+  authConfig,
   permissionEngine,
   tenantAccess,
   tenantStaff,
@@ -49,9 +53,12 @@ const modules = Promise.all([
   rolesRoute,
   staffRoute,
   patientsRoute,
+  appointmentsRoute,
   auditRoute,
   exportRoute,
 ]) => ({
+  auth,
+  authConfig,
   permissionEngine,
   tenantAccess,
   tenantStaff,
@@ -61,9 +68,16 @@ const modules = Promise.all([
   rolesRoute,
   staffRoute,
   patientsRoute,
+  appointmentsRoute,
   auditRoute,
   exportRoute,
 }));
+
+test("legacy auth config uses the canonical platform auth session API", async () => {
+  const { authConfig } = await modules;
+  assert.equal(typeof authConfig.auth.api.getSession, "function");
+  assert.equal(await authConfig.auth.api.getSession({ headers: new Headers() }), null);
+});
 
 test("tenant-scoped permissions require a verified matching tenant while can() stays compatible", async () => {
   const { permissionEngine, tenantStaff } = await modules;
@@ -240,6 +254,14 @@ test("patient tenant scope is server-derived; super-admin is not a patient-data 
   assert.equal(patientsRoute.resolvePatientTenantId({ tenantId: "tenant-a", role: "super_admin" }), "tenant-a");
   assert.equal(patientsRoute.resolvePatientTenantId({ tenantId: null, role: "super_admin" }), null);
   assert.equal(patientsRoute.resolvePatientTenantId(null), null);
+});
+
+test("appointment tenant scope is server-derived and never trusts a client tenantId", async () => {
+  const { appointmentsRoute } = await modules;
+  assert.equal(appointmentsRoute.resolveAppointmentTenantId({ tenantId: "tenant-a" }), "tenant-a");
+  assert.equal(appointmentsRoute.resolveAppointmentTenantId({ tenantId: "tenant-a", role: "super_admin" } as any), "tenant-a");
+  assert.equal(appointmentsRoute.resolveAppointmentTenantId({ tenantId: null, role: "super_admin" } as any), null);
+  assert.equal(appointmentsRoute.resolveAppointmentTenantId(null), null);
 });
 
 test("role and permission aliases normalize without granting cross-tenant access", async () => {

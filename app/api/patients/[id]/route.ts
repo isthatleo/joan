@@ -18,13 +18,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     const profile = await db.query.users.findFirst({
       where: eq(users.email, session.user.email),
-      columns: { tenantId: true, role: true },
+      columns: { tenantId: true },
     });
-    if (!profile?.tenantId) return NextResponse.json({ error: "No tenant context" }, { status: 400 });
+    const tenantId = profile?.tenantId?.toString() || null;
+    if (!tenantId) return NextResponse.json({ error: "No tenant context" }, { status: 400 });
 
     const { id } = await params;
     const patient = await service.getPatient(id);
-    if (profile.role !== "super_admin" && patient.tenantId !== profile.tenantId) {
+    if (!patient) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    // A verified platform role never bypasses patient-data tenant scope.
+    if (patient.tenantId?.toString() !== tenantId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     return NextResponse.json(patient);
