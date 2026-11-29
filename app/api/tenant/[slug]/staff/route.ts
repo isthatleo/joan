@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantIdBySlug } from "@/lib/accountant/server";
 import { createStaffMember, getStaffRows, isStaffRole, requireTenantAdmin } from "@/lib/tenant-staff";
+import { getPlanLimitWarningResponse } from "@/lib/tenant-plan-usage";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   try {
@@ -80,6 +81,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       emergencyContact: String(body.emergencyContact || "").trim() || null,
     });
 
+    // Advisory only: the staff member has already been created. A limit only
+    // adds warning/upgrade metadata to the successful response.
+    const planWarning = await getPlanLimitWarningResponse(tenantId, "staff");
     return NextResponse.json({
       success: true,
       staffId: result.staff.id,
@@ -87,6 +91,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       loginUrl: result.loginUrl,
       temporaryPassword: result.temporaryPassword,
       message: "Staff member registered. They must change the temporary password after first login.",
+      ...planWarning,
     }, { status: 201 });
   } catch (error: any) {
     console.error("Error creating tenant staff:", error);

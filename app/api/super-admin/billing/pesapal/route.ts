@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireSuperAdmin } from "@/lib/platform-billing";
 import { getPesapalConfig, savePesapalConfig, toPublicConfig } from "@/lib/billing/pesapal";
-import { db } from "@/lib/db";
+import { platformDb } from "@/lib/db";
 import { auditLogs } from "@/lib/db/schema";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export async function PUT(request: NextRequest) {
 
   const saved = await savePesapalConfig({ ...parsed.data, updatedBy: access.user.id });
 
-  await db.insert(auditLogs).values({
+  await platformDb.insert(auditLogs).values({
     userId: access.user.id,
     action: "platform.pesapal.configured",
     entity: "platform_settings",

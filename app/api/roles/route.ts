@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { RoleService } from "@/lib/services/role.service";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { users, userRoles, roles } from "@/lib/db/schema";
-import { and, eq, ilike, isNull } from "drizzle-orm";
+import { canAccessTenantData, getRequestUserFromHeaders, normalizeRole } from "@/lib/api/tenant-access";
+import { getPlanLimitWarningResponse } from "@/lib/tenant-plan-usage";
 import { z } from "zod";
 
 const service = new RoleService();
@@ -17,57 +15,72 @@ const updateRoleSchema = z.object({
   name: z.string().min(1).optional(),
 });
 
-async function resolveCurrentUser(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers }).catch(() => null as any);
-  if (!session?.user?.email) return null;
-  const appUser = await db.query.users.findFirst({
-    where: and(ilike(users.email, session.user.email), isNull(users.deletedAt)),
-  });
-  if (!appUser?.id) return null;
+export type RoleRouteCaller = {
+  id: string;
+  tenantId?: string | null;
+  roles: string[];
+};
 
-  const roleRows = await db
-    .select({ roleName: roles.name })
-    .from(userRoles)
-    .innerJoin(roles, eq(roles.id, userRoles.roleId))
-    .where(eq(userRoles.userId, appUser.id))
-    .catch(() => []);
-  const assigned = new Set([appUser.role, ...roleRows.map((r) => r.roleName)].map((r) => String(r || "").toLowerCase()));
+function isSuperAdmin(caller: Pick<RoleRouteCaller, "roles">) {
+  return caller.roles.some((role) => normalizeRole(role) === "super_admin");
+}
 
-  return {
-    appUser,
-    isSuperAdmin: assigned.has("super_admin"),
-    isHospitalAdmin: assigned.has("hospital_admin"),
-  };
+function isHospitalAdmin(caller: Pick<RoleRouteCaller, "roles">) {
+  return caller.roles.some((role) => normalizeRole(role) === "hospital_admin");
+}
+
+function ownTenantId(caller: Pick<RoleRouteCaller, "tenantId">) {
+  return caller.tenantId?.toString() || null;
+}
+
+/** Used by every roles-route read/write to keep non-super-admins inside their tenant. */
+export function canAccessRoleInTenant(
+  caller: Pick<RoleRouteCaller, "tenantId" | "roles">,
+  roleTenantId?: string | null,
+) {
+  return canAccessTenantData(
+    { isSuperAdmin: isSuperAdmin(caller), tenantId: ownTenantId(caller) },
+    roleTenantId?.toString() || null,
+  );
+}
+
+async function resolveCurrentUser(request: NextRequest): Promise<RoleRouteCaller | null> {
+  const { user, roles } = await getRequestUserFromHeaders(request.headers);
+  if (!user?.id) return null;
+  return { id: user.id, tenantId: user.tenantId, roles: roles.map(normalizeRole) };
 }
 
 export async function GET(request: NextRequest) {
   try {
-    const current = await resolveCurrentUser(request);
-    if (!current) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const caller = await resolveCurrentUser(request);
+    if (!caller) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
     const search = searchParams.get("search") || undefined;
     const limit = searchParams.get("limit") ? parseInt(searchParams.get("limit")!) : 50;
     const offset = searchParams.get("offset") ? parseInt(searchParams.get("offset")!) : 0;
+    const superAdmin = isSuperAdmin(caller);
+    const userTenantId = ownTenantId(caller);
 
     // Get single role
     if (id) {
       const role = await service.getRole(id);
-      if (!role) {
+      if (!role || role.deletedAt != null) {
         return NextResponse.json({ error: "Role not found" }, { status: 404 });
       }
-      if (!current.isSuperAdmin && role.tenantId !== current.appUser.tenantId) {
+      if (!canAccessRoleInTenant(caller, role.tenantId)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
       return NextResponse.json(role);
     }
 
-    // Get all roles - scoped to current user's tenant
-    const userTenantId = current.appUser.tenantId?.toString();
+    if (!superAdmin && !userTenantId) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     const roleList = await service.getAllRoles({
       search,
-      tenantId: current.isSuperAdmin ? undefined : userTenantId,
+      tenantId: superAdmin ? undefined : userTenantId || undefined,
       limit,
       offset,
     });
@@ -80,25 +93,32 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const current = await resolveCurrentUser(request);
-    if (!current) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (!current.isSuperAdmin && !current.isHospitalAdmin) {
+    const caller = await resolveCurrentUser(request);
+    if (!caller) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const superAdmin = isSuperAdmin(caller);
+    if (!superAdmin && !isHospitalAdmin(caller)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const data = await request.json();
     const validatedData = createRoleSchema.parse(data);
 
-    if (!current.isSuperAdmin) {
-      const ownTenantId = current.appUser.tenantId?.toString();
-      if (!ownTenantId || (validatedData.tenantId && validatedData.tenantId !== ownTenantId)) {
+    if (!superAdmin) {
+      const ownTenant = ownTenantId(caller);
+      if (!ownTenant || (validatedData.tenantId && validatedData.tenantId !== ownTenant)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
-      validatedData.tenantId = ownTenantId;
+      validatedData.tenantId = ownTenant;
     }
 
     const role = await service.createRole(validatedData);
-    return NextResponse.json(role[0], { status: 201 });
+    const createdRole = role[0];
+    const createdTenantId = createdRole?.tenantId?.toString() || validatedData.tenantId;
+    const planWarning = createdTenantId ? await getPlanLimitWarningResponse(createdTenantId, "staff") : {};
+    return NextResponse.json({
+      ...(createdRole && typeof createdRole === "object" ? createdRole : {}),
+      ...planWarning,
+    }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: "Invalid data", details: error.issues }, { status: 400 });
@@ -110,31 +130,30 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const current = await resolveCurrentUser(request);
-    if (!current) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (!current.isSuperAdmin && !current.isHospitalAdmin) {
+    const caller = await resolveCurrentUser(request);
+    if (!caller) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const superAdmin = isSuperAdmin(caller);
+    if (!superAdmin && !isHospitalAdmin(caller)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
-
     if (!id) {
       return NextResponse.json({ error: "Role ID required" }, { status: 400 });
     }
 
     const existing = await service.getRole(id);
-    if (!existing) {
+    if (!existing || existing.deletedAt != null) {
       return NextResponse.json({ error: "Role not found" }, { status: 404 });
     }
-    if (!current.isSuperAdmin && existing.tenantId !== current.appUser.tenantId) {
+    if (!canAccessRoleInTenant(caller, existing.tenantId)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const data = await request.json();
     const validatedData = updateRoleSchema.parse(data);
     const role = await service.updateRole(id, validatedData);
-
     if (role.length === 0) {
       return NextResponse.json({ error: "Role not found" }, { status: 404 });
     }
@@ -151,24 +170,24 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const current = await resolveCurrentUser(request);
-    if (!current) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (!current.isSuperAdmin && !current.isHospitalAdmin) {
+    const caller = await resolveCurrentUser(request);
+    if (!caller) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const superAdmin = isSuperAdmin(caller);
+    if (!superAdmin && !isHospitalAdmin(caller)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
-
     if (!id) {
       return NextResponse.json({ error: "Role ID required" }, { status: 400 });
     }
 
     const existing = await service.getRole(id);
-    if (!existing) {
+    if (!existing || existing.deletedAt != null) {
       return NextResponse.json({ error: "Role not found" }, { status: 404 });
     }
-    if (!current.isSuperAdmin && existing.tenantId !== current.appUser.tenantId) {
+    if (!canAccessRoleInTenant(caller, existing.tenantId)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

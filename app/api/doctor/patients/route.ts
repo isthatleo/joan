@@ -1,9 +1,10 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { and, asc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { patients } from "@/lib/db/schema";
 import { db } from "@/lib/db";
 import { resolveDoctorContext } from "@/lib/doctor/server";
 import { getEligiblePatientIdsForTenant } from "@/lib/patient-access";
+import { getPlanLimitWarningResponse } from "@/lib/tenant-plan-usage";
 
 export async function GET(request: NextRequest) {
   const context = await resolveDoctorContext(request.headers);
@@ -123,7 +124,8 @@ export async function POST(request: NextRequest) {
       })
       .returning();
 
-    return NextResponse.json(created, { status: 201 });
+    const planWarning = await getPlanLimitWarningResponse(doctor.tenantId, "clients");
+    return NextResponse.json({ ...created, ...planWarning }, { status: 201 });
   } catch (error) {
     console.error("Create patient API error:", error);
     return NextResponse.json({ error: "Failed to create patient" }, { status: 500 });

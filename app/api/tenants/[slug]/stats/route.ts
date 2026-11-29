@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { tenants, users, patients, appointments, invoices } from "@/lib/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { requireTenantAdmin } from "@/lib/tenant-staff";
@@ -12,7 +12,7 @@ export async function GET(
     const { slug } = await params;
 
     // Get tenant by slug
-    const tenant = await db.query.tenants.findFirst({
+    const tenant = await platformDb.query.tenants.findFirst({
       where: eq(tenants.slug, slug),
     });
 

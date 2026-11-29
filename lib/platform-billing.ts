@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { platformDb } from "@/lib/db";
+import { loadPlatformIdentityByEmail, loadPlatformSession } from "@/lib/api/tenant-access";
 import {
   auditLogs,
   emailSendLog,
@@ -107,8 +107,8 @@ let platformBillingSchemaReady = false;
 
 export async function ensurePlatformBillingSchema() {
   if (platformBillingSchemaReady) return;
-  await db.execute(sql`CREATE EXTENSION IF NOT EXISTS "pgcrypto"`).catch(() => null);
-  await db.execute(sql`
+  await platformDb.execute(sql`CREATE EXTENSION IF NOT EXISTS "pgcrypto"`).catch(() => null);
+  await platformDb.execute(sql`
     CREATE TABLE IF NOT EXISTS "subscription_plans" (
       "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
       "created_at" timestamp DEFAULT now() NOT NULL,
@@ -133,8 +133,8 @@ export async function ensurePlatformBillingSchema() {
       "created_by" uuid
     )
   `);
-  await db.execute(sql`CREATE INDEX IF NOT EXISTS "subscription_plans_active_idx" ON "subscription_plans" ("is_active")`);
-  await db.execute(sql`
+  await platformDb.execute(sql`CREATE INDEX IF NOT EXISTS "subscription_plans_active_idx" ON "subscription_plans" ("is_active")`);
+  await platformDb.execute(sql`
     CREATE TABLE IF NOT EXISTS "platform_invoices" (
       "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
       "created_at" timestamp DEFAULT now() NOT NULL,
@@ -161,10 +161,10 @@ export async function ensurePlatformBillingSchema() {
       "metadata" jsonb DEFAULT '{}'::jsonb
     )
   `);
-  await db.execute(sql`CREATE INDEX IF NOT EXISTS "platform_invoice_tenant_idx" ON "platform_invoices" ("tenant_id")`);
-  await db.execute(sql`CREATE INDEX IF NOT EXISTS "platform_invoice_status_idx" ON "platform_invoices" ("status")`);
-  await db.execute(sql`CREATE INDEX IF NOT EXISTS "platform_invoice_due_idx" ON "platform_invoices" ("due_at")`);
-  await db.execute(sql`
+  await platformDb.execute(sql`CREATE INDEX IF NOT EXISTS "platform_invoice_tenant_idx" ON "platform_invoices" ("tenant_id")`);
+  await platformDb.execute(sql`CREATE INDEX IF NOT EXISTS "platform_invoice_status_idx" ON "platform_invoices" ("status")`);
+  await platformDb.execute(sql`CREATE INDEX IF NOT EXISTS "platform_invoice_due_idx" ON "platform_invoices" ("due_at")`);
+  await platformDb.execute(sql`
     CREATE TABLE IF NOT EXISTS "retainer_plans" (
       "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
       "created_at" timestamp DEFAULT now() NOT NULL,
@@ -186,51 +186,34 @@ export async function ensurePlatformBillingSchema() {
       "created_by" uuid
     )
   `);
-  await db.execute(sql`CREATE INDEX IF NOT EXISTS "retainer_plans_active_idx" ON "retainer_plans" ("is_active")`);
+  await platformDb.execute(sql`CREATE INDEX IF NOT EXISTS "retainer_plans_active_idx" ON "retainer_plans" ("is_active")`);
   platformBillingSchemaReady = true;
 }
 
 export async function requireSuperAdmin(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers }).catch(() => null as any);
+  const session = await loadPlatformSession(request.headers);
   if (!session?.user?.email) {
     return { ok: false as const, response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   }
 
-  // Session email is the only identity link. Compare it as an exact normalized
-  // value and fail closed if duplicate app users would make the choice ambiguous.
-  const candidates = await db
-    .select()
-    .from(users)
-    .where(and(sql`lower(${users.email}) = lower(${session.user.email})`, isNull(users.deletedAt)))
-    .limit(2);
-
-  if (candidates.length !== 1 || !candidates[0].isActive) {
-    return { ok: false as const, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
-  }
-  const appUser = candidates[0];
-
-  const assignedRoles = await db
-    .select({ name: roles.name })
-    .from(userRoles)
-    .innerJoin(roles, eq(roles.id, userRoles.roleId))
-    .where(eq(userRoles.userId, appUser.id))
-    .catch(() => []);
-
-  const roleNames = new Set([appUser.role, ...assignedRoles.map((role) => role.name)].map((role) => String(role || "").toLowerCase()));
-  if (!roleNames.has("super_admin")) {
+  // Platform authority comes from one active main-branch identity resolved by
+  // the verified Better Auth session email. Duplicate/inactive identities fail
+  // closed; branch roles are never accepted as super-admin authority.
+  const identity = await loadPlatformIdentityByEmail(session.user.email);
+  if (!identity?.roles.includes("super_admin")) {
     return { ok: false as const, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   }
 
-  return { ok: true as const, user: appUser };
+  return { ok: true as const, user: identity.user };
 }
 
 export async function ensureDefaultSubscriptionPlans(createdBy?: string | null) {
   await ensurePlatformBillingSchema();
-  const existing = await db.execute(sql`SELECT id FROM subscription_plans WHERE deleted_at IS NULL LIMIT 1`) as any;
+  const existing = await platformDb.execute(sql`SELECT id FROM subscription_plans WHERE deleted_at IS NULL LIMIT 1`) as any;
   if ((existing.rows || []).length) return;
 
   for (const [index, plan] of DEFAULT_SUBSCRIPTION_PLANS.entries()) {
-    await db.execute(sql`
+    await platformDb.execute(sql`
       INSERT INTO subscription_plans (
         name, code, description, monthly_price, yearly_price, staff_limit, client_limit,
         storage_gb, support_level, sort_order, features, modules, is_active, is_default, created_by
@@ -260,13 +243,13 @@ export async function ensureDefaultSubscriptionPlans(createdBy?: string | null) 
 
 export async function listSubscriptionPlans(includeInactive = false) {
   await ensureDefaultSubscriptionPlans();
-  const base = db.select().from(subscriptionPlans);
+  const base = platformDb.select().from(subscriptionPlans);
   return (includeInactive ? base : base.where(eq(subscriptionPlans.isActive, true))).orderBy(subscriptionPlans.sortOrder, subscriptionPlans.monthlyPrice);
 }
 
 export async function ensureDefaultRetainerPlans(createdBy?: string | null) {
   await ensurePlatformBillingSchema();
-  const result = await db.execute(sql`SELECT id FROM retainer_plans WHERE deleted_at IS NULL LIMIT 1`) as any;
+  const result = await platformDb.execute(sql`SELECT id FROM retainer_plans WHERE deleted_at IS NULL LIMIT 1`) as any;
   if ((result.rows || []).length) return;
 
   const retainers = [
@@ -325,7 +308,7 @@ export async function ensureDefaultRetainerPlans(createdBy?: string | null) {
   ];
 
   for (const retainer of retainers) {
-    await db.execute(sql`
+    await platformDb.execute(sql`
       INSERT INTO retainer_plans (
         name, code, description, monthly_fee, setup_fee, response_sla_hours,
         included_hours, overage_rate, features, is_active, is_default, sort_order, created_by
@@ -343,7 +326,7 @@ export async function ensureDefaultRetainerPlans(createdBy?: string | null) {
 
 export async function listRetainerPlans(includeInactive = false) {
   await ensureDefaultRetainerPlans();
-  const result = await db.execute(sql`
+  const result = await platformDb.execute(sql`
     SELECT
       rp.*,
       coalesce(count(t.id) FILTER (
@@ -382,9 +365,9 @@ export async function createRetainerPlan(input: {
 }) {
   await ensureDefaultRetainerPlans(input.createdBy);
   if (input.isDefault) {
-    await db.execute(sql`UPDATE retainer_plans SET is_default = false, updated_at = now() WHERE is_default = true`);
+    await platformDb.execute(sql`UPDATE retainer_plans SET is_default = false, updated_at = now() WHERE is_default = true`);
   }
-  const result = await db.execute(sql`
+  const result = await platformDb.execute(sql`
     INSERT INTO retainer_plans (
       name, code, description, currency, monthly_fee, setup_fee, response_sla_hours,
       included_hours, overage_rate, features, is_active, is_default, sort_order, created_by
@@ -409,7 +392,7 @@ export async function resolvePlan(planRef: string) {
     ilike(subscriptionPlans.name, normalized),
     ...(isUuid ? [eq(subscriptionPlans.id, normalized)] : []),
   ];
-  const [plan] = await db
+  const [plan] = await platformDb
     .select()
     .from(subscriptionPlans)
     .where(
@@ -421,7 +404,7 @@ export async function resolvePlan(planRef: string) {
     .limit(1);
 
   if (plan) return plan;
-  const [fallback] = await db.select().from(subscriptionPlans).where(eq(subscriptionPlans.isDefault, true)).limit(1);
+  const [fallback] = await platformDb.select().from(subscriptionPlans).where(eq(subscriptionPlans.isDefault, true)).limit(1);
   return fallback;
 }
 
@@ -440,7 +423,7 @@ export async function createTenantSubscriptionInvoice(input: {
   const amount = String(input.plan.monthlyPrice || "0");
   const invoiceNumber = `SUB-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
-  const [invoice] = await db.insert(platformInvoices).values({
+  const [invoice] = await platformDb.insert(platformInvoices).values({
     tenantId: input.tenantId,
     planId: input.plan.id,
     invoiceNumber,
@@ -472,7 +455,7 @@ export async function createTenantSubscriptionInvoice(input: {
   }).returning();
 
   if (input.adminUserId) {
-    await db.insert(notifications).values({
+    await platformDb.insert(notifications).values({
       tenantId: input.tenantId,
       userId: input.adminUserId,
       type: "platform_invoice",
@@ -505,7 +488,7 @@ export async function createTenantSubscriptionInvoice(input: {
     }).catch(() => null);
 
     if (!emailResult?.ok) {
-      await db.insert(emailSendLog).values({
+      await platformDb.insert(emailSendLog).values({
         tenantId: input.tenantId,
         toAddress: input.billingEmail,
         subject: `Subscription invoice ${invoice.invoiceNumber}`,
@@ -550,7 +533,7 @@ export async function createPlatformInvoice(input: {
     total: (Number(item.quantity || 0) * Number(item.unitPrice || 0)).toFixed(2),
   }));
 
-  const [invoice] = await db.insert(platformInvoices).values({
+  const [invoice] = await platformDb.insert(platformInvoices).values({
     tenantId: input.tenantId,
     planId: input.planId || null,
     invoiceNumber,
@@ -575,8 +558,8 @@ export async function createPlatformInvoice(input: {
     },
   }).returning();
 
-  const tenant = await db.query.tenants.findFirst({ where: eq(tenants.id, input.tenantId) }).catch(() => null as any);
-  const adminUser = await db.query.users.findFirst({
+  const tenant = await platformDb.query.tenants.findFirst({ where: eq(tenants.id, input.tenantId) }).catch(() => null as any);
+  const adminUser = await platformDb.query.users.findFirst({
     where: and(
       eq(users.tenantId, input.tenantId),
       tenant?.adminUserId ? or(eq(users.role, "hospital_admin"), eq(users.id, tenant.adminUserId)) : eq(users.role, "hospital_admin"),
@@ -584,7 +567,7 @@ export async function createPlatformInvoice(input: {
   }).catch(() => null as any);
 
   if (adminUser?.id) {
-    await db.insert(notifications).values({
+    await platformDb.insert(notifications).values({
       tenantId: input.tenantId,
       userId: adminUser.id,
       type: "platform_invoice",
@@ -615,7 +598,7 @@ export async function createPlatformInvoice(input: {
     }).catch(() => null);
 
     if (!emailResult?.ok) {
-      await db.insert(emailSendLog).values({
+      await platformDb.insert(emailSendLog).values({
         tenantId: input.tenantId,
         toAddress: input.billingEmail,
         subject: `Platform invoice ${invoice.invoiceNumber}`,
@@ -633,7 +616,7 @@ export async function createPlatformInvoice(input: {
 export async function getPlatformBillingPayload() {
   await ensureDefaultSubscriptionPlans();
   const now = new Date();
-  const [stats] = await db.select({
+  const [stats] = await platformDb.select({
     invoices: sql<number>`count(*)`,
     open: sql<number>`count(case when ${platformInvoices.status} in ('sent', 'overdue', 'draft') then 1 end)`,
     paid: sql<number>`count(case when ${platformInvoices.status} = 'paid' then 1 end)`,
@@ -642,7 +625,7 @@ export async function getPlatformBillingPayload() {
     totalPaid: sql<string>`coalesce(sum(${platformInvoices.amountPaid}), 0)`,
   }).from(platformInvoices);
 
-  const invoices = await db
+  const invoices = await platformDb
     .select({
       id: platformInvoices.id,
       invoiceNumber: platformInvoices.invoiceNumber,
@@ -666,7 +649,7 @@ export async function getPlatformBillingPayload() {
     .orderBy(desc(platformInvoices.issuedAt))
     .limit(100);
 
-  const tenantRows = await db
+  const tenantRows = await platformDb
     .select({
       id: tenants.id,
       name: tenants.name,
@@ -685,7 +668,7 @@ export async function getPlatformBillingPayload() {
 }
 
 export async function auditPlatformBilling(userId: string | null | undefined, action: string, entityId: string, metadata: any = {}) {
-  await db.insert(auditLogs).values({
+  await platformDb.insert(auditLogs).values({
     userId: userId || null,
     action,
     entity: "platform_billing",

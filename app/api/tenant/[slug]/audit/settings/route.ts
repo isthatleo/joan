@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, gte, sql } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { auditLogs, provisioningRuns } from "@/lib/db/schema";
 import { getTenantAccess, tenantAccessResponse } from "@/lib/api/tenant-access";
 import { getTenantAuditSettings, normalizeTenantAuditSettings, upsertTenantAuditSettings } from "@/lib/tenant-audit-settings";
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const [auditCount, provisioningCount] = await Promise.all([
       db.select({ count: sql<number>`count(*)` }).from(auditLogs).where(and(eq(auditLogs.tenantId, access.tenant.id), gte(auditLogs.createdAt, cutoff))),
-      db.select({ count: sql<number>`count(*)` }).from(provisioningRuns).where(and(eq(provisioningRuns.tenantId, access.tenant.id), gte(provisioningRuns.startedAt, cutoff))),
+      platformDb.select({ count: sql<number>`count(*)` }).from(provisioningRuns).where(and(eq(provisioningRuns.tenantId, access.tenant.id), gte(provisioningRuns.startedAt, cutoff))),
     ]);
     return NextResponse.json({
       settings,

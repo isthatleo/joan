@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { and, desc, eq, gte, lt } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { auditLogs, provisioningRuns } from "@/lib/db/schema";
 import { getTenantAccess, tenantAccessResponse } from "@/lib/api/tenant-access";
 import { getTenantAuditSettings } from "@/lib/tenant-audit-settings";
@@ -23,7 +23,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const [settings, logs, provisioning] = await Promise.all([
         getTenantAuditSettings(access.tenant.id),
         db.select().from(auditLogs).where(and(eq(auditLogs.tenantId, access.tenant.id), gte(auditLogs.createdAt, cutoff))).orderBy(desc(auditLogs.createdAt)).limit(500),
-        db.select().from(provisioningRuns).where(and(eq(provisioningRuns.tenantId, access.tenant.id), gte(provisioningRuns.startedAt, cutoff))).orderBy(desc(provisioningRuns.startedAt)).limit(200),
+        platformDb.select().from(provisioningRuns).where(and(eq(provisioningRuns.tenantId, access.tenant.id), gte(provisioningRuns.startedAt, cutoff))).orderBy(desc(provisioningRuns.startedAt)).limit(200),
       ]);
       const payload = {
         id: crypto.randomUUID(),
@@ -118,7 +118,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const retentionCutoff = new Date(Date.now() - settings.retentionDays * 24 * 60 * 60 * 1000);
       const [expiredLogs, expiredRuns] = await Promise.all([
         db.select().from(auditLogs).where(and(eq(auditLogs.tenantId, access.tenant.id), lt(auditLogs.createdAt, retentionCutoff))).orderBy(desc(auditLogs.createdAt)).limit(100),
-        db.select().from(provisioningRuns).where(and(eq(provisioningRuns.tenantId, access.tenant.id), lt(provisioningRuns.startedAt, retentionCutoff))).orderBy(desc(provisioningRuns.startedAt)).limit(100),
+        platformDb.select().from(provisioningRuns).where(and(eq(provisioningRuns.tenantId, access.tenant.id), lt(provisioningRuns.startedAt, retentionCutoff))).orderBy(desc(provisioningRuns.startedAt)).limit(100),
       ]);
       await db.insert(auditLogs).values({
         tenantId: access.tenant.id,

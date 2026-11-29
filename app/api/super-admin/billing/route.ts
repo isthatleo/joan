@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createPlatformInvoice, getPlatformBillingPayload, requireSuperAdmin } from "@/lib/platform-billing";
-import { db } from "@/lib/db";
+import { platformDb } from "@/lib/db";
 import { tenants } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid invoice", details: parsed.error.issues }, { status: 400 });
   }
 
-  const tenant = await db.query.tenants.findFirst({ where: eq(tenants.id, parsed.data.tenantId) });
+  const tenant = await platformDb.query.tenants.findFirst({ where: eq(tenants.id, parsed.data.tenantId) });
   if (!tenant || tenant.deletedAt || !tenant.isActive) {
     return NextResponse.json({ error: "Tenant not found or inactive" }, { status: 404 });
   }

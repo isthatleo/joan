@@ -4,19 +4,14 @@ import { nextCookies } from "better-auth/next-js";
 import { dash } from "@better-auth/infra";
 
 import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
 import bcrypt from "bcryptjs";
 import * as schema from "./auth-schema";
+import { platformSql } from "./tenant-db/platform";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is required");
-}
-
-const sql = neon(process.env.DATABASE_URL, {
-  fullResults: false,
-});
-
-const db = drizzle(sql, { schema });
+// Better Auth owns the cross-tenant identity directory. It must always use the
+// main branch; tenant-owned app users live in their Neon branches and are only
+// linked here by verified session email.
+const db = drizzle(platformSql, { schema });
 
 const LOCAL_AUTH_PORTS = ["3000", "3100", "8080"];
 const TRUSTED_HOST_SUFFIXES = [

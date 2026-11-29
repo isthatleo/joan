@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
   Check,
   ChevronRight,
-  Loader2,
+  ClipboardList,
+  HeartPulse,
   RotateCcw,
   Send,
   ShieldCheck,
@@ -13,6 +15,11 @@ import {
 } from "lucide-react";
 import { useSessionChatState } from "@/hooks/use-session-chat";
 import { useAuthStore } from "@/stores/auth";
+import {
+  PlatformRequestError,
+  postPlatformChatStream,
+  type PlatformStreamPhase,
+} from "./stream";
 import {
   PLATFORM_CHAT_HISTORY_LIMIT,
   PLATFORM_CHAT_SCOPE_VERSION,
@@ -38,25 +45,21 @@ type RetryState = {
   scope?: PlatformChatSessionScope;
 };
 
+/** Ephemeral, never persisted: replaced by the authoritative answer event. */
+type StreamingState = {
+  id: string;
+  phase: PlatformStreamPhase;
+  message: string;
+  text: string;
+  createdAt: string;
+};
+
 const MAX_STORED_MESSAGES = 20;
 const SUGGESTED_PROMPTS = [
   "What is the current tenant and user footprint?",
   "Summarize open billing items without patient details.",
   "Which platform areas need operational attention?",
 ];
-
-async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data.error || `Request failed (${response.status})`);
-  }
-  return data as T;
-}
 
 function createId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -150,15 +153,25 @@ function formatTime(value: string): string {
   }
 }
 
+function friendlyPlatformError(error: unknown, fallback: string): string {
+  const raw = error instanceof Error ? error.message : fallback;
+  const status = error instanceof PlatformRequestError ? error.status : undefined;
+  if (status === 400 && /history|scope|session/i.test(raw)) {
+    return /start a new chat/i.test(raw) ? raw : `${raw} Start a new chat.`;
+  }
+  return raw || fallback;
+}
+
 function SourceChips({ refs }: { refs: PlatformCopilotSourceRef[] }) {
   if (refs.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="copilot-sources">
       {refs.map((ref) => (
         <span
           key={platformSourceRefKey(ref)}
-          className="rounded-md border border-slate-300/70 bg-white/70 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:border-slate-500/30 dark:bg-slate-500/10 dark:text-slate-200"
+          className="copilot-source-chip"
         >
+          <Activity className="h-3 w-3 shrink-0 opacity-70" />
           {ref.label || ref.table}
         </span>
       ))}
@@ -177,6 +190,13 @@ export function PlatformCopilotPanel({ sessionKey }: PlatformCopilotPanelProps) 
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState<RetryState | null>(null);
   const [isSending, setIsSending] = useState(false);
+  const [streaming, setStreaming] = useState<StreamingState | null>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const node = logRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [messages, streaming]);
 
   const sendMessage = async (rawValue: string, replay?: RetryState) => {
     const message = rawValue.replace(/\s+/g, " ").trim().slice(0, 500);
@@ -194,22 +214,37 @@ export function PlatformCopilotPanel({ sessionKey }: PlatformCopilotPanelProps) 
     setDraft("");
     setError(null);
     setIsSending(true);
+    setStreaming({
+      id: createId(),
+      phase: "thinking",
+      message: "Reviewing the available platform metadata…",
+      text: "",
+      createdAt: new Date().toISOString(),
+    });
 
     try {
-      const answer = await postJson<PlatformCopilotAnswer>("/api/super-admin/copilot/chat", {
-        message,
-        history,
-        historyScope: scope,
+      const answer = await postPlatformChatStream<PlatformCopilotAnswer>({
+        url: "/api/super-admin/copilot/chat",
+        body: { message, history, historyScope: scope },
+        isAnswer: isPlatformAnswer,
+        onStatus: (status) =>
+          setStreaming((current) =>
+            current ? { ...current, phase: status.phase, message: status.message } : current
+          ),
+        onDelta: (chunk) =>
+          setStreaming((current) => (current ? { ...current, text: current.text + chunk } : current)),
       });
       setMessages((current) => [
         ...current,
         { id: createId(), role: "assistant", answer, createdAt: new Date().toISOString() },
       ]);
+      setStreaming(null);
       setRetry(null);
     } catch (sendError) {
-      const messageText = sendError instanceof Error ? sendError.message : "Platform Copilot could not answer that request.";
+      const messageText = friendlyPlatformError(sendError, "Platform Copilot could not answer that request.");
       setError(messageText);
       setRetry({ message, history, scope });
+      setStreaming(null);
       setMessages((current) => [
         ...current,
         { id: createId(), role: "error", content: messageText, createdAt: new Date().toISOString() },
@@ -230,22 +265,23 @@ export function PlatformCopilotPanel({ sessionKey }: PlatformCopilotPanelProps) 
     setRetry(null);
     setError(null);
     setDraft("");
+    setStreaming(null);
   };
 
   return (
-    <div className="space-y-4 rounded-2xl border border-slate-300/70 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/30">
-      <div className="flex items-start gap-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-700/10 text-slate-700 dark:bg-slate-400/10 dark:text-slate-200">
-          <ShieldCheck className="h-4 w-4" />
+    <div data-tone="platform" className="copilot-surface">
+      <div className="copilot-header">
+        <span className="copilot-icon">
+          <ShieldCheck className="h-4 w-4 sm:h-5 sm:w-5" />
         </span>
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold text-foreground">Platform Copilot chat</h3>
-            <span className="rounded-full bg-slate-700/10 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-400/10 dark:text-slate-200">
+            <span className="copilot-badge">
               Read-only
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="copilot-caption mt-1">
             Platform operations metadata only. No patient details, note text, or write actions.
           </p>
         </div>
@@ -255,36 +291,37 @@ export function PlatformCopilotPanel({ sessionKey }: PlatformCopilotPanelProps) 
           disabled={messages.length === 0 || isSending}
           title="Clear chat"
           aria-label="Clear chat"
-          className="rounded-lg border border-slate-300/70 p-1.5 text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-200"
+          className="copilot-icon-button"
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 className="h-4 w-4" />
         </button>
       </div>
 
       <div
+        ref={logRef}
         role="log"
         aria-live="polite"
         aria-label="Platform Copilot conversation"
-        className="max-h-[360px] space-y-3 overflow-y-auto rounded-xl border border-slate-300/70 bg-white/70 p-3 dark:border-slate-700 dark:bg-background/60"
+        className="copilot-log scrollbar-thin"
       >
         {messages.length === 0 ? (
-          <p className="px-2 py-4 text-center text-xs text-muted-foreground">
+          <p className="copilot-empty">
             Ask about platform operations. History stays in this browser tab only.
           </p>
         ) : (
           messages.map((message) => {
             if (message.role === "user") {
               return (
-                <div key={message.id} className="ml-auto max-w-[88%] rounded-xl bg-slate-800 px-3 py-2 text-sm text-white">
+                <div key={message.id} className="copilot-bubble-user">
                   <p className="whitespace-pre-wrap leading-6">{message.content}</p>
-                  <p className="mt-1 text-right text-[9px] text-slate-300">{formatTime(message.createdAt)}</p>
+                  <p>{formatTime(message.createdAt)}</p>
                 </div>
               );
             }
 
             if (message.role === "error") {
               return (
-                <div key={message.id} className="rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-xs text-destructive">
+                <div key={message.id} className="copilot-bubble-error">
                   <div className="flex items-start gap-2">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span>{message.content}</span>
@@ -295,16 +332,17 @@ export function PlatformCopilotPanel({ sessionKey }: PlatformCopilotPanelProps) 
 
             const answer = message.answer;
             return (
-              <div key={message.id} className="max-w-[94%] rounded-xl border border-slate-300/70 bg-white/90 p-3 dark:border-slate-700 dark:bg-background/80">
+              <div key={message.id} className="copilot-bubble-assistant">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                  <p className="copilot-badge inline-flex items-center gap-1.5">
+                    <ShieldCheck className="h-3 w-3" />
                     Platform Copilot
                   </p>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="copilot-caption">
                     {answer.scope.factsReviewed} metadata facts · {formatTime(message.createdAt)}
                   </p>
                 </div>
-                <p className="mt-2 text-sm leading-6 text-foreground">{answer.answer}</p>
+                <p className="mt-2 text-[13px] leading-6 text-foreground sm:text-sm">{answer.answer}</p>
                 {answer.keyPoints.length > 0 && (
                   <ul className="mt-2 space-y-1.5">
                     {answer.keyPoints.map((point, index) => (
@@ -318,21 +356,61 @@ export function PlatformCopilotPanel({ sessionKey }: PlatformCopilotPanelProps) 
                 <div className="mt-2">
                   <SourceChips refs={answer.sourceRefs} />
                 </div>
-                <p className="mt-2 text-[10px] leading-4 text-muted-foreground">{answer.limitations.join(" ")}</p>
+                <p className="copilot-caption mt-2">{answer.limitations.join(" ")}</p>
               </div>
             );
           })
         )}
+
+        {streaming && (
+          <div className="copilot-bubble-assistant copilot-bubble-streaming" role="status">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="copilot-badge copilot-badge-working inline-flex items-center gap-1.5">
+                <HeartPulse className="h-3 w-3 animate-pulse" />
+                Platform Copilot
+              </p>
+              <p className="copilot-caption">{formatTime(streaming.createdAt)}</p>
+            </div>
+
+            {streaming.text ? (
+              <>
+                <p className="copilot-stream-text">
+                  {streaming.text}
+                  <span className="copilot-caret" aria-hidden="true" />
+                </p>
+                <p className="copilot-caption copilot-phase-line mt-2">
+                  <ClipboardList className="h-3 w-3 shrink-0 opacity-70" />
+                  {streaming.message}
+                </p>
+              </>
+            ) : (
+              <div className="copilot-thinking">
+                <span className="copilot-thinking-icon">
+                  <ClipboardList className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-foreground sm:text-[13px]">{streaming.message}</p>
+                  <p className="copilot-caption mt-0.5">Read-only metadata only. No write actions.</p>
+                  <span className="copilot-thinking-dots" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="space-y-2">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="copilot-composer">
+        <div className="copilot-suggestions">
           {SUGGESTED_PROMPTS.map((prompt) => (
             <button
               key={prompt}
               type="button"
               onClick={() => setDraft(prompt)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/70 bg-white/70 px-2.5 py-1.5 text-left text-[11px] font-medium text-slate-700 transition hover:bg-white dark:border-slate-600 dark:bg-slate-500/10 dark:text-slate-200"
+              className="copilot-chip"
             >
               <ChevronRight className="h-3 w-3" />
               {prompt}
@@ -351,37 +429,37 @@ export function PlatformCopilotPanel({ sessionKey }: PlatformCopilotPanelProps) 
           rows={2}
           maxLength={500}
           placeholder="Ask about platform operations… Enter to send, Shift+Enter for a new line."
-          className="w-full resize-none rounded-lg border border-slate-300/70 bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-slate-500 dark:border-slate-600"
+          className="copilot-textarea"
         />
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="copilot-actions">
           <button
             type="button"
             onClick={() => void sendMessage(draft)}
             disabled={!draft.trim() || isSending}
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-700 dark:hover:bg-slate-600"
+            className="copilot-btn-primary"
           >
-            {isSending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-            {isSending ? "Checking platform metadata..." : "Send message"}
+            {isSending ? <HeartPulse className="h-4 w-4 animate-pulse" /> : <Send className="h-4 w-4" />}
+            {isSending ? "Reviewing platform metadata…" : "Send message"}
           </button>
           {retry && (
             <button
               type="button"
               onClick={retryMessage}
               disabled={isSending}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/70 bg-white/70 px-2.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-500/10 dark:text-slate-200"
+              className="copilot-btn-secondary"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-4 w-4" />
               Retry last message
             </button>
           )}
-          <p className="text-[10px] leading-4 text-muted-foreground">
+          <p className="copilot-caption">
             Read-only. Verify operational details in the relevant admin page.
           </p>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+        <div role="alert" className="copilot-alert">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>{error}</span>
         </div>

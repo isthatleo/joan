@@ -1,22 +1,34 @@
-import { NextRequest } from "next/server";
-import { db } from "@/lib/db";
-import {
-  tenants,
-  users,
-  departments,
-  roles,
-  userRoles,
-  auditLogs,
-  provisioningRuns,
-} from "@/lib/db/schema";
+import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
+import { getTenantDbByUrl, platformDb } from "@/lib/db";
+import {
+  auditLogs,
+  branches,
+  departments,
+  permissions,
+  provisioningRuns,
+  rolePermissions,
+  roles,
+  tenants,
+  userRoles,
+  userSettings,
+  users,
+} from "@/lib/db/schema";
 import { createTenantSubscriptionInvoice, requireSuperAdmin, resolvePlan } from "@/lib/platform-billing";
-import { upsertCredentialAuthUser, upsertForcePasswordSettings } from "@/lib/tenant-staff";
+import { upsertCredentialAuthUser } from "@/lib/tenant-staff";
 import { inferCountryFromCity } from "@/lib/address-city-inference";
 import { buildTenantUrl } from "@/lib/tenant-routing";
+import { provisionTenantBranch } from "@/lib/tenant-db/provision";
+import { ensureTenantBranchRow } from "@/lib/tenant-db/registry";
+import {
+  signTenantContext,
+  TENANT_CONTEXT_COOKIE,
+  tenantContextCookieOptions,
+} from "@/lib/tenant-db/tenant-context";
+import { mergeUserSettings } from "@/lib/user-settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,6 +51,74 @@ const provisionSchema = z.object({
   modules: z.array(z.string()).default([]),
 });
 
+const STAGES = [
+  "validate",
+  "slug",
+  "hospital",
+  "admin",
+  "roles",
+  "departments",
+  "modules",
+  "billing",
+  "audit",
+] as const;
+type StageKey = (typeof STAGES)[number];
+
+const DEFAULT_DEPARTMENTS = ["Reception", "General Medicine", "Pharmacy", "Laboratory", "Emergency"];
+
+const DEFAULT_ROLES = [
+  "hospital_admin",
+  "doctor",
+  "nurse",
+  "lab_technician",
+  "pharmacist",
+  "accountant",
+  "receptionist",
+  "patient",
+  "guardian",
+] as const;
+
+const PERMISSIONS = [
+  ["users.create", "users", "create", "Create tenant users"],
+  ["users.read", "users", "read", "View tenant users"],
+  ["users.update", "users", "update", "Update tenant users"],
+  ["users.delete", "users", "delete", "Deactivate or remove tenant users"],
+  ["roles.create", "roles", "create", "Create tenant roles"],
+  ["roles.read", "roles", "read", "View tenant roles"],
+  ["roles.update", "roles", "update", "Update tenant roles and permissions"],
+  ["roles.delete", "roles", "delete", "Delete custom tenant roles"],
+  ["patients.read", "patients", "read", "View patient records"],
+  ["patients.update", "patients", "update", "Update patient records"],
+  ["appointments.read", "appointments", "read", "View appointments"],
+  ["appointments.update", "appointments", "update", "Update appointments"],
+  ["billing.read", "billing", "read", "View billing and invoices"],
+  ["billing.update", "billing", "update", "Manage billing and payments"],
+  ["reports.read", "reports", "read", "View reports and analytics"],
+  ["staff.read", "staff", "read", "View staff management"],
+  ["staff.update", "staff", "update", "Manage staff access"],
+  ["lab.read", "lab", "read", "View lab operations"],
+  ["lab.update", "lab", "update", "Manage lab operations"],
+  ["pharmacy.read", "pharmacy", "read", "View pharmacy operations"],
+  ["pharmacy.update", "pharmacy", "update", "Manage pharmacy operations"],
+  ["audit.read", "audit", "read", "View audit logs"],
+  ["settings.update", "settings", "update", "Manage hospital settings"],
+  ["departments.update", "departments", "update", "Manage departments"],
+] as const;
+
+const ALL_PERMISSION_KEYS = PERMISSIONS.map(([key]) => key);
+
+const ROLE_PERMISSION_KEYS: Record<string, readonly string[]> = {
+  hospital_admin: ALL_PERMISSION_KEYS,
+  doctor: ["patients.read", "patients.update", "appointments.read", "appointments.update", "reports.read", "lab.read"],
+  nurse: ["patients.read", "patients.update", "appointments.read", "staff.read"],
+  lab_technician: ["patients.read", "lab.read", "lab.update", "reports.read"],
+  pharmacist: ["patients.read", "pharmacy.read", "pharmacy.update", "reports.read"],
+  accountant: ["patients.read", "billing.read", "billing.update", "reports.read"],
+  receptionist: ["users.read", "patients.read", "appointments.read", "appointments.update"],
+  patient: ["appointments.read", "billing.read"],
+  guardian: ["appointments.read", "patients.read"],
+};
+
 function slugify(input: string) {
   return input
     .toLowerCase()
@@ -50,7 +130,11 @@ function slugify(input: string) {
 
 async function uniqueSlug(base: string): Promise<string> {
   const candidate = base || `hospital-${Date.now().toString(36)}`;
-  const existing = await db.select().from(tenants).where(eq(tenants.slug, candidate));
+  const existing = await platformDb
+    .select({ id: tenants.id })
+    .from(tenants)
+    .where(eq(tenants.slug, candidate))
+    .limit(1);
   if (existing.length === 0) return candidate;
   return `${candidate}-${crypto.randomBytes(2).toString("hex")}`;
 }
@@ -72,350 +156,343 @@ function generateTempPassword(): string {
   return arr.join("");
 }
 
-const DEFAULT_DEPARTMENTS = [
-  "Reception",
-  "General Medicine",
-  "Pharmacy",
-  "Laboratory",
-  "Emergency",
-];
-
-const DEFAULT_ROLES = [
-  {
-    name: "hospital_admin",
-    description: "Full hospital administration and management",
-  },
-  {
-    name: "doctor",
-    description: "Manage patient consultations and medical records",
-  },
-  {
-    name: "nurse",
-    description: "Monitor patient care and vital statistics",
-  },
-  {
-    name: "lab_technician",
-    description: "Process lab tests and manage results",
-  },
-  {
-    name: "pharmacist",
-    description: "Manage medications and pharmacy inventory",
-  },
-  {
-    name: "accountant",
-    description: "Handle billing and financial management",
-  },
-  {
-    name: "receptionist",
-    description: "Schedule appointments and manage admissions",
-  },
-  {
-    name: "patient",
-    description: "Access your health records and appointments",
-  },
-  {
-    name: "guardian",
-    description: "Manage dependent care and medical records",
-  },
-];
-
-const STAGES = [
-  "validate",
-  "slug",
-  "hospital",
-  "admin",
-  "roles",
-  "departments",
-  "modules",
-  "billing",
-  "audit",
-] as const;
-type StageKey = (typeof STAGES)[number];
+function publicError(error: unknown, stage: StageKey) {
+  if (error instanceof z.ZodError) {
+    return {
+      message: error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "),
+      details: error.issues as unknown,
+    };
+  }
+  const message = error instanceof Error ? error.message : "";
+  const safe =
+    /^(Selected subscription plan|Tenant branch|Neon |Admin email|Tenant database branch|DATABASE_URL|BETTER_AUTH_SECRET|TENANT_DB_ENCRYPTION_KEY)/.test(
+      message,
+    );
+  return { message: safe ? message : `Provisioning failed at ${stage}`, details: undefined };
+}
 
 export async function POST(request: NextRequest) {
-  // Provisioning a tenant creates a live hospital-admin account and returns its
-  // temporary password in the response stream — only a platform super admin may
-  // trigger this.
+  // Provisioning creates a live hospital-admin credential and returns its
+  // temporary password in the response stream — only a platform super admin
+  // may trigger this.
   const access = await requireSuperAdmin(request);
   if (!access.ok) return access.response;
 
+  // Validate all required provider configuration before any registry or branch
+  // write. A missing config must never fall back to storing tenant data on main.
+  if (!process.env.NEON_API_KEY || !process.env.NEON_PROJECT_ID) {
+    return NextResponse.json(
+      { error: "Tenant branch isolation requires NEON_API_KEY and NEON_PROJECT_ID on the server." },
+      { status: 503 },
+    );
+  }
+  if (!process.env.BETTER_AUTH_SECRET) {
+    return NextResponse.json(
+      { error: "Tenant context signing requires BETTER_AUTH_SECRET on the server." },
+      { status: 503 },
+    );
+  }
+
   const body = await request.json().catch(() => ({}));
-
   const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    async start(controller) {
-      const send = (event: string, data: any) => {
-        controller.enqueue(
-          encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
-        );
-      };
-      const stage = (key: StageKey, status: "start" | "done" | "error", extra: any = {}) =>
-        send("stage", { key, status, ...extra });
+  const chunks: string[] = [];
+  const send = (event: string, data: any) => {
+    chunks.push(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+  const stage = (key: StageKey, status: "start" | "done" | "error", extra: any = {}) =>
+    send("stage", { key, status, ...extra });
 
-      let provisioningRun: any = null;
-      let currentStage: StageKey = "validate";
-      let subscriptionInvoice: any = null;
+  const tenantId = crypto.randomUUID();
+  const runId = crypto.randomUUID();
+  let slug = "";
+  let branchUrl = "";
+  let adminUserId = "";
+  let currentStage: StageKey = "validate";
+  let succeeded = false;
+  let signedContext: string | null = null;
 
-      const failStage = (err: any) => {
-        const msg = err instanceof z.ZodError
-          ? err.issues.map(e => `${e.path.join(".")}: ${e.message}`).join("; ")
-          : (err?.message || "Unknown error");
-        stage(currentStage, "error", { error: msg, details: err instanceof z.ZodError ? err.issues : undefined });
-        return msg;
-      };
+  try {
+    currentStage = "validate";
+    stage("validate", "start");
+    const parsedData = provisionSchema.parse(body);
+    const data = {
+      ...parsedData,
+      adminEmail: parsedData.adminEmail.trim().toLowerCase(),
+      contactEmail: parsedData.contactEmail.trim().toLowerCase(),
+      country: parsedData.country || inferCountryFromCity(parsedData.city) || "",
+    };
+    const selectedPlan = await resolvePlan(data.plan);
+    if (!selectedPlan?.id || selectedPlan.isActive === false || selectedPlan.deletedAt) {
+      throw new Error("Selected subscription plan is unavailable.");
+    }
+    stage("validate", "done");
 
-      try {
-        // ---- validate ----
-        currentStage = "validate";
-        stage("validate", "start");
-        const parsedData = provisionSchema.parse(body);
-        const data = {
-          ...parsedData,
-          country: parsedData.country || inferCountryFromCity(parsedData.city) || "",
-        };
-        const selectedPlan = await resolvePlan(data.plan);
-        if (!selectedPlan?.id || selectedPlan.isActive === false || selectedPlan.deletedAt) {
-          throw new Error("Selected subscription plan is unavailable.");
-        }
-        stage("validate", "done");
+    currentStage = "slug";
+    stage("slug", "start");
+    slug = await uniqueSlug(slugify(data.name));
+    const tenantUrl = buildTenantUrl(slug);
+    stage("slug", "done", { slug, baseSlug: slugify(data.name), tenantUrl });
 
-        // Create provisioning run record
-        [provisioningRun] = await db.insert(provisioningRuns).values({
-          status: "running",
-          stage: "validate",
-          metadata: { input: data },
-        }).returning();
+    currentStage = "hospital";
+    stage("hospital", "start");
+    const branch = await provisionTenantBranch({ tenantId, slug, name: data.name });
+    branchUrl = branch.databaseUrl;
+    await platformDb.insert(tenants).values({
+      id: tenantId,
+      name: data.name,
+      slug,
+      plan: selectedPlan.name,
+      isActive: true,
+      contactEmail: data.contactEmail,
+      contactPhone: data.contactPhone || null,
+      address: data.address || null,
+      city: data.city || null,
+      country: data.country || null,
+      timezone: data.timezone || "UTC",
+      logoUrl: data.logoUrl || null,
+      provisioningStatus: "in_progress",
+      metadata: {
+        neonBranch: branch.metadata,
+        modules: data.modules,
+        planId: selectedPlan.id,
+        planCode: selectedPlan.code,
+      },
+    });
+    // The run references the tenant row, so it is created only after the
+    // registry entry exists.
+    await platformDb.insert(provisioningRuns).values({
+      id: runId,
+      tenantId,
+      status: "running",
+      stage: "hospital",
+      metadata: { input: data },
+    });
+    stage("hospital", "done", { tenantId, slug, tenantUrl, isolationMode: "neon-branch" });
 
-        // ---- slug ----
-        currentStage = "slug";
-        stage("slug", "start");
-        await db.update(provisioningRuns).set({ stage: "slug" }).where(eq(provisioningRuns.id, provisioningRun.id));
-        const baseSlug = slugify(data.name);
-        const slug = await uniqueSlug(baseSlug);
-        const tenantUrl = buildTenantUrl(slug);
-        stage("slug", "done", { slug, baseSlug, tenantUrl });
+    const branchDb = await getTenantDbByUrl(branchUrl);
+    await ensureTenantBranchRow(branchDb, {
+      id: tenantId,
+      name: data.name,
+      slug,
+      plan: selectedPlan.name,
+      contactEmail: data.contactEmail,
+    });
 
-        // ---- hospital ----
-        currentStage = "hospital";
-        stage("hospital", "start");
-        await db.update(provisioningRuns).set({ stage: "hospital" }).where(eq(provisioningRuns.id, provisioningRun.id));
-        const [tenant] = await db
-          .insert(tenants)
-          .values({
-            name: data.name,
-            slug,
-            plan: selectedPlan.name,
-            isActive: true,
-            contactEmail: data.contactEmail,
-            contactPhone: data.contactPhone || null,
-            address: data.address || null,
-            city: data.city || null,
-            country: data.country || null,
-            timezone: data.timezone || "UTC",
-            logoUrl: data.logoUrl || null,
-            provisioningStatus: "in_progress",
-            metadata: { modules: data.modules, planId: selectedPlan.id, planCode: selectedPlan.code },
-          })
-          .returning();
-        stage("hospital", "done", { tenantId: tenant.id, slug, tenantUrl });
+    currentStage = "admin";
+    stage("admin", "start");
+    await platformDb.update(provisioningRuns).set({ stage: "admin" }).where(eq(provisioningRuns.id, runId));
+    const existingAdmin = await branchDb.query.users.findFirst({
+      where: eq(users.email, data.adminEmail),
+      columns: { id: true },
+    }).catch(() => null);
+    if (existingAdmin) throw new Error("Admin email is already in use in this tenant branch.");
 
-        // Update run with tenant ID
-        await db.update(provisioningRuns).set({ tenantId: tenant.id }).where(eq(provisioningRuns.id, provisioningRun.id));
+    const tempPassword = generateTempPassword();
+    const passwordHash = await bcrypt.hash(tempPassword, 12);
+    adminUserId = crypto.randomUUID();
+    await branchDb.insert(users).values({
+      id: adminUserId,
+      tenantId,
+      email: data.adminEmail,
+      passwordHash,
+      fullName: data.adminFullName,
+      phone: data.adminPhone || null,
+      role: "hospital_admin",
+      isActive: true,
+    });
 
-        // ---- admin ----
-        currentStage = "admin";
-        stage("admin", "start");
-        await db.update(provisioningRuns).set({ stage: "admin" }).where(eq(provisioningRuns.id, provisioningRun.id));
-        const tempPassword = generateTempPassword();
-        const passwordHash = await bcrypt.hash(tempPassword, 12);
-        const existingUser = await db
-          .select()
-          .from(users)
-          .where(eq(users.email, data.adminEmail));
-        let adminUser;
-        if (existingUser.length > 0) {
-          adminUser = existingUser[0];
-          await db
-            .update(users)
-            .set({ tenantId: tenant.id, role: "hospital_admin", isActive: true, updatedAt: new Date() })
-            .where(eq(users.id, adminUser.id));
-          adminUser = { ...adminUser, tenantId: tenant.id, role: "hospital_admin", isActive: true };
-        } else {
-          const [inserted] = await db
-            .insert(users)
-            .values({
-              tenantId: tenant.id,
-              email: data.adminEmail,
-              passwordHash,
-              fullName: data.adminFullName,
-              phone: data.adminPhone || null,
-              role: "hospital_admin",
-              isActive: true,
-            })
-            .returning();
-          adminUser = inserted;
-        }
-        await db.update(tenants).set({ adminUserId: adminUser.id, updatedAt: new Date() } as any).where(eq(tenants.id, tenant.id));
-        await upsertCredentialAuthUser({
-          appUserId: adminUser.id,
-          email: data.adminEmail,
-          fullName: data.adminFullName,
-          passwordHash,
-          emailVerified: true,
-        });
-        await upsertForcePasswordSettings(adminUser.id, true);
-        stage("admin", "done", { adminEmail: data.adminEmail, adminName: data.adminFullName });
+    // Better Auth identity rows stay on the main branch; the app user above
+    // stays in the tenant branch and is linked only by verified session email.
+    await upsertCredentialAuthUser({
+      appUserId: adminUserId,
+      email: data.adminEmail,
+      fullName: data.adminFullName,
+      passwordHash,
+      emailVerified: true,
+    });
 
-        // ---- roles ----
-        currentStage = "roles";
-        stage("roles", "start");
-        await db.update(provisioningRuns).set({ stage: "roles" }).where(eq(provisioningRuns.id, provisioningRun.id));
+    await branchDb.insert(userSettings).values({
+      userId: adminUserId,
+      settings: mergeUserSettings({
+        security: {
+          forcePasswordChange: true,
+          passwordLastChanged: "",
+          failedLoginAttempts: 0,
+          lockoutUntil: "",
+        },
+      }),
+      updatedAt: new Date(),
+    });
+    await platformDb
+      .update(tenants)
+      .set({ adminUserId, updatedAt: new Date() })
+      .where(eq(tenants.id, tenantId));
+    stage("admin", "done", { adminEmail: data.adminEmail, adminName: data.adminFullName });
 
-        // Seed all default roles for the tenant
-        const roleInserts = DEFAULT_ROLES.map(role => ({
-          tenantId: tenant.id,
-          name: role.name,
-        }));
+    currentStage = "roles";
+    stage("roles", "start");
+    await platformDb.update(provisioningRuns).set({ stage: "roles" }).where(eq(provisioningRuns.id, runId));
+    const permissionRows = await branchDb
+      .insert(permissions)
+      .values(PERMISSIONS.map(([key, resource, action, description]) => ({ key, resource, action, description })))
+      .returning();
+    const permissionIdByKey = new Map(permissionRows.map((permission) => [permission.key, permission.id]));
+    const insertedRoles = await branchDb
+      .insert(roles)
+      .values(DEFAULT_ROLES.map((name) => ({ tenantId, name })))
+      .returning();
+    const assignments = insertedRoles.flatMap((role) =>
+      (ROLE_PERMISSION_KEYS[role.name] || []).flatMap((key) => {
+        const permissionId = permissionIdByKey.get(key);
+        return permissionId ? [{ roleId: role.id, permissionId, scope: "tenant" }] : [];
+      }),
+    );
+    if (assignments.length) await branchDb.insert(rolePermissions).values(assignments);
+    const adminRole = insertedRoles.find((role) => role.name === "hospital_admin");
+    if (adminRole) await branchDb.insert(userRoles).values({ userId: adminUserId, roleId: adminRole.id });
+    stage("roles", "done", { count: insertedRoles.length, permissions: permissionRows.length });
 
-        const insertedRoles = await db
-          .insert(roles)
-          .values(roleInserts)
-          .returning();
+    currentStage = "departments";
+    stage("departments", "start");
+    await platformDb.update(provisioningRuns).set({ stage: "departments" }).where(eq(provisioningRuns.id, runId));
+    const deptNames =
+      data.seedDepartments.length > 0
+        ? data.seedDepartments
+        : data.departments.length > 0
+          ? data.departments
+          : DEFAULT_DEPARTMENTS;
+    await branchDb.insert(departments).values(deptNames.map((name) => ({ tenantId, name })));
+    await branchDb.insert(branches).values({
+      tenantId,
+      name: "Main Campus",
+      address: data.address || null,
+    });
+    stage("departments", "done", { count: deptNames.length, departments: deptNames });
 
-        // Assign hospital_admin role to the admin user
-        const adminRole = insertedRoles.find(r => r.name === "hospital_admin");
-        if (adminRole) {
-          await db.insert(userRoles).values({ userId: adminUser.id, roleId: adminRole.id });
-        }
+    currentStage = "modules";
+    stage("modules", "start");
+    await platformDb.update(provisioningRuns).set({ stage: "modules" }).where(eq(provisioningRuns.id, runId));
+    await platformDb
+      .update(tenants)
+      .set({
+        adminUserId,
+        provisioningStatus: "active",
+        provisionedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(tenants.id, tenantId));
+    stage("modules", "done", { count: data.modules.length, modules: data.modules });
 
-        stage("roles", "done", { count: insertedRoles.length, roles: insertedRoles.map(r => r.name) });
+    currentStage = "billing";
+    stage("billing", "start");
+    await platformDb.update(provisioningRuns).set({ stage: "billing" }).where(eq(provisioningRuns.id, runId));
+    const subscriptionInvoice = await createTenantSubscriptionInvoice({
+      tenantId,
+      tenantName: data.name,
+      tenantSlug: slug,
+      plan: selectedPlan,
+      adminUserId,
+      billingEmail: data.contactEmail || data.adminEmail,
+    });
+    stage("billing", "done", {
+      invoiceNumber: subscriptionInvoice.invoiceNumber,
+      status: subscriptionInvoice.status,
+      total: subscriptionInvoice.total,
+    });
 
-        // ---- departments ----
-        currentStage = "departments";
-        stage("departments", "start");
-        await db.update(provisioningRuns).set({ stage: "departments" }).where(eq(provisioningRuns.id, provisioningRun.id));
-        const deptNames =
-          data.seedDepartments.length > 0
-            ? data.seedDepartments
-            : data.departments.length > 0
-              ? data.departments
-              : DEFAULT_DEPARTMENTS;
-        if (deptNames.length > 0) {
-          await db
-            .insert(departments)
-            .values(deptNames.map((n) => ({ tenantId: tenant.id, name: n })));
-        }
-        stage("departments", "done", { count: deptNames.length, departments: deptNames });
-
-        // ---- modules ----
-        currentStage = "modules";
-        stage("modules", "start");
-        await db.update(provisioningRuns).set({ stage: "modules" }).where(eq(provisioningRuns.id, provisioningRun.id));
-        await db
-          .update(tenants)
-          .set({
-            adminUserId: adminUser.id,
-            provisioningStatus: "active",
-            provisionedAt: new Date(),
-            updatedAt: new Date(),
-          })
-          .where(eq(tenants.id, tenant.id));
-        stage("modules", "done", { count: data.modules.length, modules: data.modules });
-
-        // ---- billing ----
-        currentStage = "billing";
-        stage("billing", "start");
-        await db.update(provisioningRuns).set({ stage: "billing" }).where(eq(provisioningRuns.id, provisioningRun.id));
-        subscriptionInvoice = await createTenantSubscriptionInvoice({
-          tenantId: tenant.id,
-          tenantName: tenant.name,
-          tenantSlug: slug,
-          plan: selectedPlan,
-          adminUserId: adminUser.id,
-          billingEmail: data.contactEmail || data.adminEmail,
-        });
-        stage("billing", "done", { invoiceNumber: subscriptionInvoice.invoiceNumber, status: subscriptionInvoice.status, total: subscriptionInvoice.total });
-
-        // ---- audit ----
-        currentStage = "audit";
-        stage("audit", "start");
-        await db.update(provisioningRuns).set({ stage: "audit" }).where(eq(provisioningRuns.id, provisioningRun.id));
-        await db.insert(auditLogs).values({
-          userId: adminUser.id,
-          action: "tenant.provisioned",
-          entity: "tenant",
-          entityId: tenant.id,
-          metadata: {
-            name: tenant.name,
-            slug,
-            plan: selectedPlan.name,
-            planCode: selectedPlan.code,
-            invoiceId: subscriptionInvoice.id,
-            invoiceNumber: subscriptionInvoice.invoiceNumber,
-            invoiceStatus: subscriptionInvoice.status,
-            modules: data.modules,
-            departments: deptNames,
-          },
-        });
-        stage("audit", "done");
-
-        // Mark provisioning run as completed
-        await db.update(provisioningRuns).set({
-          status: "completed",
-          completedAt: new Date(),
-          metadata: {
-            input: data,
-            result: {
-              tenantId: tenant.id,
-              slug,
-              tenantUrl,
-              adminId: adminUser.id,
-              invoiceId: subscriptionInvoice.id,
-              invoiceNumber: subscriptionInvoice.invoiceNumber,
-              departments: deptNames,
-              modules: data.modules,
-            }
-          }
-        }).where(eq(provisioningRuns.id, provisioningRun.id));
-
-        send("done", {
-          ok: true,
-          tenant: { ...tenant, slug, tenantUrl, adminUserId: adminUser.id },
-          admin: {
-            id: adminUser.id,
-            email: adminUser.email,
-            fullName: adminUser.fullName,
-            tempPassword,
-          },
+    currentStage = "audit";
+    stage("audit", "start");
+    await platformDb.update(provisioningRuns).set({ stage: "audit" }).where(eq(provisioningRuns.id, runId));
+    await platformDb.insert(auditLogs).values({
+      tenantId,
+      userId: access.user?.id || null,
+      action: "tenant.provisioned",
+      entity: "tenant",
+      entityId: tenantId,
+      metadata: {
+        name: data.name,
+        slug,
+        plan: selectedPlan.name,
+        planCode: selectedPlan.code,
+        invoiceId: subscriptionInvoice.id,
+        invoiceNumber: subscriptionInvoice.invoiceNumber,
+        invoiceStatus: subscriptionInvoice.status,
+        modules: data.modules,
+        departments: deptNames,
+        isolationMode: "neon-branch",
+      },
+    });
+    await platformDb.update(provisioningRuns).set({
+      status: "completed",
+      stage: "audit",
+      completedAt: new Date(),
+      metadata: {
+        input: data,
+        result: {
+          tenantId,
+          slug,
+          tenantUrl: buildTenantUrl(slug),
+          adminId: adminUserId,
+          invoiceId: subscriptionInvoice.id,
+          invoiceNumber: subscriptionInvoice.invoiceNumber,
           departments: deptNames,
-        });
-      } catch (error: any) {
-        console.error("[tenants/provision] failed at", currentStage, error);
-        const message = failStage(error);
+          modules: data.modules,
+        },
+      },
+    }).where(eq(provisioningRuns.id, runId));
+    stage("audit", "done");
 
-        // Update provisioning run with failure
-        if (provisioningRun) {
-          await db.update(provisioningRuns).set({
-            status: "failed",
-            stage: currentStage,
-            errorMessage: message,
-            completedAt: new Date(),
-          }).where(eq(provisioningRuns.id, provisioningRun.id));
-        }
+    signedContext = await signTenantContext({
+      tenantId,
+      slug,
+      userId: adminUserId,
+    }).catch(() => null);
+    succeeded = true;
+    send("done", {
+      ok: true,
+      tenant: { id: tenantId, name: data.name, slug, tenantUrl: buildTenantUrl(slug), adminUserId },
+      admin: {
+        id: adminUserId,
+        email: data.adminEmail,
+        fullName: data.adminFullName,
+        tempPassword,
+      },
+      departments: deptNames,
+    });
+  } catch (error) {
+    const safe = publicError(error, currentStage);
+    stage(currentStage, "error", { error: safe.message, details: safe.details });
+    await platformDb
+      .update(provisioningRuns)
+      .set({
+        status: "failed",
+        stage: currentStage,
+        errorMessage: safe.message,
+        completedAt: new Date(),
+      })
+      .where(eq(provisioningRuns.id, runId))
+      .catch(() => null);
+    await platformDb
+      .update(tenants)
+      .set({ provisioningStatus: "failed", updatedAt: new Date() })
+      .where(eq(tenants.id, tenantId))
+      .catch(() => null);
+    send("error", {
+      ok: false,
+      stage: currentStage,
+      error: safe.message,
+      details: safe.details,
+    });
+  }
 
-        send("error", {
-          ok: false,
-          stage: currentStage,
-          error: message,
-          details: error instanceof z.ZodError ? error.issues : undefined,
-        });
-      } finally {
-        controller.close();
-      }
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
     },
   });
 
-  return new Response(stream, {
+  const response = new NextResponse(stream, {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
@@ -423,4 +500,12 @@ export async function POST(request: NextRequest) {
       "X-Accel-Buffering": "no",
     },
   });
+  if (succeeded && signedContext) {
+    response.cookies.set({
+      name: TENANT_CONTEXT_COOKIE,
+      value: signedContext,
+      ...tenantContextCookieOptions(),
+    });
+  }
+  return response;
 }

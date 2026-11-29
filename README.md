@@ -262,7 +262,7 @@ The Copilot assists clinicians; it does not replace clinical judgment. Super adm
 | `/api/super-admin/copilot/chat` | `POST` | Read-only platform operations conversation. |
 | `/api/ai/summary/[id]` | `GET` | Legacy patient-summary wrapper around the grounded service. |
 
-Copilot credentials are server-only. Never prefix them with `NEXT_PUBLIC_` or expose them to the browser. Configure `OPENAI_API_KEY`, `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, or `GEMINI_API_KEY`; Copilot uses the first configured provider that returns a valid response in that order. `OPENAI_MODEL`, `NVIDIA_MODEL`, `OPENROUTER_MODEL`, `GROQ_MODEL`, and `GEMINI_MODEL` are optional server-only overrides.
+Copilot credentials are server-only. Never prefix them with `NEXT_PUBLIC_` or expose them to the browser. Configure `OPENAI_API_KEY`, `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, or `NEON_AI_GATEWAY_TOKEN`; Copilot uses the first configured provider that returns schema-valid JSON in that order, with Neon AI Gateway as the final fallback. `NEON_AI_GATEWAY_BASE_URL` is optional when `NEON_API_KEY` and `NEON_PROJECT_ID` are available for branch discovery. `OPENAI_MODEL`, `NVIDIA_MODEL`, `OPENROUTER_MODEL`, `GROQ_MODEL`, `GEMINI_MODEL`, and `NEON_AI_GATEWAY_MODEL` are optional server-only overrides.
 
 ---
 
@@ -390,6 +390,9 @@ Values below are references found in code. Set only what your deployment uses.
 | `NEXT_PUBLIC_TENANT_DOMAINS` | Configured tenant domains. |
 | `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` | Production URL exposed to the client. |
 | `ROOT_DOMAIN` | Root domain used by `proxy.ts`. |
+| `NEON_API_KEY` | **Server-only** Neon API credential used to provision isolated tenant branches. |
+| `NEON_PROJECT_ID` | Neon project that hosts platform and tenant branches. |
+| `TENANT_DB_ENCRYPTION_KEY` | Optional encryption key for stored tenant branch connection strings. |
 | `VERCEL_PROJECT_PRODUCTION_URL` | Vercel production URL used by `proxy.ts`. |
 | `VERCEL_URL` | Vercel deployment URL used by `proxy.ts`. |
 
@@ -399,6 +402,9 @@ Values below are references found in code. Set only what your deployment uses.
 | --- | --- |
 | `OPENAI_API_KEY` | **Server-only** Copilot credential; first provider in the fallback chain. |
 | `OPENAI_MODEL` | Optional OpenAI model override; defaults to `gpt-4o-mini`. |
+| `NEON_AI_GATEWAY_TOKEN` | **Server-only** Neon AI Gateway credential; final fallback provider. |
+| `NEON_AI_GATEWAY_BASE_URL` | Optional branch gateway host; derived from `NEON_API_KEY` and `NEON_PROJECT_ID` when omitted. |
+| `NEON_AI_GATEWAY_MODEL` | Optional Neon AI Gateway model override; defaults to `gpt-5-mini`. |
 | `NVIDIA_API_KEY` | **Server-only** fallback Copilot credential. |
 | `NVIDIA_MODEL` | Optional NVIDIA model override; defaults to `nvidia/nemotron-3.5-lightning-30b-a3b`. |
 | `OPENROUTER_API_KEY` | **Server-only** fallback Copilot credential. |

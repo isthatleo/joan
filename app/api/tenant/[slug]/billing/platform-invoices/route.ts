@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { getTenantIdBySlug } from "@/lib/accountant/server";
-import { db } from "@/lib/db";
+import { platformDb } from "@/lib/db";
 import { platformInvoices, subscriptionPlans } from "@/lib/db/schema";
 import { requireTenantAdmin } from "@/lib/tenant-staff";
 
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const admin = await requireTenantAdmin(request.headers, tenantId);
     if (!admin.ok) return NextResponse.json({ error: admin.error }, { status: admin.status });
 
-    const rows = await db
+    const rows = await platformDb
       .select({
         id: platformInvoices.id,
         invoiceNumber: platformInvoices.invoiceNumber,

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { platformDb } from "@/lib/db";
 import { users, userRoles, roles } from "@/lib/db/schema";
 import { eq, sql, and, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
 
     const whereClause = conditions.length ? and(...conditions) : undefined;
     const result = whereClause
-      ? await db
+      ? await platformDb
           .select(selectFields)
           .from(users)
           .leftJoin(userRoles, eq(users.id, userRoles.userId))
@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
           .groupBy(users.id, users.email, users.fullName, users.isActive, users.avatar, users.createdAt)
           .limit(limit)
           .offset(offset)
-      : await db
+      : await platformDb
           .select(selectFields)
           .from(users)
           .leftJoin(userRoles, eq(users.id, userRoles.userId))
@@ -74,13 +74,13 @@ export async function GET(request: NextRequest) {
           .offset(offset);
 
     const total = whereClause
-      ? await db
+      ? await platformDb
           .select({ count: sql<number>`count(distinct ${users.id})` })
           .from(users)
           .leftJoin(userRoles, eq(users.id, userRoles.userId))
           .leftJoin(roles, eq(userRoles.roleId, roles.id))
           .where(whereClause)
-      : await db
+      : await platformDb
           .select({ count: sql<number>`count(distinct ${users.id})` })
           .from(users)
           .leftJoin(userRoles, eq(users.id, userRoles.userId))
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const validated = createUserSchema.parse(body);
 
-    const created = await db
+    const created = await platformDb
       .insert(users)
       .values({
         ...validated,

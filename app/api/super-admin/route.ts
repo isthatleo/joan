@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db/helpers";
+import { platformDb } from "@/lib/db";
 import { users, tenants, roles, userRoles } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
 import bcrypt from "bcryptjs";
@@ -19,9 +19,9 @@ export async function GET(req: NextRequest) {
 
     if (action === "dashboard") {
       // Get dashboard metrics
-      const totalTenants = await db.select().from(tenants);
-      const totalUsers = await db.select().from(users);
-      const totalRoles = await db.select().from(roles);
+      const totalTenants = await platformDb.select().from(tenants);
+      const totalUsers = await platformDb.select().from(users);
+      const totalRoles = await platformDb.select().from(roles);
 
       return NextResponse.json({
         metrics: {
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (action === "recent-users") {
-      const recentUsers = await db
+      const recentUsers = await platformDb
         .select({
           id: users.id,
           tenantId: users.tenantId,
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Check if user exists
-      const existing = await db
+      const existing = await platformDb
         .select()
         .from(users)
         .where(eq(users.email, email))
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
       const hashedPassword = await bcrypt.hash(password, 12);
 
       // Get default tenant
-      const [tenant] = await db
+      const [tenant] = await platformDb
         .select()
         .from(tenants)
         .where(eq(tenants.slug, "default"))
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Create user
-      const [newUser] = await db
+      const [newUser] = await platformDb
         .insert(users)
         .values({
           tenantId: tenant.id,
@@ -144,14 +144,14 @@ export async function POST(req: NextRequest) {
         .returning();
 
       // Get or create super_admin role
-      let [superAdminRole] = await db
+      let [superAdminRole] = await platformDb
         .select()
         .from(roles)
         .where(eq(roles.name, "super_admin"))
         .limit(1);
 
       if (!superAdminRole) {
-        const [created] = await db
+        const [created] = await platformDb
           .insert(roles)
           .values({
             tenantId: tenant.id,
@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Assign role to user
-      await db.insert(userRoles).values({
+      await platformDb.insert(userRoles).values({
         userId: newUser.id,
         roleId: superAdminRole.id,
       });

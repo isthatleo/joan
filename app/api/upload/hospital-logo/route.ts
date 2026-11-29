@@ -6,6 +6,8 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { tenantSettings, tenants } from "@/lib/db/schema";
 import { requireTenantAdmin } from "@/lib/tenant-staff";
+import { getPlanLimitWarningResponse } from "@/lib/tenant-plan-usage";
+import { recordTenantStorageUsage } from "@/lib/tenant-storage-usage";
 
 interface ErrorResponse {
   error: string;
@@ -118,10 +120,20 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    await recordTenantStorageUsage({
+      tenantId,
+      source: "hospital_logo",
+      sourceId: filename,
+      bytes: buffer.length,
+      metadata: { type, mimeType: file.type },
+    }).catch(() => null);
+
+    const planWarning = await getPlanLimitWarningResponse(tenantId, "storage");
     return NextResponse.json({
       success: true,
       url: fileUrl,
       type,
+      ...planWarning,
     });
   } catch (error) {
     console.error("[Hospital Logo Upload API] Unexpected error:", error);

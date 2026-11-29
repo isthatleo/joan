@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { platformDb } from "@/lib/db";
+import { requireSuperAdmin } from "@/lib/platform-billing";
 import {
   activityLogs,
   appointments,
@@ -49,36 +49,6 @@ function selectPlatformRevenue(stats: any) {
   };
 }
 
-async function requireSuperAdmin(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user?.email && !session?.user?.id) {
-    return { ok: false as const, response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  }
-
-  const appUser = await db.query.users.findFirst({
-    where: session.user.email ? eq(users.email, session.user.email) : eq(users.id, session.user.id),
-    columns: { id: true, role: true, isActive: true },
-  });
-
-  if (!appUser?.isActive) {
-    return { ok: false as const, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
-  }
-
-  const assignedRoles = await db
-    .select({ name: roles.name })
-    .from(userRoles)
-    .innerJoin(roles, eq(roles.id, userRoles.roleId))
-    .where(eq(userRoles.userId, appUser.id))
-    .catch(() => []);
-
-  const roleNames = new Set([appUser.role, ...assignedRoles.map((role) => role.name)].map((role) => String(role || "").toLowerCase()));
-  if (!roleNames.has("super_admin")) {
-    return { ok: false as const, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
-  }
-
-  return { ok: true as const, userId: appUser.id };
-}
-
 export async function GET(request: NextRequest) {
   try {
     const access = await requireSuperAdmin(request);
@@ -110,7 +80,7 @@ export async function GET(request: NextRequest) {
       integrationStats,
       roleStats,
     ] = await Promise.all([
-      db
+      platformDb
         .select({
           total: sql<number>`count(*)`,
           active: sql<number>`count(case when ${tenants.isActive} = true then 1 end)`,
@@ -119,34 +89,34 @@ export async function GET(request: NextRequest) {
           newPreviousMonth: sql<number>`count(case when ${tenants.createdAt} >= ${previousMonthStart} and ${tenants.createdAt} < ${monthStart} then 1 end)`,
         })
         .from(tenants),
-      db
+      platformDb
         .select({
           total: sql<number>`count(*)`,
           newThisMonth: sql<number>`count(case when ${patients.createdAt} >= ${monthStart} then 1 end)`,
           newPreviousMonth: sql<number>`count(case when ${patients.createdAt} >= ${previousMonthStart} and ${patients.createdAt} < ${monthStart} then 1 end)`,
         })
         .from(patients),
-      db
+      platformDb
         .select({
           total: sql<number>`count(*)`,
           active: sql<number>`count(case when ${users.isActive} = true then 1 end)`,
         })
         .from(users),
-      db
+      platformDb
         .select({
           today: sql<number>`count(case when ${appointments.scheduledAt} >= ${dayStart} and ${appointments.scheduledAt} < ${tomorrowStart} then 1 end)`,
           yesterday: sql<number>`count(case when ${appointments.scheduledAt} >= ${yesterdayStart} and ${appointments.scheduledAt} < ${dayStart} then 1 end)`,
           completedToday: sql<number>`count(case when ${appointments.scheduledAt} >= ${dayStart} and ${appointments.scheduledAt} < ${tomorrowStart} and ${appointments.status} = 'completed' then 1 end)`,
         })
         .from(appointments),
-      db
+      platformDb
         .select({
           events24h: sql<number>`count(case when ${activityLogs.timestamp} >= ${last24Hours} then 1 end)`,
           activeUsers24h: sql<number>`count(distinct case when ${activityLogs.timestamp} >= ${last24Hours} then ${activityLogs.userId} end)`,
           failures24h: sql<number>`count(case when ${activityLogs.timestamp} >= ${last24Hours} and coalesce(${activityLogs.status}, 'success') != 'success' then 1 end)`,
         })
         .from(activityLogs),
-      db
+      platformDb
         .select({
           activeSessions: sql<number>`count(distinct ${userSessions.userId})`,
           activeSessions24h: sql<number>`count(distinct case when ${userSessions.lastActivityAt} >= ${last24Hours} then ${userSessions.userId} end)`,
@@ -157,30 +127,30 @@ export async function GET(request: NextRequest) {
           sql`${userSessions.expiresAt} > ${now}`,
           sql`${userSessions.logoutAt} is null`
         )),
-      db
+      platformDb
         .select({
           total: sql<number>`count(*)`,
           unresolved: sql<number>`count(case when ${securityEvents.isResolved} = false then 1 end)`,
           critical: sql<number>`count(case when lower(coalesce(${securityEvents.severity}, '')) in ('critical', 'high') and ${securityEvents.isResolved} = false then 1 end)`,
         })
         .from(securityEvents),
-      db
+      platformDb
         .select({
           open: sql<number>`count(case when lower(${feedbacks.status}) in ('open', 'pending', 'in_progress') then 1 end)`,
           urgent: sql<number>`count(case when lower(${feedbacks.priority}) in ('urgent', 'high') and lower(${feedbacks.status}) not in ('resolved', 'closed') then 1 end)`,
         })
         .from(feedbacks),
-      db
+      platformDb
         .select({
           total: sql<number>`count(*)`,
           active: sql<number>`count(case when ${integrations.isActive} = true then 1 end)`,
           errors: sql<number>`count(case when lower(coalesce(${integrations.status}, '')) = 'error' then 1 end)`,
         })
         .from(integrations),
-      db.select({ total: sql<number>`count(*)` }).from(roles),
+      platformDb.select({ total: sql<number>`count(*)` }).from(roles),
     ]);
 
-    const [platformRevenueStats] = await db.$queryRaw`
+    const [platformRevenueStats] = await platformDb.$queryRaw`
       WITH platform_invoice_source AS (
         SELECT id, tenant_id, status, due_date, created_at, CAST(NULLIF(total_amount, '') AS NUMERIC) AS amount
         FROM invoices
@@ -218,7 +188,7 @@ export async function GET(request: NextRequest) {
     `;
     const platformRevenue = selectPlatformRevenue(platformRevenueStats);
 
-    const topHospitals = await db.$queryRaw`
+    const topHospitals = await platformDb.$queryRaw`
       SELECT
         t.id,
         t.name,
@@ -261,7 +231,7 @@ export async function GET(request: NextRequest) {
       LIMIT 6
     `;
 
-    const planDistribution = await db
+    const planDistribution = await platformDb
       .select({
         plan: tenants.plan,
         count: sql<number>`count(*)`,
@@ -270,7 +240,7 @@ export async function GET(request: NextRequest) {
       .from(tenants)
       .groupBy(tenants.plan);
 
-    const recentAudit = await db
+    const recentAudit = await platformDb
       .select({
         id: auditLogs.id,
         action: auditLogs.action,
@@ -285,7 +255,7 @@ export async function GET(request: NextRequest) {
       .orderBy(desc(auditLogs.createdAt))
       .limit(8);
 
-    const recentActivity = await db
+    const recentActivity = await platformDb
       .select({
         id: activityLogs.id,
         action: activityLogs.action,

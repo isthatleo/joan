@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, ShieldCheck, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Sparkles, X } from "lucide-react";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -42,7 +42,8 @@ export function CopilotDrawer({
   const descriptionId = useId();
   const disclaimerId = useId();
   const isPlatform = tone === "platform";
-  const Icon = isPlatform ? ShieldCheck : Sparkles;
+  // Match the hero's AI Copilot glyph (Sparkles) for both tenant and platform.
+  const Icon = Sparkles;
 
   const setOpen = (next: boolean) => {
     if (controlledOpen === undefined) setUncontrolledOpen(next);
@@ -93,11 +94,8 @@ export function CopilotDrawer({
   }, [isOpen]);
 
   const launcherClass = isPlatform
-    ? "bg-gradient-to-br from-slate-700 to-slate-900 text-white hover:from-slate-800 hover:to-black focus-visible:outline-slate-700"
-    : "bg-gradient-to-br from-orange-500 to-orange-600 text-white hover:scale-105 hover:shadow-xl focus-visible:outline-orange-500";
-  const iconClass = isPlatform
-    ? "text-slate-700 dark:text-slate-200"
-    : "text-orange-600 dark:text-orange-300";
+    ? "bg-violet-50 text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100 focus-visible:outline-violet-500 dark:bg-violet-500/15 dark:text-violet-200 dark:ring-violet-400/30 dark:hover:bg-violet-500/25"
+    : "bg-violet-50 text-violet-600 ring-1 ring-violet-200 hover:scale-105 hover:bg-violet-100 focus-visible:outline-violet-500 dark:bg-violet-500/15 dark:text-violet-200 dark:ring-violet-400/30 dark:hover:bg-violet-500/25";
 
   return (
     <>
@@ -108,7 +106,7 @@ export function CopilotDrawer({
         aria-label={launcherLabel}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        className={`fixed bottom-6 right-6 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-all hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${launcherClass}`}
+        className={`copilot-launcher ${launcherClass}`}
       >
         <Icon className="h-6 w-6" />
       </button>
@@ -127,13 +125,15 @@ export function CopilotDrawer({
             aria-labelledby={titleId}
             aria-describedby={`${descriptionId} ${disclaimerId}`}
             tabIndex={-1}
-            className="absolute right-0 top-0 flex h-full w-full max-w-xl flex-col border-l border-border bg-background shadow-2xl outline-none"
+            className="copilot-dialog"
           >
-            <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+            <header className="copilot-drawer-header">
               <div>
                 <div className="flex items-center gap-2">
-                  <Icon className={`h-5 w-5 ${iconClass}`} />
-                  <h2 id={titleId} className="text-xl font-semibold text-foreground">
+                  <span className="copilot-hero-icon">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <h2 id={titleId} className="text-lg font-semibold text-foreground sm:text-xl">
                     {title}
                   </h2>
                 </div>
@@ -152,10 +152,10 @@ export function CopilotDrawer({
               </button>
             </header>
 
-            <div className="flex-1 overflow-y-auto p-5">
+            <div className="copilot-drawer-body">
               <div
                 id={disclaimerId}
-                className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] leading-4 text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100"
+                className="mb-3 flex shrink-0 items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] leading-4 text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100"
               >
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>{disclaimer}</span>

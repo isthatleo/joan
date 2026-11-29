@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, isNull } from "drizzle-orm";
 import { getTenantIdBySlug } from "@/lib/accountant/server";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { auditLogs, platformInvoices } from "@/lib/db/schema";
 import { requireTenantAdmin } from "@/lib/tenant-staff";
 import {
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!admin.ok) return NextResponse.json({ error: admin.error }, { status: admin.status });
     if (!admin.user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    const invoice = await db.query.platformInvoices.findFirst({
+    const invoice = await platformDb.query.platformInvoices.findFirst({
       where: and(eq(platformInvoices.id, invoiceId), eq(platformInvoices.tenantId, tenantId), isNull(platformInvoices.deletedAt)),
     });
     if (!invoice) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
 
     const existingMetadata = (invoice.metadata && typeof invoice.metadata === "object" ? invoice.metadata : {}) as Record<string, any>;
-    await db
+    await platformDb
       .update(platformInvoices)
       .set({
         metadata: {

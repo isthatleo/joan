@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { getTenantIdBySlug } from "@/lib/accountant/server";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { auditLogs, notifications, platformInvoices, roles, subscriptionPlans, tenants, userRoles, users } from "@/lib/db/schema";
 import { requireTenantAdmin } from "@/lib/tenant-staff";
 
@@ -36,7 +36,7 @@ async function getTenantInvoice(slug: string, invoiceId: string) {
   const tenantId = await getTenantIdBySlug(slug);
   if (!tenantId) return { error: "Tenant not found" as const, status: 404 as const };
 
-  const [row] = await db
+  const [row] = await platformDb
     .select({
       id: platformInvoices.id,
       invoiceNumber: platformInvoices.invoiceNumber,
@@ -147,7 +147,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         : current.invoice.metadata?.disputes || [],
     };
 
-    const [updated] = await db.update(platformInvoices).set({ metadata, updatedAt: now }).where(and(eq(platformInvoices.id, invoiceId), eq(platformInvoices.tenantId, tenantId))).returning();
+    const [updated] = await platformDb.update(platformInvoices).set({ metadata, updatedAt: now }).where(and(eq(platformInvoices.id, invoiceId), eq(platformInvoices.tenantId, tenantId))).returning();
     if (!updated) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
 
     await db.insert(auditLogs).values({
@@ -160,7 +160,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }).catch(() => null);
 
     if (parsed.data.action === "dispute") {
-      const superAdmins = await db
+      const superAdmins = await platformDb
         .select({ id: users.id })
         .from(users)
         .leftJoin(userRoles, eq(userRoles.userId, users.id))
@@ -169,7 +169,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         .catch(() => []);
       const uniqueIds = [...new Set(superAdmins.map((row) => row.id).filter(Boolean))];
       if (uniqueIds.length) {
-        await db.insert(notifications).values(uniqueIds.map((userId) => ({
+        await platformDb.insert(notifications).values(uniqueIds.map((userId) => ({
           userId,
           tenantId,
           type: "platform_invoice_dispute",

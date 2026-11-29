@@ -9,15 +9,25 @@ import {
   createCopilotChatSessionScope,
   matchesCopilotChatSessionScope,
 } from "@/lib/copilot/history-scope";
-import { copilotErrorResponse } from "@/lib/copilot/route-errors";
+import { copilotErrorEvent, copilotErrorResponse } from "@/lib/copilot/route-errors";
 import { generateQueryAnswer } from "@/lib/copilot/service";
+import { CopilotStreamAbortError, createCopilotChatStream } from "@/lib/copilot/stream";
 import {
   COPILOT_CHAT_HISTORY_LIMIT,
   COPILOT_CHAT_MESSAGE_MAX_LENGTH,
   COPILOT_CHAT_REQUEST_MAX_LENGTH,
+  type CopilotAnswer,
+  type CopilotChatSessionScope,
 } from "@/lib/copilot/types";
 
 const NO_STORE = { "Cache-Control": "no-store" };
+
+const PHASE_MESSAGES = {
+  thinking: "Reviewing the records your role can access…",
+  grounding: "Gathering authorized clinical facts…",
+  reviewing: "Checking source references…",
+  writing: "Drafting a grounded response…",
+} as const;
 
 const requestSchema = z
   .object({
@@ -34,6 +44,8 @@ const requestSchema = z
       .max(COPILOT_CHAT_HISTORY_LIMIT)
       .default([]),
     historyScope: copilotChatSessionScopeSchema.optional(),
+    // Opt-in streaming; omitted means stream for clients that negotiate NDJSON.
+    stream: z.boolean().optional(),
   })
   .strict();
 
@@ -80,7 +92,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  try {
+  const resolveAnswer = async (
+    emit?: (phase: "grounding" | "reviewing", message?: string) => void
+  ): Promise<
+    | { ok: true; answer: CopilotAnswer; historyScope: CopilotChatSessionScope }
+    | { ok: false; status: number; error: string }
+  > => {
+    emit?.("grounding", PHASE_MESSAGES.grounding);
+
     const copilotContext = await buildQueryContext({
       actorId: actor.userId,
       tenantId: actor.tenantId,
@@ -90,14 +109,13 @@ export async function POST(request: NextRequest) {
     });
 
     if (!copilotContext) {
-      return NextResponse.json(
-        {
-          error: scopeToAssignee
-            ? "That patient is not in your assigned care scope."
-            : "Patient not found in your tenant.",
-        },
-        { status: 404, headers: NO_STORE }
-      );
+      return {
+        ok: false,
+        status: 404,
+        error: scopeToAssignee
+          ? "That patient is not in your assigned care scope."
+          : "Patient not found in your tenant.",
+      };
     }
 
     const filteredContext = filterContextByAccess(copilotContext, access);
@@ -115,8 +133,35 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    emit?.("reviewing", PHASE_MESSAGES.reviewing);
+    return { ok: true, answer, historyScope: expectedHistoryScope };
+  };
+
+  const acceptsNdjson = (request.headers.get("accept") || "")
+    .toLowerCase()
+    .includes("application/x-ndjson");
+  const wantsStream = body.stream !== false && acceptsNdjson;
+
+  if (wantsStream) {
+    return createCopilotChatStream({
+      phaseMessages: PHASE_MESSAGES,
+      resolve: async (emit) => {
+        const result = await resolveAnswer(emit);
+        if (!result.ok) throw new CopilotStreamAbortError(result.status, result.error);
+        return { answer: result.answer, historyScope: result.historyScope };
+      },
+      toError: (error) => copilotErrorEvent(error, "copilot/chat"),
+      answerText: (answer) => answer.answer,
+    });
+  }
+
+  try {
+    const result = await resolveAnswer();
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status, headers: NO_STORE });
+    }
     return NextResponse.json(
-      { ...answer, historyScope: expectedHistoryScope },
+      { ...result.answer, historyScope: result.historyScope },
       { headers: NO_STORE }
     );
   } catch (error) {

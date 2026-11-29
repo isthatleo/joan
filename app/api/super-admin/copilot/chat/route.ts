@@ -8,15 +8,28 @@ import {
   matchesPlatformChatSessionScope,
   platformChatSessionScopeSchema,
 } from "@/lib/platform-copilot/history-scope";
-import { platformCopilotErrorResponse } from "@/lib/platform-copilot/route-errors";
+import {
+  platformCopilotErrorEvent,
+  platformCopilotErrorResponse,
+} from "@/lib/platform-copilot/route-errors";
 import { generatePlatformChatAnswer } from "@/lib/platform-copilot/service";
+import { createPlatformChatStream } from "@/lib/platform-copilot/stream";
 import {
   PLATFORM_CHAT_HISTORY_LIMIT,
   PLATFORM_CHAT_MESSAGE_MAX_LENGTH,
   PLATFORM_CHAT_REQUEST_MAX_LENGTH,
+  type PlatformChatSessionScope,
+  type PlatformCopilotAnswer,
 } from "@/lib/platform-copilot/types";
 
 const NO_STORE = { "Cache-Control": "no-store" };
+
+const PHASE_MESSAGES = {
+  thinking: "Reviewing the available platform metadata…",
+  grounding: "Collecting allowlisted operational facts…",
+  reviewing: "Checking read-only source references…",
+  writing: "Drafting an operational summary…",
+} as const;
 
 // Strict shape: no patientId, queueId, tenantId, role, or write-action fields.
 const requestSchema = z
@@ -32,6 +45,8 @@ const requestSchema = z
       .max(PLATFORM_CHAT_HISTORY_LIMIT)
       .default([]),
     historyScope: platformChatSessionScopeSchema.optional(),
+    // Opt-in streaming; omitted means stream for clients that negotiate NDJSON.
+    stream: z.boolean().optional(),
   })
   .strict();
 
@@ -66,7 +81,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  try {
+  const resolveAnswer = async (
+    emit?: (phase: "grounding" | "reviewing", message?: string) => void
+  ): Promise<{ answer: PlatformCopilotAnswer; historyScope: PlatformChatSessionScope }> => {
+    emit?.("grounding", PHASE_MESSAGES.grounding);
+
     const context = await buildPlatformCopilotContext();
     const answer = await generatePlatformChatAnswer({
       context,
@@ -74,8 +93,32 @@ export async function POST(request: NextRequest) {
       history: body.history,
       actor: gate.actor,
     });
+
+    emit?.("reviewing", PHASE_MESSAGES.reviewing);
+    return { answer, historyScope: expectedHistoryScope };
+  };
+
+  const acceptsNdjson = (request.headers.get("accept") || "")
+    .toLowerCase()
+    .includes("application/x-ndjson");
+  const wantsStream = body.stream !== false && acceptsNdjson;
+
+  if (wantsStream) {
+    return createPlatformChatStream({
+      phaseMessages: PHASE_MESSAGES,
+      resolve: async (emit) => {
+        const result = await resolveAnswer(emit);
+        return { answer: result.answer, historyScope: result.historyScope };
+      },
+      toError: (error) => platformCopilotErrorEvent(error, "super-admin/copilot/chat"),
+      answerText: (answer) => answer.answer,
+    });
+  }
+
+  try {
+    const result = await resolveAnswer();
     return NextResponse.json(
-      { ...answer, historyScope: expectedHistoryScope },
+      { ...result.answer, historyScope: result.historyScope },
       { headers: NO_STORE }
     );
   } catch (error) {

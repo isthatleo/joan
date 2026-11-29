@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { platformDb } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/platform-billing";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const [summaryResult, tenantResult, securityResult, activityResult, feedbackResult] = await Promise.all([
-      db.execute(sql`
+      platformDb.execute(sql`
         SELECT
           (SELECT COUNT(*) FROM tenants WHERE deleted_at IS NULL) AS total_tenants,
           (SELECT COUNT(*) FROM tenants WHERE deleted_at IS NULL AND is_active = true) AS active_tenants,
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
           (SELECT COUNT(*) FROM feedbacks WHERE deleted_at IS NULL AND scope = 'platform' AND status NOT IN ('resolved', 'closed')) AS open_platform_feedback,
           (SELECT COUNT(*) FROM integrations WHERE deleted_at IS NULL AND coalesce(is_active, false) = true) AS active_integrations
       `),
-      db.execute(sql`
+      platformDb.execute(sql`
         SELECT
           t.id,
           t.name,
@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
         ORDER BY critical_security_events DESC, open_security_events DESC, failed_activity DESC, t.name ASC
         LIMIT 50
       `),
-      db.execute(sql`
+      platformDb.execute(sql`
         SELECT
           se.id,
           se.event_type,
@@ -83,7 +83,7 @@ export async function GET(request: NextRequest) {
         ORDER BY se.created_at DESC
         LIMIT 15
       `),
-      db.execute(sql`
+      platformDb.execute(sql`
         SELECT
           al.id,
           al.action,
@@ -103,7 +103,7 @@ export async function GET(request: NextRequest) {
         ORDER BY al.timestamp DESC
         LIMIT 20
       `),
-      db.execute(sql`
+      platformDb.execute(sql`
         SELECT
           f.id,
           f.title,

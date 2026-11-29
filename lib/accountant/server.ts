@@ -1,5 +1,11 @@
-import { and, eq, ilike, isNull } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { and, eq, ilike } from "drizzle-orm";
+import {
+  findUniqueActiveUserByEmail,
+  hasVerifiedSession,
+  loadPlatformIdentityByEmail,
+  normalizeEmail,
+} from "@/lib/api/tenant-access";
+import { db, platformDb } from "@/lib/db";
 import { invoiceItems, invoices, payments, tenantSettings, tenants, users } from "@/lib/db/schema"; // Added invoiceItems, invoices, payments, tenantSettings
 
 type SessionLike = { user?: { id?: string | null; email?: string | null } | null } | null | undefined;
@@ -12,28 +18,29 @@ type SessionLike = { user?: { id?: string | null; email?: string | null } | null
  * via `auth.api.getSession`, passed straight through so we don't re-fetch it).
  */
 export async function verifyTenantMembership(session: SessionLike, tenantId: string) {
-  const identifier = session?.user?.email
-    ? ilike(users.email, session.user.email)
-    : session?.user?.id
-      ? eq(users.id, session.user.id)
-      : null;
-  if (!identifier) return { ok: false as const, status: 401 as const };
+  if (!hasVerifiedSession(session)) return { ok: false as const, status: 401 as const };
 
-  const appUser = await db.query.users.findFirst({
-    where: and(identifier, isNull(users.deletedAt)),
-    columns: { id: true, tenantId: true, role: true, isActive: true },
-  });
-  if (!appUser || appUser.isActive === false) return { ok: false as const, status: 403 as const };
+  const email = normalizeEmail(session?.user?.email);
+  const [platformIdentity, candidates] = await Promise.all([
+    loadPlatformIdentityByEmail(email),
+    db.query.users.findMany({ where: ilike(users.email, email) }).catch(() => [] as Array<typeof users.$inferSelect>),
+  ]);
+  const appUser = findUniqueActiveUserByEmail(candidates, email);
+  const isSuperAdmin = Boolean(platformIdentity?.roles.includes("super_admin"));
 
-  const isSuperAdmin = String(appUser.role || "").toLowerCase() === "super_admin";
-  if (!isSuperAdmin && appUser.tenantId !== tenantId) {
+  // Super-admin authority comes only from the verified platform identity. A
+  // tenant-branch app-user role named super_admin is never sufficient.
+  if (isSuperAdmin) {
+    return { ok: true as const, user: appUser || platformIdentity?.user, isSuperAdmin: true as const };
+  }
+  if (!appUser || appUser.tenantId !== tenantId) {
     return { ok: false as const, status: 403 as const };
   }
-  return { ok: true as const, user: appUser };
+  return { ok: true as const, user: appUser, isSuperAdmin: false as const };
 }
 
 export async function getTenantBySlug(slug: string) {
-  const [tenant] = await db
+  const [tenant] = await platformDb
     .select()
     .from(tenants)
     .where(eq(tenants.slug, slug))

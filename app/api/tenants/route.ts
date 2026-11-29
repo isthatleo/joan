@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { TenantService } from "@/lib/services/tenant.service";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { platformDb } from "@/lib/db";
 import { users, userRoles, roles } from "@/lib/db/schema";
 import { and, eq, ilike, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -46,12 +46,12 @@ const updateTenantSchema = z.object({
 async function resolveCurrentUser(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers }).catch(() => null as any);
   if (!session?.user?.email) return null;
-  const appUser = await db.query.users.findFirst({
+  const appUser = await platformDb.query.users.findFirst({
     where: and(ilike(users.email, session.user.email), isNull(users.deletedAt)),
   });
   if (!appUser?.id) return null;
 
-  const roleRows = await db
+  const roleRows = await platformDb
     .select({ roleName: roles.name })
     .from(userRoles)
     .innerJoin(roles, eq(roles.id, userRoles.roleId))

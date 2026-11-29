@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { tenants, auditLogs, provisioningRuns, users } from "@/lib/db/schema";
 import { eq, desc, inArray, or, ilike } from "drizzle-orm";
 import { getTenantAccess, tenantAccessResponse } from "@/lib/api/tenant-access";
@@ -26,7 +26,7 @@ export async function GET(
 
     let runs: any[] = [];
     if (kind === "all" || kind === "provisioning") {
-      const baseRuns = await db
+      const baseRuns = await platformDb
         .select()
         .from(provisioningRuns)
         .where(eq(provisioningRuns.tenantId, tenant.id))

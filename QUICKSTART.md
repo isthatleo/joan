@@ -11,6 +11,9 @@ npm install
 DATABASE_URL=your_neon_database_url
 OPENAI_API_KEY=your_openai_key            # first Copilot provider
 OPENAI_MODEL=gpt-4o-mini                  # optional; defaults to gpt-4o-mini
+NEON_AI_GATEWAY_TOKEN=your_neon_token     # additional fallback provider
+NEON_AI_GATEWAY_BASE_URL=https://your-branch-host  # optional when NEON_API_KEY + NEON_PROJECT_ID are set
+NEON_AI_GATEWAY_MODEL=gpt-5-mini          # optional; defaults to gpt-5-mini
 NVIDIA_API_KEY=your_nvidia_key            # optional fallback
 OPENROUTER_API_KEY=your_openrouter_key    # optional fallback
 GROQ_API_KEY=your_groq_key                # optional fallback

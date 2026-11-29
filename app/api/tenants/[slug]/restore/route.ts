@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getTenantAccess, tenantAccessResponse } from "@/lib/api/tenant-access";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { auditLogs, tenants } from "@/lib/db/schema";
 import { revalidateTenantAccessCache } from "@/lib/tenant-cache";
 
@@ -20,7 +20,7 @@ export async function POST(
       return NextResponse.json({ error: "Tenant not found" }, { status: 404 });
     }
 
-    const [restored] = await db
+    const [restored] = await platformDb
       .update(tenants)
       .set({
         isActive: true,

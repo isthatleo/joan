@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { UserService } from "@/lib/services/user.service";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { users as usersTable } from "@/lib/db/schema";
-import { and, eq, ilike, isNull } from "drizzle-orm";
+import { canAccessTenantData, getRequestUserFromHeaders, normalizeRole } from "@/lib/api/tenant-access";
 import { z } from "zod";
 
 const service = new UserService();
@@ -23,23 +20,59 @@ const updateUserSchema = z.object({
   tenantId: z.string().optional(),
 });
 
-async function resolveCurrentUser(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers }).catch(() => null as any);
-  if (!session?.user?.email) return null;
-  return db.query.users.findFirst({
-    where: and(ilike(usersTable.email, session.user.email), isNull(usersTable.deletedAt)),
-    with: { userRoles: { with: { role: true } } },
-  });
+export type UserRouteCaller = {
+  id: string;
+  tenantId?: string | null;
+  roles: string[];
+};
+
+function isSuperAdmin(caller: Pick<UserRouteCaller, "roles">) {
+  return caller.roles.some((role) => normalizeRole(role) === "super_admin");
 }
 
-function roleOf(currentUser: any) {
-  return currentUser?.userRoles?.[0]?.role?.name || currentUser?.role || "";
+function isHospitalAdmin(caller: Pick<UserRouteCaller, "roles">) {
+  return caller.roles.some((role) => normalizeRole(role) === "hospital_admin");
+}
+
+function ownTenantId(caller: Pick<UserRouteCaller, "tenantId">) {
+  return caller.tenantId?.toString() || null;
+}
+
+/** Used by every users-route read/write to keep non-super-admins inside their tenant. */
+export function canReadUserInTenant(
+  caller: Pick<UserRouteCaller, "tenantId" | "roles">,
+  targetTenantId?: string | null,
+) {
+  return canAccessTenantData(
+    { isSuperAdmin: isSuperAdmin(caller), tenantId: ownTenantId(caller) },
+    targetTenantId?.toString() || null,
+  );
+}
+
+async function resolveCurrentUser(request: NextRequest): Promise<UserRouteCaller | null> {
+  const { user, roles } = await getRequestUserFromHeaders(request.headers);
+  if (!user?.id) return null;
+  return { id: user.id, tenantId: user.tenantId, roles: roles.map(normalizeRole) };
+}
+
+function messagingRolesFor(caller: UserRouteCaller, roles: string[]) {
+  const allowed = new Set<string>();
+  if (isSuperAdmin(caller)) return ["hospital_admin"];
+  if (roles.includes("hospital_admin")) {
+    ["doctor", "nurse", "lab_technician", "pharmacist", "accountant", "receptionist"].forEach((role) => allowed.add(role));
+  }
+  if (roles.includes("doctor")) {
+    ["hospital_admin", "nurse", "lab_technician", "pharmacist", "patient"].forEach((role) => allowed.add(role));
+  }
+  if (roles.includes("nurse")) allowed.add("doctor");
+  if (roles.includes("patient") || roles.includes("guardian")) allowed.add("doctor");
+  return Array.from(allowed);
 }
 
 export async function GET(request: NextRequest) {
   try {
-    const currentUser = await resolveCurrentUser(request);
-    if (!currentUser?.id) {
+    const caller = await resolveCurrentUser(request);
+    if (!caller?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -49,62 +82,42 @@ export async function GET(request: NextRequest) {
     const isActive = searchParams.get("isActive") ? searchParams.get("isActive") === "true" : undefined;
     const limit = searchParams.get("limit") ? parseInt(searchParams.get("limit")!) : 50;
     const offset = searchParams.get("offset") ? parseInt(searchParams.get("offset")!) : 0;
-    const roles = searchParams.get("roles") ? searchParams.get("roles")!.split(",") : undefined;
+    const requestedRoles = searchParams.get("roles") ? searchParams.get("roles")!.split(",") : undefined;
 
-    const userRole = roleOf(currentUser);
-    const isSuperAdmin = userRole === "super_admin";
-    const userTenantId = currentUser.tenantId?.toString();
+    const superAdmin = isSuperAdmin(caller);
+    const ownTenant = ownTenantId(caller);
 
-    // Handle messaging filters if requested
-    let targetRoles = roles;
-    let targetTenantId = userTenantId;
+    let targetRoles = requestedRoles;
+    let targetTenantId: string | null | undefined = ownTenant;
 
     const messagingFilter = searchParams.get("messagingFilter") === "true";
     if (messagingFilter) {
-      switch (userRole) {
-        case "super_admin":
-          targetRoles = ["hospital_admin"];
-          targetTenantId = undefined; // Super admin can message hospital admins across all tenants
-          break;
-        case "hospital_admin":
-          // Hospital admin messages all employees in their tenant
-          targetRoles = ["doctor", "nurse", "lab_technician", "pharmacist", "accountant", "receptionist"];
-          break;
-        case "doctor":
-          targetRoles = ["hospital_admin", "nurse", "lab_technician", "pharmacist", "patient"];
-          break;
-        case "nurse":
-          targetRoles = ["doctor"]; // Nurses only message doctors as per requirement
-          break;
-        case "patient":
-        case "guardian":
-          targetRoles = ["doctor"];
-          break;
-        default:
-          targetRoles = [];
-      }
-    } else if (!isSuperAdmin) {
-      // Non-super-admins never see another tenant's user list, messaging filter or not.
-      targetTenantId = userTenantId;
+      targetRoles = messagingRolesFor(caller, caller.roles);
+      // Only an explicit super admin may message across tenants.
+      targetTenantId = superAdmin ? undefined : (ownTenant ?? null);
+    }
+    if (!superAdmin && !ownTenant) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (!superAdmin && !canReadUserInTenant(caller, targetTenantId)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     // Get single user by ID
     if (id) {
       const user = await service.getUser(id);
-      if (!user) {
+      if (!user || user.deletedAt != null) {
         return NextResponse.json({ error: "User not found" }, { status: 404 });
       }
-      // Verify the user belongs to the current tenant (unless super admin)
-      if (!isSuperAdmin && user.tenantId?.toString() !== userTenantId) {
+      if (!canReadUserInTenant(caller, user.tenantId)) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
       }
       return NextResponse.json(user);
     }
 
-    // Get all users - scoped to current user's tenant (or filtered for messaging)
     const users = await service.getAllUsers({
       search,
-      tenantId: targetTenantId,
+      tenantId: targetTenantId || undefined,
       isActive,
       limit,
       offset,
@@ -119,27 +132,24 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const currentUser = await resolveCurrentUser(request);
-    if (!currentUser?.id) {
+    const caller = await resolveCurrentUser(request);
+    if (!caller?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const userRole = roleOf(currentUser);
-    const isSuperAdmin = userRole === "super_admin";
-    const isHospitalAdmin = userRole === "hospital_admin";
-    if (!isSuperAdmin && !isHospitalAdmin) {
+    const superAdmin = isSuperAdmin(caller);
+    if (!superAdmin && !isHospitalAdmin(caller)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const data = await request.json();
     const validatedData = createUserSchema.parse(data);
 
-    // Hospital admins may only create users inside their own tenant.
-    if (isHospitalAdmin) {
-      const ownTenantId = currentUser.tenantId?.toString();
-      if (!ownTenantId || (validatedData.tenantId && validatedData.tenantId !== ownTenantId)) {
+    if (!superAdmin) {
+      const ownTenant = ownTenantId(caller);
+      if (!ownTenant || (validatedData.tenantId && validatedData.tenantId !== ownTenant)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
-      validatedData.tenantId = ownTenantId;
+      validatedData.tenantId = ownTenant;
     }
 
     const user = await service.createUser(validatedData);
@@ -155,32 +165,30 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const currentUser = await resolveCurrentUser(request);
-    if (!currentUser?.id) {
+    const caller = await resolveCurrentUser(request);
+    if (!caller?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    const userRole = roleOf(currentUser);
-    const isSuperAdmin = userRole === "super_admin";
-    const isHospitalAdmin = userRole === "hospital_admin";
-    if (!isSuperAdmin && !isHospitalAdmin && currentUser.id !== new URL(request.url).searchParams.get("id")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
-
     if (!id) {
       return NextResponse.json({ error: "User ID required" }, { status: 400 });
     }
 
     const target = await service.getUser(id);
-    if (!target) {
+    if (!target || target.deletedAt != null) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
-    if (!isSuperAdmin) {
-      const isSelf = currentUser.id === id;
-      const isOwnTenantAdmin = isHospitalAdmin && target.tenantId?.toString() === currentUser.tenantId?.toString();
-      if (!isSelf && !isOwnTenantAdmin) {
+
+    const superAdmin = isSuperAdmin(caller);
+    const hospitalAdmin = isHospitalAdmin(caller);
+    const isSelf = caller.id === id;
+    if (!superAdmin) {
+      if (!canReadUserInTenant(caller, target.tenantId)) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      if (!hospitalAdmin && !isSelf) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
     }
@@ -190,16 +198,15 @@ export async function PUT(request: NextRequest) {
 
     // Only a super admin may reassign a user to a different tenant, and non-admins
     // may not change their own active status or password hash directly here.
-    if (!isSuperAdmin) {
+    if (!superAdmin) {
       delete validatedData.tenantId;
-      if (currentUser.id === id && !isHospitalAdmin) {
+      if (isSelf && !hospitalAdmin) {
         delete validatedData.isActive;
         delete validatedData.passwordHash;
       }
     }
 
     const user = await service.updateUser(id, validatedData);
-
     if (user.length === 0) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
@@ -216,27 +223,24 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const currentUser = await resolveCurrentUser(request);
-    if (!currentUser?.id) {
+    const caller = await resolveCurrentUser(request);
+    if (!caller?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const userRole = roleOf(currentUser);
-    const isSuperAdmin = userRole === "super_admin";
-    const isHospitalAdmin = userRole === "hospital_admin";
-    if (!isSuperAdmin && !isHospitalAdmin) {
+    const superAdmin = isSuperAdmin(caller);
+    if (!superAdmin && !isHospitalAdmin(caller)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
-
     if (!id) {
       return NextResponse.json({ error: "User ID required" }, { status: 400 });
     }
 
-    if (!isSuperAdmin) {
+    if (!superAdmin) {
       const target = await service.getUser(id);
-      if (!target || target.tenantId?.toString() !== currentUser.tenantId?.toString()) {
+      if (!target || target.deletedAt != null || !canReadUserInTenant(caller, target.tenantId)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
     }

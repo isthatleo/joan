@@ -14,15 +14,18 @@ function permissionContext(scopeToAssignee: boolean) {
   return { isOwner: scopeToAssignee } as const;
 }
 
+// Tenant role seeding uses plural resource keys (`patients.read`), while some
+// API routes use singular keys (`patient.read`). Accept both so Copilot follows
+// the same permission data the rest of the tenant already uses.
 const CATEGORY_PERMISSIONS: Record<CopilotFactCategory, string[]> = {
-  queue: ["appointment.read"],
-  appointment: ["appointment.read"],
+  queue: ["appointment.read", "appointments.read"],
+  appointment: ["appointment.read", "appointments.read"],
   lab: ["lab.read", "lab.results"],
-  prescription: ["pharmacy.read", "pharmacy.dispense"],
-  vitals: ["patient.read", "vitals.read"],
-  visit: ["patient.read"],
-  condition: ["patient.read"],
-  allergy: ["patient.read"],
+  prescription: ["pharmacy.read", "pharmacy.dispense", "pharmacy.update"],
+  vitals: ["patient.read", "patients.read", "vitals.read"],
+  visit: ["patient.read", "patients.read"],
+  condition: ["patient.read", "patients.read"],
+  allergy: ["patient.read", "patients.read"],
 };
 
 export type CopilotAccess = {
@@ -38,7 +41,10 @@ export async function resolveCopilotAccess(
   const context = permissionContext(options.scopeToAssignee === true);
 
   const hasAdminOverride = can(permissions, "admin.manage", context);
-  const hasPatientRead = hasAdminOverride || can(permissions, "patient.read", context);
+  const hasPatientRead =
+    hasAdminOverride ||
+    can(permissions, "patient.read", context) ||
+    can(permissions, "patients.read", context);
 
   const allowedCategories = new Set<CopilotFactCategory>();
 

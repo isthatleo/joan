@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenantAdmin } from "@/lib/tenant-staff";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { tenants, users, auditLogs, notifications, prescriptions, appointments, patients } from "@/lib/db/schema";
 import { eq, gte, sql } from "drizzle-orm";
 
 async function getTenantBySlug(slug: string) {
-  return db.query.tenants.findFirst({ where: eq(tenants.slug, slug) });
+  return platformDb.query.tenants.findFirst({ where: eq(tenants.slug, slug) });
 }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {

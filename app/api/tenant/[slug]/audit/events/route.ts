@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { auditLogs, provisioningRuns, users } from "@/lib/db/schema";
 import { getTenantAccess, tenantAccessResponse } from "@/lib/api/tenant-access";
 
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (kind === "all" || kind === "provisioning") {
       const baseConditions = [eq(provisioningRuns.tenantId, access.tenant.id), gte(provisioningRuns.startedAt, cutoff)];
       if (status) baseConditions.push(eq(provisioningRuns.status, status));
-      const baseRuns = await db
+      const baseRuns = await platformDb
         .select()
         .from(provisioningRuns)
         .where(and(...baseConditions))

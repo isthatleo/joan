@@ -2,18 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
+import { findUniqueActiveUserByEmail } from "@/lib/api/tenant-access";
 import { db } from "@/lib/db";
 import { labOrders, labResults, notifications, patients, tenantSettings, users } from "@/lib/db/schema";
 import { parseLabResultData, serializeLabResultData } from "@/lib/doctor/lab-results";
+import { buildStorageAccountingBytes, recordTenantStorageUsage } from "@/lib/tenant-storage-usage";
+import { getPlanLimitWarningResponse } from "@/lib/tenant-plan-usage";
 
 async function resolveTenantId(user: { email: string }) {
-  const profile = await db.query.users.findFirst({
-    where: eq(users.email, user.email),
-    columns: { tenantId: true },
+  const candidates = await db.query.users.findMany({
+    where: ilike(users.email, user.email),
+    columns: { email: true, tenantId: true, isActive: true, deletedAt: true },
   });
-  return profile?.tenantId || null;
+  const profile = findUniqueActiveUserByEmail(candidates, user.email);
+  return profile?.tenantId?.toString() || null;
 }
 
 async function saveUploadedFile(file: File | null) {
@@ -25,7 +29,7 @@ async function saveUploadedFile(file: File | null) {
   const filePath = path.join(uploadsDir, safeName);
   const buffer = Buffer.from(await file.arrayBuffer());
   await writeFile(filePath, buffer);
-  return `/uploads/lab-results/${safeName}`;
+  return { url: `/uploads/lab-results/${safeName}`, bytes: buffer.length, name: file.name || safeName, mimeType: file.type || "application/octet-stream" };
 }
 
 async function markDeviceResultImported(tenantId: string, deviceResultId: string, labOrderId: string) {
@@ -114,6 +118,8 @@ export async function POST(request: NextRequest) {
     let labOrderId: string | null = null;
     let resultData: any = null;
     let fileUrl: string | null = null;
+    let uploadedBytes = 0;
+    let uploadedMeta: Record<string, unknown> | null = null;
     let deviceResultId: string | null = null;
 
     if (contentType.includes("multipart/form-data")) {
@@ -122,7 +128,10 @@ export async function POST(request: NextRequest) {
       deviceResultId = String(formData.get("deviceResultId") || "").trim() || null;
       const rawResultData = formData.get("resultData");
       resultData = rawResultData ? JSON.parse(String(rawResultData)) : null;
-      fileUrl = await saveUploadedFile(formData.get("file") as File | null);
+      const saved = await saveUploadedFile(formData.get("file") as File | null);
+      fileUrl = saved?.url || null;
+      uploadedBytes = saved?.bytes || 0;
+      uploadedMeta = saved ? { name: saved.name, mimeType: saved.mimeType } : null;
     } else {
       const body = await request.json();
       labOrderId = String(body.labOrderId || "").trim() || null;
@@ -184,7 +193,7 @@ export async function POST(request: NextRequest) {
         message: `${order[0].testName || "Lab results"} are available for ${order[0].patientName || "a patient"}.`,
         metadata: {
           labOrderId: order[0].id,
-          labResultId: result.id,
+          labResultId: result?.id || null,
           patientId: order[0].patientId,
         },
         read: false,
@@ -195,7 +204,22 @@ export async function POST(request: NextRequest) {
       await markDeviceResultImported(tenantId, deviceResultId, order[0].id);
     }
 
-    return NextResponse.json(result, { status: 201 });
+    // Count only after the upload and all tenant-owned writes have succeeded.
+    const accountingBytes = buildStorageAccountingBytes(uploadedBytes, normalized);
+    if (accountingBytes > 0) {
+      await recordTenantStorageUsage({
+        tenantId,
+        source: "lab_result",
+        sourceId: result?.id || order[0].id,
+        bytes: accountingBytes,
+        metadata: { file: uploadedMeta, jsonEstimated: uploadedBytes === 0 },
+      }).catch(() => null);
+    }
+
+    // The upload and result are persisted before the advisory check, so a
+    // storage limit can only add warning metadata and never reject the create.
+    const planWarning = await getPlanLimitWarningResponse(tenantId, "storage");
+    return NextResponse.json({ ...result, ...planWarning }, { status: 201 });
   } catch (error) {
     console.error("Failed to upload lab result:", error);
     return NextResponse.json({ error: "Failed to upload lab result" }, { status: 500 });

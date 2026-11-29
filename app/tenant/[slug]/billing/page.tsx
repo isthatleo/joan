@@ -30,6 +30,14 @@ type Wage = {
   reference?: string;
 };
 
+type PlanUsage = {
+  plan: { id: string; name: string; code: string; staffLimit: number; clientLimit: number; storageGb: number; monthlyPrice?: string; supportLevel?: string };
+  limits: { staff: number; clients: number; storageGb: number };
+  usage: { staff: number; clients: number; storageGb: number };
+  overLimit: { staff: boolean; clients: boolean; storage: boolean };
+  warnings: string[];
+  upgrade: { required: boolean; plan: { name: string; code: string } | null; url: string; contactUrl: string };
+};
 type PlatformInvoice = {
   id: string;
   invoiceNumber: string;
@@ -110,6 +118,8 @@ export default function BillingPage() {
   const [activeTab, setActiveTab] = useState<"invoices" | "platform" | "wages">("invoices");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [planUsage, setPlanUsage] = useState<PlanUsage | null>(null);
+  const [upgradeBusy, setUpgradeBusy] = useState(false);
 
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -117,12 +127,14 @@ export default function BillingPage() {
     setError("");
     try {
       const query = new URLSearchParams({ status: statusFilter });
-      const [res, platformRes] = await Promise.all([
+      const [res, platformRes, planRes] = await Promise.all([
         fetch(`/api/tenant/${slug}/billing/admin?${query.toString()}`, { credentials: "include", cache: "no-store" }),
         fetch(`/api/tenant/${slug}/billing/platform-invoices`, { credentials: "include", cache: "no-store" }),
+        fetch(`/api/tenant/${slug}/plan-usage`, { credentials: "include", cache: "no-store" }),
       ]);
       const data = await res.json().catch(() => null);
       const platformData = await platformRes.json().catch(() => null);
+      const planData = await planRes.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error || "Failed to fetch billing data");
       if (!platformRes.ok) throw new Error(platformData?.error || "Failed to fetch platform invoices");
       setInvoices(Array.isArray(data?.invoices) ? data.invoices : []);
@@ -130,6 +142,7 @@ export default function BillingPage() {
       setPlatformStats(platformData?.stats || { totalInvoices: 0, paidInvoices: 0, outstandingInvoices: 0, totalBilled: 0, totalPaid: 0, totalDue: 0 });
       setWages(Array.isArray(data?.wages) ? data.wages : []);
       setStats(data?.stats || EMPTY_STATS);
+      if (planRes.ok) setPlanUsage(planData);
     } catch (loadError: any) {
       setError(loadError?.message || "Failed to fetch billing data");
       setInvoices([]);
@@ -188,6 +201,29 @@ export default function BillingPage() {
     }
   };
 
+  const requestUpgrade = async () => {
+    const requestedPlanCode = planUsage?.upgrade?.plan?.code || planUsage?.plan?.code;
+    if (!requestedPlanCode) return;
+    setUpgradeBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/tenant/${slug}/billing/upgrade-request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ planCode: requestedPlanCode }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || "Failed to request upgrade");
+      setNotice(`Upgrade request sent for ${data?.request?.requestedPlanName || requestedPlanCode}.`);
+    } catch (requestError: any) {
+      setError(requestError?.message || "Failed to request upgrade");
+    } finally {
+      setUpgradeBusy(false);
+    }
+  };
+
   const exportCsv = () => {
     const rows = activeTab === "invoices"
       ? [["Invoice", "Patient", "Total", "Paid", "Due", "Status", "Due Date"], ...filteredInvoices.map((i) => [i.invoiceNumber, i.patientName, i.totalAmount, i.paidAmount, i.amountDue, i.status, i.dueDate || ""])]
@@ -228,6 +264,49 @@ export default function BillingPage() {
       </div>
 
       {(error || notice) && <div className={`rounded-xl border px-4 py-3 text-sm ${error ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-700"}`}>{error || notice}</div>}
+
+      {planUsage && (
+        <section id="plan" className="rounded-xl border border-border bg-card p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Subscription Plan</p>
+              <h2 className="mt-1 text-xl font-semibold text-foreground">{planUsage.plan.name}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Current usage versus plan limits. Creation is never blocked; when a limit is reached, request an upgrade.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={requestUpgrade} disabled={upgradeBusy} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60">
+                {upgradeBusy ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
+                Request upgrade
+              </button>
+              <Link href="/contact" className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">Contact</Link>
+            </div>
+          </div>
+          <div className="mt-5 grid gap-4 md:grid-cols-3">
+            {([
+              { key: "staff", label: "Staff / Users", used: planUsage.usage.staff, limit: planUsage.limits.staff, unit: "" },
+              { key: "clients", label: "Patients / Clients", used: planUsage.usage.clients, limit: planUsage.limits.clients, unit: "" },
+              { key: "storage", label: "Storage", used: planUsage.usage.storageGb, limit: planUsage.limits.storageGb, unit: " GB" },
+            ] as const).map((item) => {
+              const pct = item.limit > 0 ? Math.min(100, Math.round((item.used / item.limit) * 100)) : 0;
+              const over = (planUsage.overLimit as any)[item.key === "storage" ? "storage" : item.key];
+              return (
+                <div key={item.key} className="rounded-lg border border-border bg-background p-4">
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <p className="font-medium text-foreground">{item.label}</p>
+                    <p className={`text-xs font-semibold ${over ? "text-amber-700" : "text-muted-foreground"}`}>{item.used}{item.unit} / {item.limit}{item.unit}</p>
+                  </div>
+                  <div className="mt-3 h-2 rounded-full bg-muted"><div className={`h-2 rounded-full ${over ? "bg-amber-500" : "bg-orange-500"}`} style={{ width: `${pct}%` }} /></div>
+                  <p className="mt-2 text-xs text-muted-foreground">{over ? "Limit reached — creation still allowed." : `${Math.max(0, 100 - pct)}% capacity remaining.`}</p>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p className="font-medium">Recommended next plan: {planUsage.upgrade.plan?.name || "Contact support for a custom plan"}</p>
+            <p className="mt-1 text-amber-800">You can continue creating staff, clients, and uploads even when limits are exceeded. Requesting an upgrade notifies the platform team; it does not change your plan automatically.</p>
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {[

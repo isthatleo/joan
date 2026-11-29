@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { platformDb } from "@/lib/db";
 import { platformInvoices, subscriptionPlans, tenants } from "@/lib/db/schema";
 import { auditPlatformBilling, requireSuperAdmin } from "@/lib/platform-billing";
 
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!access.ok) return access.response;
   const { id } = await params;
 
-  const [invoice] = await db
+  const [invoice] = await platformDb
     .select({
       id: platformInvoices.id,
       invoiceNumber: platformInvoices.invoiceNumber,
@@ -66,7 +66,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (parsed.data.status === "paid") update.paidAt = new Date();
   if (parsed.data.status && parsed.data.status !== "paid") update.paidAt = null;
 
-  const [invoice] = await db.update(platformInvoices).set(update).where(eq(platformInvoices.id, id)).returning();
+  const [invoice] = await platformDb.update(platformInvoices).set(update).where(eq(platformInvoices.id, id)).returning();
   if (!invoice) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
 
   await auditPlatformBilling(access.user.id, "platform_invoice.updated", invoice.id, {

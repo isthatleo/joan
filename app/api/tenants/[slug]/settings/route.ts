@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { tenantSettings, tenants, auditLogs } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -180,7 +180,7 @@ const DEFAULTS = {
 const SETTINGS_KEYS = ["hospital", "branding", "contact", "notifications", "communication", "modules", "preferences", "ui", "security", "workflow", "compliance", "billing", "audit", "system", "apiManagement", "dangerZone"] as const;
 
 async function getTenantBySlug(slug: string) {
-  return db.query.tenants.findFirst({ where: eq(tenants.slug, slug) });
+  return platformDb.query.tenants.findFirst({ where: eq(tenants.slug, slug) });
 }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
@@ -249,7 +249,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           : tenant.name;
 
     if (body.hospital?.name || body.hospital?.slug || body.branding?.hospitalName || body.contact || body.preferences?.timezone || body.branding?.logoUrl) {
-      await db.update(tenants).set({
+      await platformDb.update(tenants).set({
         name: requestedHospitalName,
         slug: body.hospital?.slug ?? tenant.slug,
         logoUrl: body.branding?.logoUrl ?? tenant.logoUrl,

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { platformDb } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/platform-billing";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(Math.max(Number(searchParams.get("limit") || 1000), 1), 2500);
 
     const [logsResult, tenantResult] = await Promise.all([
-      db.execute(sql`
+      platformDb.execute(sql`
         WITH unified_logs AS (
           SELECT
             a.id::text AS id,
@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
         ORDER BY occurred_at DESC NULLS LAST
         LIMIT ${limit}
       `),
-      db.execute(sql`
+      platformDb.execute(sql`
         SELECT id::text, name, slug
         FROM tenants
         WHERE deleted_at IS NULL

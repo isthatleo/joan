@@ -1,33 +1,87 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, ilike, isNull } from "drizzle-orm";
-import { db } from "@/lib/db";
-import { tenantSettings, tenants, userSettings, users } from "@/lib/db/schema";
+import { and, eq, ilike } from "drizzle-orm";
+import { platformDb } from "@/lib/db";
+import { tenantSettings, userSettings, users } from "@/lib/db/schema";
 import { mergeUserSettings } from "@/lib/user-settings";
-import { getTenantSecuritySettings } from "@/lib/tenant-security";
-import { auth } from "@/lib/auth";
+import { DEFAULT_TENANT_SECURITY_SETTINGS } from "@/lib/tenant-security";
+import {
+  findUniqueActiveUserByEmail,
+  loadPlatformIdentityByEmail,
+  loadPlatformSession,
+  loadPlatformTenantBySlug,
+  normalizeEmail,
+  resolveTenantBranchContext,
+} from "@/lib/api/tenant-access";
 import { checkRateLimit } from "@/lib/api/utils";
 import { getIpAddress } from "@/lib/fingerprinting";
 
-async function getTenantBySlug(slug?: string | null) {
-  if (!slug) return null;
-  return db.query.tenants.findFirst({ where: eq(tenants.slug, slug) });
+type DbLike = any;
+type AppUserLike = {
+  id: string;
+  email: string | null;
+  tenantId: string | null;
+  role: string | null;
+  fullName: string | null;
+  isActive: boolean | null;
+  deletedAt?: Date | string | null;
+};
+
+async function resolveAppUser(input: { email: string; tenantSlug?: string | null }) {
+  const email = normalizeEmail(input.email);
+  if (input.tenantSlug) {
+    const tenant = await loadPlatformTenantBySlug(input.tenantSlug);
+    if (!tenant || tenant.isActive === false || tenant.deletedAt) {
+      return { error: NextResponse.json({ allowed: false, reason: "tenant_inactive", error: "This tenant is archived or unavailable." }, { status: 403 }) };
+    }
+    const context = await resolveTenantBranchContext({ tenantSlug: tenant.slug });
+    if (!context) {
+      return { error: NextResponse.json({ allowed: false, reason: "tenant_inactive", error: "This tenant is archived or unavailable." }, { status: 403 }) };
+    }
+    const candidates = await context.db.query.users.findMany({
+      where: ilike(users.email, email),
+    }).catch(() => []);
+    const user = findUniqueActiveUserByEmail(candidates, email) as AppUserLike | null;
+    return {
+      user,
+      hasInvalidCandidate: !user && candidates.length > 0,
+      db: context.db as DbLike,
+      tenantId: tenant.id,
+      tenantSlug: tenant.slug,
+    };
+  }
+
+  const identity = await loadPlatformIdentityByEmail(email);
+  return {
+    user: (identity?.user as AppUserLike | undefined) || null,
+    hasInvalidCandidate: false,
+    db: platformDb as DbLike,
+    tenantId: identity?.user.tenantId || null,
+    tenantSlug: null,
+  };
 }
 
-async function findUserByEmail(email: string) {
-  return db.query.users.findFirst({
-    where: and(ilike(users.email, email), isNull(users.deletedAt)),
-    columns: { id: true, email: true, tenantId: true, role: true, fullName: true, isActive: true },
-  });
+async function getSecuritySettings(db: DbLike, tenantId: string | null) {
+  if (!tenantId) return { ...DEFAULT_TENANT_SECURITY_SETTINGS };
+  const row = await db.query.tenantSettings.findFirst({
+    where: and(eq(tenantSettings.tenantId, tenantId), eq(tenantSettings.key, "security")),
+  }).catch(() => null);
+  const value = row?.value && typeof row.value === "object" ? (row.value as Record<string, any>) : {};
+  return {
+    ...DEFAULT_TENANT_SECURITY_SETTINGS,
+    ...value,
+    ipWhitelist: Array.isArray(value.ipWhitelist) ? value.ipWhitelist.map(String) : [],
+    generatedSecurityKeys: Array.isArray(value.generatedSecurityKeys) ? value.generatedSecurityKeys : [],
+  };
 }
 
-async function getUserMergedSettings(userId: string) {
+async function readUserSettings(db: DbLike, userId: string) {
   const record = await db.query.userSettings.findFirst({
     where: eq(userSettings.userId, userId),
-  });
+  }).catch(() => null);
   return mergeUserSettings(record?.settings || {});
 }
 
-async function persistUserMergedSettings(userId: string, settings: any) {
+async function persistUserSettings(db: DbLike, userId: string, settings: any) {
   await db
     .insert(userSettings)
     .values({
@@ -69,32 +123,27 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Action and email are required" }, { status: 400 });
   }
 
-  const user = await findUserByEmail(email);
-  if (!user?.id) {
+  const resolved = await resolveAppUser({ email, tenantSlug });
+  if ("error" in resolved) return resolved.error;
+
+  const { user, hasInvalidCandidate, db, tenantId, tenantSlug: resolvedSlug } = resolved;
+  if (!user) {
     if (action === "precheck") {
-      return NextResponse.json({ allowed: true });
+      return NextResponse.json({ allowed: false, reason: hasInvalidCandidate ? "inactive" : "unknown" });
     }
     return NextResponse.json({ ok: true });
   }
 
-  const tenant = tenantSlug ? await getTenantBySlug(tenantSlug) : (user.tenantId ? await db.query.tenants.findFirst({ where: eq(tenants.id, user.tenantId) }) : null);
-  if (tenantSlug && (!tenant || tenant.isActive === false || tenant.deletedAt)) {
-    return NextResponse.json({
-      allowed: false,
-      reason: "tenant_inactive",
-      error: "This tenant is archived or unavailable.",
-    }, { status: 403 });
-  }
-  if (tenant && user.tenantId && user.tenantId !== tenant.id) {
+  if (tenantSlug && user.tenantId && user.tenantId !== tenantId) {
     return NextResponse.json({
       allowed: false,
       reason: "wrong_tenant",
       error: "This account does not belong to this tenant.",
     }, { status: 403 });
   }
-  const tenantId = tenant?.id || user.tenantId || null;
-  const tenantSecurity = tenantId ? await getTenantSecuritySettings(tenantId) : null;
-  const mergedSettings = await getUserMergedSettings(user.id);
+
+  const tenantSecurity = await getSecuritySettings(db, tenantId || user.tenantId || null);
+  const mergedSettings = await readUserSettings(db, user.id);
   const lockoutUntil = mergedSettings.security.lockoutUntil ? new Date(mergedSettings.security.lockoutUntil) : null;
   const isLocked = !!lockoutUntil && !Number.isNaN(lockoutUntil.getTime()) && lockoutUntil.getTime() > Date.now();
   const lockExpired = !!lockoutUntil && !Number.isNaN(lockoutUntil.getTime()) && lockoutUntil.getTime() <= Date.now();
@@ -109,12 +158,12 @@ export async function POST(request: NextRequest) {
       })
     : mergedSettings;
   if (lockExpired) {
-    await persistUserMergedSettings(user.id, effectiveSettings);
+    await persistUserSettings(db, user.id, effectiveSettings);
   }
   const expiry = getPasswordExpiryInfo(
     effectiveSettings.security.passwordLastChanged,
-    Boolean(tenantSecurity?.passwordExpirationEnabled),
-    Number(tenantSecurity?.passwordExpirationDays || 90)
+    Boolean((tenantSecurity as any).passwordExpirationEnabled),
+    Number((tenantSecurity as any).passwordExpirationDays || 90),
   );
 
   if (action === "precheck") {
@@ -137,23 +186,22 @@ export async function POST(request: NextRequest) {
       allowed: true,
       passwordExpired: expiry.expired,
       passwordExpiresAt: expiry.expiresAt,
-      tenantSlug: tenant?.slug || tenantSlug,
+      tenantSlug: resolvedSlug,
     });
   }
 
   if (action === "record-failure") {
     // Bound how often any single IP can push a given account toward lockout —
-    // this endpoint is necessarily pre-auth (it runs right after a failed sign-in
-    // attempt), so it can't require a session, but it must not be a free,
-    // unauthenticated way to lock out an arbitrary victim account indefinitely.
+    // this endpoint is necessarily pre-auth, so it must not become a free way
+    // to lock out an arbitrary victim account.
     const ip = getIpAddress(request) || "unknown";
     if (!checkRateLimit(`login-guard:record-failure:${ip}:${email}`, 8, 15 * 60 * 1000)) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
     const currentAttempts = Number(effectiveSettings.security.failedLoginAttempts || 0) + 1;
-    const maxAttempts = Number(tenantSecurity?.maxFailedLoginAttempts || 5);
-    const loginLimitsEnabled = (tenantSecurity as any)?.loginAttemptLimitsEnabled === false ? false : true;
+    const maxAttempts = Number((tenantSecurity as any).maxFailedLoginAttempts || 5);
+    const loginLimitsEnabled = (tenantSecurity as any).loginAttemptLimitsEnabled === false ? false : true;
     const nextSettings = mergeUserSettings({
       ...effectiveSettings,
       security: {
@@ -164,7 +212,7 @@ export async function POST(request: NextRequest) {
           : effectiveSettings.security.lockoutUntil,
       },
     });
-    await persistUserMergedSettings(user.id, nextSettings);
+    await persistUserSettings(db, user.id, nextSettings);
     return NextResponse.json({
       ok: true,
       failedLoginAttempts: currentAttempts,
@@ -174,12 +222,10 @@ export async function POST(request: NextRequest) {
   }
 
   if (action === "record-success") {
-    // Only a genuinely authenticated Better Auth session for this exact email may
-    // clear the lockout counter — otherwise an attacker mid-brute-force could just
-    // call this endpoint themselves to reset their own attempt count and defeat
-    // the lockout entirely, without ever actually signing in.
-    const session = await auth.api.getSession({ headers: request.headers }).catch(() => null as any);
-    if (!session?.user?.email || session.user.email.toLowerCase() !== email) {
+    // Only a genuinely authenticated Better Auth session for this exact email
+    // may clear the lockout counter.
+    const session = await loadPlatformSession(request.headers);
+    if (!session?.user?.email || normalizeEmail(session.user.email) !== normalizeEmail(email)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -193,14 +239,14 @@ export async function POST(request: NextRequest) {
         forcePasswordChange: expiry.expired ? true : effectiveSettings.security.forcePasswordChange,
       },
     });
-    await persistUserMergedSettings(user.id, nextSettings);
+    await persistUserSettings(db, user.id, nextSettings);
     return NextResponse.json({
       ok: true,
       passwordExpired: expiry.expired,
       forcePasswordChange: nextSettings.security.forcePasswordChange,
       passwordExpiresAt: expiry.expiresAt,
       userId: user.id,
-      tenantSlug: tenant?.slug || tenantSlug,
+      tenantSlug: resolvedSlug,
     });
   }
 

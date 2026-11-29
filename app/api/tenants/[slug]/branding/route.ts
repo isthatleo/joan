@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { tenantSettings, tenants, auditLogs } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import { requireTenantAdmin } from "@/lib/tenant-staff";
+import { getPlanLimitWarningResponse } from "@/lib/tenant-plan-usage";
+import { recordTenantStorageUsage } from "@/lib/tenant-storage-usage";
 
 async function getTenantBySlug(slug: string) {
-  return db.query.tenants.findFirst({ where: eq(tenants.slug, slug) });
+  return platformDb.query.tenants.findFirst({ where: eq(tenants.slug, slug) });
 }
 
 function settingsObject(value: unknown): Record<string, unknown> {
@@ -88,10 +90,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     if (typeof body.logoUrl === "string") {
-      await db.update(tenants).set({ logoUrl: body.logoUrl, updatedAt: new Date() }).where(eq(tenants.id, tenant.id));
+      await platformDb.update(tenants).set({ logoUrl: body.logoUrl, updatedAt: new Date() }).where(eq(tenants.id, tenant.id));
     }
     if (typeof body.hospitalName === "string" && body.hospitalName.trim()) {
-      await db.update(tenants).set({ name: body.hospitalName.trim(), updatedAt: new Date() }).where(eq(tenants.id, tenant.id));
+      await platformDb.update(tenants).set({ name: body.hospitalName.trim(), updatedAt: new Date() }).where(eq(tenants.id, tenant.id));
     }
 
     // Audit log
@@ -172,7 +174,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const key = type === "logo" ? "logoUrl" : "faviconUrl";
 
     if (type === "logo") {
-      await db.update(tenants).set({ logoUrl: url, updatedAt: new Date() }).where(eq(tenants.id, tenant.id));
+      await platformDb.update(tenants).set({ logoUrl: url, updatedAt: new Date() }).where(eq(tenants.id, tenant.id));
     }
 
     if (existing.length > 0) {
@@ -190,6 +192,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       });
     }
 
+    await recordTenantStorageUsage({
+      tenantId: tenant.id,
+      source: "tenant_branding",
+      sourceId: filename,
+      bytes: buffer.length,
+      metadata: { type, mimeType: file.type },
+    }).catch(() => null);
+
     // Audit log
     await db.insert(auditLogs).values({
       tenantId: tenant.id,
@@ -200,7 +210,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       metadata: { filename, size: file.size, type: file.type },
     });
 
-    return NextResponse.json({ url, message: `${type} uploaded successfully` });
+    const planWarning = await getPlanLimitWarningResponse(tenant.id, "storage");
+    return NextResponse.json({ url, message: `${type} uploaded successfully`, ...planWarning });
   } catch (e) {
     console.error("[tenant branding upload POST]", e);
     return NextResponse.json({ error: "Failed to upload file" }, { status: 500 });

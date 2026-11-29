@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { tenantSettings, tenants } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
 
 async function getTenantBySlug(slug: string) {
-  return db.query.tenants.findFirst({ where: eq(tenants.slug, slug) });
+  return platformDb.query.tenants.findFirst({ where: eq(tenants.slug, slug) });
 }
 
 export async function GET(

@@ -1,23 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
   Check,
   ChevronRight,
+  ClipboardList,
   FlaskConical,
+  HeartPulse,
   Loader2,
   RotateCcw,
   Send,
-  Sparkles,
+  ShieldCheck,
+  Stethoscope,
   Trash2,
 } from "lucide-react";
 import { useSessionChatState } from "@/hooks/use-session-chat";
 import { useTenantPath } from "@/hooks/useTenantPath";
 import { useAuthStore } from "@/stores/auth";
+import {
+  CopilotRequestError,
+  postCopilotChatStream,
+  type CopilotStreamPhase,
+} from "./stream";
 import {
   COPILOT_CHAT_HISTORY_LIMIT,
   COPILOT_CHAT_SCOPE_VERSION,
@@ -56,6 +65,15 @@ type RetryState = {
   message: string;
   history: CopilotChatMessage[];
   scope?: CopilotChatSessionScope;
+};
+
+/** Ephemeral, never persisted: replaced by the authoritative answer event. */
+type StreamingState = {
+  id: string;
+  phase: CopilotStreamPhase;
+  message: string;
+  text: string;
+  createdAt: string;
 };
 
 const MAX_STORED_MESSAGES = 20;
@@ -171,15 +189,25 @@ function formatTime(value: string): string {
   }
 }
 
+function friendlyCopilotError(error: unknown, fallback: string): string {
+  const raw = error instanceof Error ? error.message : fallback;
+  const status = error instanceof CopilotRequestError ? error.status : undefined;
+  if (status === 400 && /history|scope|session/i.test(raw)) {
+    return /start a new chat/i.test(raw) ? raw : `${raw} Start a new chat.`;
+  }
+  return raw || fallback;
+}
+
 function SourceChips({ refs }: { refs: CopilotSourceRef[] }) {
   if (refs.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="copilot-sources">
       {refs.map((ref) => (
         <span
           key={sourceRefKey(ref)}
-          className="rounded-md border border-orange-200/70 bg-white/70 px-2 py-0.5 text-[10px] font-medium text-orange-800 dark:border-orange-500/20 dark:bg-orange-500/10 dark:text-orange-200"
+          className="copilot-source-chip"
         >
+          <Activity className="h-3 w-3 shrink-0 opacity-70" />
           {ref.label || ref.table}
         </span>
       ))}
@@ -202,6 +230,13 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
   const [retry, setRetry] = useState<RetryState | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [insightAdded, setInsightAdded] = useState(false);
+  const [streaming, setStreaming] = useState<StreamingState | null>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const node = logRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [messages, streaming]);
 
   const handoffMutation = useMutation<CopilotHandoff, Error, string>({
     mutationFn: (value) => postJson<CopilotHandoff>("/api/copilot/handoff", { question: value }),
@@ -244,24 +279,43 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
     setDraft("");
     setError(null);
     setIsSending(true);
+    setStreaming({
+      id: createId(),
+      phase: "thinking",
+      message: "Reviewing the records your role can access…",
+      text: "",
+      createdAt: new Date().toISOString(),
+    });
 
     try {
-      const answer = await postJson<CopilotAnswer>("/api/copilot/chat", {
-        message,
-        history,
-        historyScope: scope,
-        patientId,
-        queueId,
+      const answer = await postCopilotChatStream<CopilotAnswer>({
+        url: "/api/copilot/chat",
+        body: {
+          message,
+          history,
+          historyScope: scope,
+          patientId,
+          queueId,
+        },
+        isAnswer: isCopilotAnswer,
+        onStatus: (status) =>
+          setStreaming((current) =>
+            current ? { ...current, phase: status.phase, message: status.message } : current
+          ),
+        onDelta: (chunk) =>
+          setStreaming((current) => (current ? { ...current, text: current.text + chunk } : current)),
       });
       setMessages((current) => [
         ...current,
         { id: createId(), role: "assistant", answer, createdAt: new Date().toISOString() },
       ]);
+      setStreaming(null);
       setRetry(null);
     } catch (sendError) {
-      const messageText = sendError instanceof Error ? sendError.message : "Copilot could not answer that request.";
+      const messageText = friendlyCopilotError(sendError, "Copilot could not answer that request.");
       setError(messageText);
       setRetry({ message, history, scope });
+      setStreaming(null);
       setMessages((current) => [
         ...current,
         { id: createId(), role: "error", content: messageText, createdAt: new Date().toISOString() },
@@ -282,22 +336,23 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
     setRetry(null);
     setError(null);
     setDraft("");
+    setStreaming(null);
   };
 
   return (
-    <div className="space-y-4 rounded-2xl border border-orange-200/70 bg-orange-50/40 p-4 dark:border-orange-500/20 dark:bg-orange-500/5">
-      <div className="flex items-start gap-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500/15 text-orange-600 dark:text-orange-300">
-          <Sparkles className="h-4 w-4" />
+    <div data-tone="tenant" className="copilot-surface">
+      <div className="copilot-header">
+        <span className="copilot-icon">
+          <Stethoscope className="h-4 w-4 sm:h-5 sm:w-5" />
         </span>
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold text-foreground">AI Copilot chat</h3>
-            <span className="rounded-full bg-orange-500/10 px-2 py-0.5 text-[10px] font-semibold text-orange-700 dark:text-orange-300">
+            <span className="copilot-badge">
               Tenant scope
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="copilot-caption mt-1">
             {showHandoff
               ? "Ask follow-ups about patients in your scope. Every turn is rebuilt from authorized records; general medical questions are declined."
               : "Ask about this patient or generate draft note text. Only authorized records are used; review before adding it to the note."}
@@ -309,36 +364,37 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
           disabled={messages.length === 0 || isSending}
           title="Clear chat"
           aria-label="Clear chat"
-          className="rounded-lg border border-orange-200/80 p-1.5 text-orange-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 dark:border-orange-500/20 dark:text-orange-200"
+          className="copilot-icon-button"
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 className="h-4 w-4" />
         </button>
       </div>
 
       <div
+        ref={logRef}
         role="log"
         aria-live="polite"
         aria-label="Copilot conversation"
-        className="max-h-[360px] space-y-3 overflow-y-auto rounded-xl border border-orange-200/70 bg-white/60 p-3 dark:border-orange-500/20 dark:bg-background/60"
+        className="copilot-log scrollbar-thin"
       >
         {messages.length === 0 ? (
-          <p className="px-2 py-4 text-center text-xs text-muted-foreground">
+          <p className="copilot-empty">
             Start a conversation. History stays in this browser tab and is cleared when the session ends.
           </p>
         ) : (
           messages.map((message) => {
             if (message.role === "user") {
               return (
-                <div key={message.id} className="ml-auto max-w-[88%] rounded-xl bg-orange-600 px-3 py-2 text-sm text-white">
+                <div key={message.id} className="copilot-bubble-user">
                   <p className="whitespace-pre-wrap leading-6">{message.content}</p>
-                  <p className="mt-1 text-right text-[9px] text-orange-100">{formatTime(message.createdAt)}</p>
+                  <p>{formatTime(message.createdAt)}</p>
                 </div>
               );
             }
 
             if (message.role === "error") {
               return (
-                <div key={message.id} className="rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-xs text-destructive">
+                <div key={message.id} className="copilot-bubble-error">
                   <div className="flex items-start gap-2">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span>{message.content}</span>
@@ -349,16 +405,17 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
 
             const answer = message.answer;
             return (
-              <div key={message.id} className="max-w-[94%] rounded-xl border border-orange-200 bg-white/90 p-3 dark:border-orange-500/20 dark:bg-background/80">
+              <div key={message.id} className="copilot-bubble-assistant">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-700 dark:text-orange-300">
+                  <p className="copilot-badge inline-flex items-center gap-1.5">
+                    <Stethoscope className="h-3 w-3" />
                     Copilot
                   </p>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="copilot-caption">
                     {answer.scope.factsReviewed} authorized facts · {formatTime(message.createdAt)}
                   </p>
                 </div>
-                <p className="mt-2 text-sm leading-6 text-foreground">{answer.answer}</p>
+                <p className="mt-2 text-[13px] leading-6 text-foreground sm:text-sm">{answer.answer}</p>
                 {answer.keyPoints.length > 0 && (
                   <ul className="mt-2 space-y-1.5">
                     {answer.keyPoints.map((point, index) => (
@@ -372,24 +429,64 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
                 <div className="mt-2">
                   <SourceChips refs={answer.sourceRefs} />
                 </div>
-                <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
+                <p className="copilot-caption mt-2">
                   Scope: {answer.scope.allowedCategories.join(", ") || "no clinical categories"}
                 </p>
-                <p className="mt-1 text-[10px] leading-4 text-muted-foreground">{answer.limitations.join(" ")}</p>
+                <p className="copilot-caption mt-1">{answer.limitations.join(" ")}</p>
               </div>
             );
           })
         )}
+
+        {streaming && (
+          <div className="copilot-bubble-assistant copilot-bubble-streaming" role="status">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="copilot-badge copilot-badge-working inline-flex items-center gap-1.5">
+                <HeartPulse className="h-3 w-3 animate-pulse" />
+                Copilot
+              </p>
+              <p className="copilot-caption">{formatTime(streaming.createdAt)}</p>
+            </div>
+
+            {streaming.text ? (
+              <>
+                <p className="copilot-stream-text">
+                  {streaming.text}
+                  <span className="copilot-caret" aria-hidden="true" />
+                </p>
+                <p className="copilot-caption copilot-phase-line mt-2">
+                  <ClipboardList className="h-3 w-3 shrink-0 opacity-70" />
+                  {streaming.message}
+                </p>
+              </>
+            ) : (
+              <div className="copilot-thinking">
+                <span className="copilot-thinking-icon">
+                  <Stethoscope className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-foreground sm:text-[13px]">{streaming.message}</p>
+                  <p className="copilot-caption mt-0.5">Only in-scope records are considered.</p>
+                  <span className="copilot-thinking-dots" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="space-y-2">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="copilot-composer">
+        <div className="copilot-suggestions">
           {SUGGESTED_PROMPTS.map((prompt) => (
             <button
               key={prompt}
               type="button"
               onClick={() => setDraft(prompt)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-orange-200/80 bg-white/70 px-2.5 py-1.5 text-left text-[11px] font-medium text-orange-800 transition hover:bg-white dark:border-orange-500/20 dark:bg-orange-500/10 dark:text-orange-200"
+              className="copilot-chip"
             >
               <ChevronRight className="h-3 w-3" />
               {prompt}
@@ -408,54 +505,54 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
           rows={2}
           maxLength={500}
           placeholder="Ask a follow-up… Enter to send, Shift+Enter for a new line."
-          className="w-full resize-none rounded-lg border border-orange-200/80 bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-orange-400 dark:border-orange-500/20"
+          className="copilot-textarea"
         />
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="copilot-actions">
           <button
             type="button"
             onClick={() => void sendMessage(draft)}
             disabled={!draft.trim() || isSending}
-            className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="copilot-btn-primary"
           >
-            {isSending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-            {isSending ? "Checking your records..." : "Send message"}
+            {isSending ? <HeartPulse className="h-4 w-4 animate-pulse" /> : <Send className="h-4 w-4" />}
+            {isSending ? "Reviewing your records…" : "Send message"}
           </button>
           {retry && (
             <button
               type="button"
               onClick={retryMessage}
               disabled={isSending}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-orange-200/80 bg-white/70 px-2.5 py-2 text-xs font-medium text-orange-800 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-orange-500/20 dark:bg-orange-500/10 dark:text-orange-200"
+              className="copilot-btn-secondary"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-4 w-4" />
               Retry last message
             </button>
           )}
-          <p className="text-[10px] leading-4 text-muted-foreground">
+          <p className="copilot-caption">
             Answers are decision support only. Open the linked source records and confirm every detail before acting.
           </p>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+        <div role="alert" className="copilot-alert">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {showHandoff && (
-        <div className="space-y-2 border-t border-orange-200/70 pt-4 dark:border-orange-500/20">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-700 dark:text-orange-300">
+        <div className="copilot-section space-y-3">
+          <p className="copilot-badge">
             Shift handoff
           </p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="copilot-suggestions">
             <button
               type="button"
               onClick={() => setQuestion(DEFAULT_HANDOFF_QUESTION)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-orange-200/80 bg-white/70 px-2.5 py-1.5 text-left text-[11px] font-medium text-orange-800 transition hover:bg-white dark:border-orange-500/20 dark:bg-orange-500/10 dark:text-orange-200"
+              className="copilot-chip"
             >
-              <ChevronRight className="h-3 w-3" />
+              <ChevronRight className="h-3.5 w-3.5" />
               {DEFAULT_HANDOFF_QUESTION}
             </button>
           </div>
@@ -465,28 +562,31 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
             rows={2}
             maxLength={500}
             placeholder="Ask for a handoff summary..."
-            className="w-full resize-none rounded-lg border border-orange-200/80 bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-orange-400 dark:border-orange-500/20"
+            className="copilot-textarea"
           />
           <button
             type="button"
             onClick={() => handoffMutation.mutate(question)}
             disabled={!question.trim() || handoffMutation.isPending}
-            className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="copilot-btn-primary"
           >
-            {handoffMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-            {handoffMutation.isPending ? "Preparing handoff..." : "Generate handoff summary"}
+            {handoffMutation.isPending ? <HeartPulse className="h-4 w-4 animate-pulse" /> : <ClipboardList className="h-4 w-4" />}
+            {handoffMutation.isPending ? "Preparing handoff…" : "Generate handoff summary"}
           </button>
 
           {handoff && (
-            <div className="space-y-3 rounded-xl border border-border bg-card p-3">
+            <div className="copilot-card space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-foreground">{handoff.title}</p>
-                  <p className="mt-0.5 text-[10px] text-muted-foreground">
+                  <p className="copilot-caption mt-0.5">
                     {handoff.factsReviewed} source facts · generated {formatTime(handoff.generatedAt)}
                   </p>
                 </div>
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Grounded</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                  <ShieldCheck className="h-3 w-3" />
+                  Grounded
+                </span>
               </div>
 
               <p className="text-sm leading-6 text-foreground/85">{handoff.summary}</p>
@@ -494,7 +594,7 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
               {handoff.cases.length > 0 ? (
                 <div className="space-y-2">
                   {handoff.cases.map((item, index) => (
-                    <div key={`${item.patientId}-${index}`} className="rounded-xl border border-border bg-background/70 p-3">
+                    <div key={`${item.patientId}-${index}`} className="rounded-xl border border-border bg-background/70 p-3.5">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="text-sm font-semibold text-foreground">{item.patientName}</p>
@@ -550,14 +650,14 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
                 </div>
               )}
 
-              <p className="text-[10px] leading-4 text-muted-foreground">{handoff.limitations.join(" ")}</p>
+              <p className="copilot-caption">{handoff.limitations.join(" ")}</p>
             </div>
           )}
         </div>
       )}
 
       {canGenerateInsight && (
-        <div className="space-y-3 border-t border-orange-200/70 pt-4 dark:border-orange-500/20">
+        <div className="copilot-section space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-sm font-semibold text-foreground">Copilot insight</p>
@@ -566,7 +666,7 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
             <select
               value={focus}
               onChange={(event) => setFocus(event.target.value as CopilotNoteFocus)}
-              className="h-8 rounded-lg border border-orange-200/80 bg-card px-2 text-xs text-foreground outline-none dark:border-orange-500/20"
+              className="h-9 rounded-xl border border-input bg-background/80 px-2.5 text-xs text-foreground outline-none focus:border-[hsl(var(--copilot-accent))]"
             >
               <option value="assessment">Assessment</option>
               <option value="plan">Plan</option>
@@ -578,15 +678,15 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
             type="button"
             onClick={() => insightMutation.mutate(focus)}
             disabled={insightMutation.isPending}
-            className="inline-flex items-center gap-2 rounded-lg border border-orange-300 bg-white/80 px-3 py-1.5 text-xs font-semibold text-orange-800 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-200"
+            className="copilot-btn-secondary"
           >
-            {insightMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FlaskConical className="h-3.5 w-3.5" />}
+            {insightMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FlaskConical className="h-4 w-4" />}
             {insightMutation.isPending ? "Reviewing patient record..." : "Generate note insight"}
           </button>
 
           {insight && (
-            <div className="rounded-xl border border-orange-200 bg-white/80 p-3 dark:border-orange-500/20 dark:bg-background/70">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-700 dark:text-orange-300">
+            <div className="copilot-card">
+              <p className="copilot-badge">
                 Suggested {insight.focus}
               </p>
               <p className="mt-2 text-sm leading-6 text-foreground">{insight.suggestedText}</p>
@@ -601,17 +701,17 @@ export function CopilotPanel({ patientId, queueId, onAddToNote, variant = "full"
                   onAddToNote?.(insight.suggestedText, insight.focus);
                   setInsightAdded(true);
                 }}
-                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="copilot-btn-primary mt-3"
               >
-                {insightAdded ? <Check className="h-3.5 w-3.5" /> : <ArrowRight className="h-3.5 w-3.5" />}
+                {insightAdded ? <Check className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
                 {insightAdded ? "Added to note" : "Add to note"}
               </button>
-              <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
+              <p className="copilot-caption mt-2">
                 {onAddToNote
                   ? `Adds to the ${insight.focus} field. You can edit it before completing the encounter.`
                   : "Open this copilot from a consultation to add the insight to a note."}
               </p>
-              <p className="mt-1 text-[10px] leading-4 text-muted-foreground">{insight.limitations.join(" ")}</p>
+              <p className="copilot-caption mt-1">{insight.limitations.join(" ")}</p>
             </div>
           )}
         </div>

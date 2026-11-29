@@ -4,8 +4,11 @@ import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import { randomUUID } from "crypto";
 import { resolveBetterAuthSession } from "@/lib/better-auth-session";
+import { findUniqueActiveUserByEmail } from "@/lib/api/tenant-access";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
+import { getPlanLimitWarningResponse } from "@/lib/tenant-plan-usage";
+import { recordTenantStorageUsage } from "@/lib/tenant-storage-usage";
 
 interface ErrorResponse {
   error: string;
@@ -28,9 +31,10 @@ async function resolveCurrentUser(request: NextRequest) {
     return { session, appUser: null };
   }
 
-  const appUser = await db.query.users.findFirst({
+  const candidates = await db.query.users.findMany({
     where: ilike(users.email, session.user.email),
   });
+  const appUser = findUniqueActiveUserByEmail(candidates, session.user.email);
 
   return { session, appUser };
 }
@@ -89,9 +93,23 @@ export async function POST(request: NextRequest) {
       })
       .where(eq(users.id, userId));
 
+    if (appUser.tenantId) {
+      await recordTenantStorageUsage({
+        tenantId: appUser.tenantId,
+        source: "user_avatar",
+        sourceId: userId,
+        bytes: buffer.length,
+        metadata: { mimeType: file.type },
+      }).catch(() => null);
+    }
+
+    const planWarning = appUser.tenantId
+      ? await getPlanLimitWarningResponse(appUser.tenantId, "storage")
+      : {};
     return NextResponse.json({
       success: true,
       avatar: avatarUrl,
+      ...planWarning,
     });
   } catch (error) {
     console.error("[Avatar API] Unexpected error:", error);

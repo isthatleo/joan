@@ -1,46 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
-import { provisioningRuns, roles, tenants, userRoles, users } from "@/lib/db/schema";
-import { and, eq, ilike, isNull, desc } from "drizzle-orm";
-import { auth } from "@/lib/auth";
+import { desc, eq } from "drizzle-orm";
+import { getRequestUser } from "@/lib/api/tenant-access";
+import { platformDb } from "@/lib/db";
+import { provisioningRuns, tenants } from "@/lib/db/schema";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const limit = Math.min(parseInt(searchParams.get("limit") || "5"), 20);
 
-    const session = await auth.api.getSession({ headers: request.headers }).catch(() => null as any);
-    if (!session?.user?.email) {
+    const caller = await getRequestUser(request);
+    if (!caller.isSuperAdmin && !caller.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const appUser = await db.query.users.findFirst({
-      where: and(ilike(users.email, session.user.email), isNull(users.deletedAt)),
-    });
-    if (!appUser?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const assignedRoles = await db
-      .select({ name: roles.name })
-      .from(userRoles)
-      .innerJoin(roles, eq(roles.id, userRoles.roleId))
-      .where(eq(userRoles.userId, appUser.id))
-      .catch(() => []);
-    const roleNames = new Set([appUser.role, ...assignedRoles.map((role) => role.name)].map((role) => String(role || "").toLowerCase()));
-    const isSuperAdmin = roleNames.has("super_admin");
-    const userTenantId = appUser.tenantId?.toString();
-
-    if (!isSuperAdmin && !userTenantId) {
+    const userTenantId = caller.user?.tenantId?.toString();
+    if (!caller.isSuperAdmin && !userTenantId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    let whereClause: any = undefined;
-    if (!isSuperAdmin) {
-      whereClause = eq(provisioningRuns.tenantId, userTenantId!);
-    }
-
-    let query: any = db
+    let query: any = platformDb
       .select({
         id: provisioningRuns.id,
         status: provisioningRuns.status,
@@ -57,9 +38,11 @@ export async function GET(request: NextRequest) {
       })
       .from(provisioningRuns)
       .leftJoin(tenants, eq(provisioningRuns.tenantId, tenants.id));
-    if (whereClause) query = query.where(whereClause);
-    const runs = await query.orderBy(desc(provisioningRuns.startedAt)).limit(limit);
+    if (!caller.isSuperAdmin) {
+      query = query.where(eq(provisioningRuns.tenantId, userTenantId!));
+    }
 
+    const runs = await query.orderBy(desc(provisioningRuns.startedAt)).limit(limit);
     return NextResponse.json(runs);
   } catch (error) {
     console.error("[provisioning-runs] failed:", error);

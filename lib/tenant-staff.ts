@@ -8,13 +8,26 @@ import { departments, roles, tenantSettings, tenants, userRoles, users, userSett
 import * as authSchema from "@/lib/auth-schema";
 import { mergeUserSettings } from "@/lib/user-settings";
 import { buildTenantLoginUrl as buildTenantDomainLoginUrl } from "@/lib/tenant-routing";
+import {
+  getRequestUserFromHeaders,
+  loadPlatformTenantById,
+  loadPlatformUsersByEmail,
+  normalizeEmail,
+} from "@/lib/api/tenant-access";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is required");
+// Initialize the auth client lazily so importing pure authorization helpers does
+// not require a database URL. The URL is still read from the environment only.
+let authDbClient: ReturnType<typeof drizzleAuth<typeof authSchema>> | null = null;
+function getAuthDb() {
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is required");
+  }
+  if (!authDbClient) {
+    const authSql = neon(process.env.DATABASE_URL, { fullResults: false });
+    authDbClient = drizzleAuth(authSql, { schema: authSchema });
+  }
+  return authDbClient;
 }
-
-const authSql = neon(process.env.DATABASE_URL, { fullResults: false });
-const authDb = drizzleAuth(authSql, { schema: authSchema });
 
 export const STAFF_ROLES = [
   "hospital_admin",
@@ -46,6 +59,75 @@ export function normalizeRole(value?: string | null) {
 
 export function isStaffRole(value?: string | null): value is StaffRole {
   return STAFF_ROLE_SET.has(normalizeRole(value));
+}
+
+function hasRole(roleNames: readonly string[] | null | undefined, role: StaffRole | "super_admin") {
+  return (roleNames || []).some((name) => normalizeRole(name) === role);
+}
+
+/** Super-admin authority must come from an explicit app-user role, never a permission scope. */
+export function isExplicitSuperAdmin(roleNames: readonly string[] | null | undefined, baseRole?: string | null) {
+  return hasRole(roleNames, "super_admin") || normalizeRole(baseRole) === "super_admin";
+}
+
+export type TenantAdminDecision =
+  | { ok: true; user: { id: string; tenantId?: string | null } }
+  | { ok: false; status: number; error: string };
+
+/**
+ * Pure authorization decision used by `requireTenantAdmin`. There is deliberately
+ * no null-user bootstrap, contact-email self-promotion, or "no admin yet" staff
+ * fallback: a verified session must map to one active app user with an explicit
+ * super_admin role or an explicit admin role in the exact requested tenant.
+ */
+export function authorizeTenantAdmin(input: {
+  sessionUser?: { id?: string | null; email?: string | null; emailVerified?: boolean | null } | null;
+  appUser: {
+    id: string;
+    email?: string | null;
+    tenantId?: string | null;
+    role?: string | null;
+    isActive?: boolean | null;
+    deletedAt?: Date | string | null;
+  } | null;
+  roleNames: readonly string[] | null | undefined;
+  tenantId: string;
+  tenantAdminUserId?: string | null;
+}): TenantAdminDecision {
+  if (
+    !input.sessionUser?.id ||
+    !normalizeEmail(input.sessionUser.email) ||
+    input.sessionUser.emailVerified === false
+  ) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+
+  const appUser = input.appUser;
+  if (
+    !appUser?.id ||
+    normalizeEmail(appUser.email) !== normalizeEmail(input.sessionUser.email) ||
+    appUser.deletedAt != null ||
+    appUser.isActive === false
+  ) {
+    return { ok: false, status: 403, error: "Forbidden" };
+  }
+
+  if (isExplicitSuperAdmin(input.roleNames, appUser.role)) {
+    return { ok: true, user: appUser };
+  }
+
+  const isTenantScopedUser = Boolean(input.tenantId && appUser.tenantId === input.tenantId);
+  const isDesignatedAdmin = Boolean(
+    isTenantScopedUser && input.tenantAdminUserId && input.tenantAdminUserId === appUser.id
+  );
+  const isHospitalAdmin =
+    isTenantScopedUser && (hasRole(input.roleNames, "hospital_admin") || normalizeRole(appUser.role) === "hospital_admin");
+
+  if (isHospitalAdmin || isDesignatedAdmin) {
+    return { ok: true, user: appUser };
+  }
+
+  return { ok: false, status: 403, error: "Hospital admin access required" };
 }
 
 export function generateTemporaryPassword() {
@@ -166,114 +248,50 @@ export function buildTenantLoginUrl(slug: string, role?: StaffRole) {
 }
 
 export async function requireTenantAdmin(headers: Headers, tenantId: string) {
-  const { auth } = await import("@/lib/auth");
-  const session = await auth.api.getSession({ headers });
-  if (!session?.user?.email) {
+  // Platform identity/roles are resolved through the shared helper so they can
+  // be redirected to main when `lib/db` becomes tenant-aware.
+  const { session, user: appUser, roles: roleNames } = await getRequestUserFromHeaders(headers);
+  if (!session?.user?.id) {
     return { ok: false as const, status: 401, error: "Unauthorized" };
   }
-
-  const appUser = await db.query.users.findFirst({
-    where: and(ilike(users.email, session.user.email), isNull(users.deletedAt)),
-    columns: { id: true, email: true, tenantId: true, role: true, isActive: true },
-  });
-
-  const tenant = await db.query.tenants.findFirst({
-    where: eq(tenants.id, tenantId),
-    columns: { id: true, adminUserId: true, contactEmail: true },
-  });
-
-  const tenantAdminRows = await db
-    .select({ userId: users.id })
-    .from(users)
-    .innerJoin(userRoles, eq(userRoles.userId, users.id))
-    .innerJoin(roles, eq(roles.id, userRoles.roleId))
-    .where(and(eq(users.tenantId, tenantId), isNull(users.deletedAt), eq(roles.name, "hospital_admin")))
-    .limit(1)
-    .catch(() => []);
-
-  const tenantHasNoAdmin = !tenant?.adminUserId && tenantAdminRows.length === 0;
-
-  if (!appUser?.id) {
-    if (tenantHasNoAdmin) {
-      return { ok: true as const, user: null, session, bootstrap: true as const };
-    }
+  if (!appUser) {
     return { ok: false as const, status: 403, error: "Forbidden" };
   }
 
-  if (appUser.isActive === false) {
-    return { ok: false as const, status: 403, error: "Forbidden" };
+  const tenant = await loadPlatformTenantById(tenantId);
+  if (!tenant) {
+    return { ok: false as const, status: 404, error: "Tenant not found" };
   }
 
-  const roleRows = await db
-    .select({ roleName: roles.name })
-    .from(userRoles)
-    .innerJoin(roles, eq(userRoles.roleId, roles.id))
-    .where(eq(userRoles.userId, appUser.id))
-    .catch(() => []);
-
-  const assignedRoles = roleRows.map((row) => normalizeRole(row.roleName));
-  const isSuperAdmin = assignedRoles.includes("super_admin") || normalizeRole(appUser.role) === "super_admin";
-  const isTenantAdminUser = tenant?.adminUserId === appUser.id;
-  const isTenantScopedUser = appUser.tenantId === tenantId;
-  let isAdmin = isSuperAdmin || isTenantAdminUser || (isTenantScopedUser && (assignedRoles.includes("hospital_admin") || normalizeRole(appUser.role) === "hospital_admin"));
-
-  if (!isAdmin && isTenantScopedUser && tenantHasNoAdmin && tenant?.contactEmail && tenant.contactEmail.toLowerCase() === appUser.email.toLowerCase()) {
-    await db.update(users).set({ role: "hospital_admin", updatedAt: new Date() }).where(eq(users.id, appUser.id)).catch(() => null);
-    await db.update(tenants).set({ adminUserId: appUser.id, updatedAt: new Date() }).where(eq(tenants.id, tenantId)).catch(() => null);
-    await setStaffRole(appUser.id, tenantId, "hospital_admin").catch(() => null);
-    assignedRoles.push("hospital_admin");
-    isAdmin = true;
-  }
-
-  if (!isAdmin && isTenantScopedUser) {
-    // Bootstrap fallback: if no tenant admin exists yet, active tenant staff can open staff management
-    // to create/repair the hospital admin account instead of leaving the tenant locked out.
-    if (tenantHasNoAdmin && assignedRoles.some(isStaffRole)) {
-      return { ok: true as const, user: appUser, session };
-    }
-  }
-
-  if (!isAdmin) {
-    return { ok: false as const, status: 403, error: "Hospital admin access required" };
+  const decision = authorizeTenantAdmin({
+    sessionUser: session.user,
+    appUser,
+    roleNames,
+    tenantId,
+    tenantAdminUserId: tenant.adminUserId,
+  });
+  if (!decision.ok) {
+    return { ok: false as const, status: decision.status, error: decision.error };
   }
 
   return { ok: true as const, user: appUser, session };
 }
 
 export async function requireLabTechnicianOrAdmin(headers: Headers, tenantId: string) {
-  const { auth } = await import("@/lib/auth");
-  const session = await auth.api.getSession({ headers });
-  if (!session?.user?.email) {
+  const { session, user: appUser, roles: roleNames } = await getRequestUserFromHeaders(headers);
+  if (!session?.user?.id) {
     return { ok: false as const, status: 401, error: "Unauthorized" };
   }
 
-  const appUser = await db.query.users.findFirst({
-    where: and(ilike(users.email, session.user.email), isNull(users.deletedAt)),
-    columns: { id: true, email: true, tenantId: true, role: true, isActive: true },
-  });
+  const isSuperAdmin = appUser ? isExplicitSuperAdmin(roleNames, appUser.role) : false;
+  const isTenantScopedUser = Boolean(appUser && tenantId && appUser.tenantId === tenantId);
+  const hasRoleAccess =
+    hasRole(roleNames, "hospital_admin") ||
+    hasRole(roleNames, "lab_technician") ||
+    normalizeRole(appUser?.role) === "hospital_admin" ||
+    normalizeRole(appUser?.role) === "lab_technician";
 
-  if (!appUser?.id) {
-    return { ok: false as const, status: 403, error: "Forbidden" };
-  }
-
-  if (appUser.isActive === false) {
-    return { ok: false as const, status: 403, error: "Forbidden" };
-  }
-
-  const roleRows = await db
-    .select({ roleName: roles.name })
-    .from(userRoles)
-    .innerJoin(roles, eq(userRoles.roleId, roles.id))
-    .where(eq(userRoles.userId, appUser.id))
-    .catch(() => []);
-
-  const assignedRoles = roleRows.map((row) => normalizeRole(row.roleName));
-  const isSuperAdmin = assignedRoles.includes("super_admin") || normalizeRole(appUser.role) === "super_admin";
-  const isTenantScopedUser = appUser.tenantId === tenantId;
-
-  const isLabTechnicianOrAdmin = isSuperAdmin || (isTenantScopedUser && (assignedRoles.includes("hospital_admin") || normalizeRole(appUser.role) === "hospital_admin" || assignedRoles.includes("lab_technician") || normalizeRole(appUser.role) === "lab_technician"));
-
-  if (!isLabTechnicianOrAdmin) {
+  if (!appUser || !(isSuperAdmin || (isTenantScopedUser && hasRoleAccess))) {
     return { ok: false as const, status: 403, error: "Lab technician or hospital admin access required" };
   }
 
@@ -281,39 +299,20 @@ export async function requireLabTechnicianOrAdmin(headers: Headers, tenantId: st
 }
 
 export async function requirePharmacistOrAdmin(headers: Headers, tenantId: string) {
-  const { auth } = await import("@/lib/auth");
-  const session = await auth.api.getSession({ headers });
-  if (!session?.user?.email) {
+  const { session, user: appUser, roles: roleNames } = await getRequestUserFromHeaders(headers);
+  if (!session?.user?.id) {
     return { ok: false as const, status: 401, error: "Unauthorized" };
   }
 
-  const appUser = await db.query.users.findFirst({
-    where: and(ilike(users.email, session.user.email), isNull(users.deletedAt)),
-    columns: { id: true, email: true, tenantId: true, role: true, isActive: true },
-  });
+  const isSuperAdmin = appUser ? isExplicitSuperAdmin(roleNames, appUser.role) : false;
+  const isTenantScopedUser = Boolean(appUser && tenantId && appUser.tenantId === tenantId);
+  const hasRoleAccess =
+    hasRole(roleNames, "hospital_admin") ||
+    hasRole(roleNames, "pharmacist") ||
+    normalizeRole(appUser?.role) === "hospital_admin" ||
+    normalizeRole(appUser?.role) === "pharmacist";
 
-  if (!appUser?.id) {
-    return { ok: false as const, status: 403, error: "Forbidden" };
-  }
-
-  if (appUser.isActive === false) {
-    return { ok: false as const, status: 403, error: "Forbidden" };
-  }
-
-  const roleRows = await db
-    .select({ roleName: roles.name })
-    .from(userRoles)
-    .innerJoin(roles, eq(userRoles.roleId, roles.id))
-    .where(eq(userRoles.userId, appUser.id))
-    .catch(() => []);
-
-  const assignedRoles = roleRows.map((row) => normalizeRole(row.roleName));
-  const isSuperAdmin = assignedRoles.includes("super_admin") || normalizeRole(appUser.role) === "super_admin";
-  const isTenantScopedUser = appUser.tenantId === tenantId;
-
-  const isPharmacistOrAdmin = isSuperAdmin || (isTenantScopedUser && (assignedRoles.includes("hospital_admin") || normalizeRole(appUser.role) === "hospital_admin" || assignedRoles.includes("pharmacist") || normalizeRole(appUser.role) === "pharmacist"));
-
-  if (!isPharmacistOrAdmin) {
+  if (!appUser || !(isSuperAdmin || (isTenantScopedUser && hasRoleAccess))) {
     return { ok: false as const, status: 403, error: "Pharmacist or hospital admin access required" };
   }
 
@@ -391,6 +390,7 @@ export async function upsertCredentialAuthUser(input: {
   passwordHash: string;
   emailVerified?: boolean;
 }) {
+  const authDb = getAuthDb();
   const existingAuthUser = await authDb.query.user.findFirst({
     where: ilike(authSchema.user.email, input.email),
   });
@@ -520,6 +520,28 @@ export async function getStaffRows(tenantId: string) {
   });
 }
 
+/**
+ * Reuse guard for an existing app user with the same normalized email. A null
+ * tenantId is not a wildcard: it must never be silently reassigned into a tenant.
+ * `allowCrossTenantReuse` is a trusted server-side override, only for an explicit
+ * super-admin action — never pass a client-supplied value here.
+ */
+export function canReuseStaffEmailForTenant(
+  existing: {
+    tenantId?: string | null;
+    isActive?: boolean | null;
+    deletedAt?: Date | string | null;
+  } | null | undefined,
+  tenantId: string,
+  allowCrossTenantReuse = false,
+) {
+  if (!existing) return true;
+  if (!tenantId) return false;
+  if (existing.deletedAt != null || existing.isActive === false) return allowCrossTenantReuse === true;
+  if (existing.tenantId === tenantId) return true;
+  return allowCrossTenantReuse === true;
+}
+
 export async function createStaffMember(input: {
   tenantId: string;
   tenantSlug: string;
@@ -535,13 +557,18 @@ export async function createStaffMember(input: {
   licenseNumber?: string | null;
   startDate?: string | null;
   emergencyContact?: string | null;
+  allowCrossTenantReuse?: boolean;
 }) {
   const email = input.email.trim().toLowerCase();
-  const existingAnyTenant = await db.query.users.findFirst({
-    where: ilike(users.email, email),
-  });
+  // Platform identity lookup: routed through the redirectable helper so a
+  // tenant-aware `lib/db` can read main instead of the current tenant branch.
+  const existingCandidates = await loadPlatformUsersByEmail(email);
+  if (existingCandidates.length > 1) {
+    throw new Error("This email matches more than one platform user.");
+  }
+  const existingAnyTenant = existingCandidates[0] || null;
 
-  if (existingAnyTenant && existingAnyTenant.tenantId && existingAnyTenant.tenantId !== input.tenantId) {
+  if (!canReuseStaffEmailForTenant(existingAnyTenant, input.tenantId, input.allowCrossTenantReuse)) {
     throw new Error("This email is already assigned to another tenant.");
   }
 

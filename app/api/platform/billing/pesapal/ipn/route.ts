@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, ne } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { auditLogs, notifications, platformInvoices } from "@/lib/db/schema";
 import { getPesapalConfig, getPesapalTransactionStatus, requestPesapalToken } from "@/lib/billing/pesapal";
 
@@ -49,7 +49,7 @@ async function handleIpn(request: NextRequest) {
     const transaction = await getPesapalTransactionStatus(config, token, orderTrackingId);
 
     const invoiceId = orderMerchantReference || transaction.merchantReference;
-    const invoice = await db.query.platformInvoices.findFirst({ where: eq(platformInvoices.id, invoiceId) });
+    const invoice = await platformDb.query.platformInvoices.findFirst({ where: eq(platformInvoices.id, invoiceId) });
     if (!invoice) throw new Error(`No platform invoice found for merchant reference ${invoiceId}`);
 
     const invoiceMetadata = (invoice.metadata && typeof invoice.metadata === "object" ? invoice.metadata : {}) as Record<string, any>;
@@ -68,7 +68,7 @@ async function handleIpn(request: NextRequest) {
     const newAmountPaid = Math.min(total, money(invoice.amountPaid) + transaction.amount);
     const nowPaidInFull = newAmountPaid >= total;
 
-    const updated = await db
+    const updated = await platformDb
       .update(platformInvoices)
       .set({
         amountPaid: newAmountPaid.toFixed(2),

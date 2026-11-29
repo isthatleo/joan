@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { getTenantAccess, tenantAccessResponse } from "@/lib/api/tenant-access";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import {
   activityLogs,
   appointments,
@@ -140,7 +140,7 @@ export async function GET(
         .where(eq(auditLogs.tenantId, tenant.id))
         .orderBy(desc(auditLogs.createdAt))
         .limit(8),
-      db
+      platformDb
         .select({
           id: provisioningRuns.id,
           status: provisioningRuns.status,

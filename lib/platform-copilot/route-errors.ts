@@ -23,3 +23,17 @@ export function platformCopilotErrorResponse(error: unknown, context: string) {
   response.headers.set("Cache-Control", "no-store");
   return response;
 }
+
+/** Reuses the existing JSON error mapping for in-band NDJSON stream errors. */
+export async function platformCopilotErrorEvent(
+  error: unknown,
+  context: string
+): Promise<{ status: number; error: string }> {
+  const response = platformCopilotErrorResponse(error, context);
+  const payload = (await response.json().catch(() => null)) as { error?: unknown } | null;
+  const message =
+    typeof payload?.error === "string" && payload.error.trim()
+      ? payload.error
+      : "Platform Copilot could not complete the request.";
+  return { status: response.status, error: message.slice(0, 300) };
+}

@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
 import { getTenantIdBySlug } from "@/lib/accountant/server";
 import { requireTenantAdmin } from "@/lib/tenant-staff";
+import { getPlanLimitWarningResponse } from "@/lib/tenant-plan-usage";
+import { recordTenantStorageUsage } from "@/lib/tenant-storage-usage";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +60,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     await writeFile(filepath, outputBuffer);
 
+    await recordTenantStorageUsage({
+      tenantId,
+      source: "broadcast_upload",
+      sourceId: filename,
+      bytes: outputBuffer.length,
+      metadata: { mimeType: isImage ? "image/webp" : file.type, originalSize: file.size },
+    }).catch(() => null);
+
+    const planWarning = await getPlanLimitWarningResponse(tenantId, "storage");
     return NextResponse.json({
       success: true,
       url: `/uploads/broadcasts/${filename}`,
@@ -66,6 +77,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       fileType: isImage ? "image/webp" : file.type,
       originalSize: file.size,
       compressed: isImage,
+      ...planWarning,
     });
   } catch (error) {
     console.error("Error uploading broadcast asset:", error);

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { TenantService } from "@/lib/services/tenant.service";
-import { db } from "@/lib/db";
+import { db, platformDb } from "@/lib/db";
 import { auditLogs, tenants as tenantsTable, userSessions } from "@/lib/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { getTenantAccess, tenantAccessResponse } from "@/lib/api/tenant-access";
@@ -80,7 +80,7 @@ export async function DELETE(
     if (!access.ok && purge) {
       const superAdmin = await requireSuperAdmin(request);
       if (!superAdmin.ok) return superAdmin.response;
-      tenant = await db.query.tenants.findFirst({ where: eq(tenantsTable.slug, slug.toLowerCase()) });
+      tenant = await platformDb.query.tenants.findFirst({ where: eq(tenantsTable.slug, slug.toLowerCase()) });
       actorId = superAdmin.user.id;
       canArchiveTenant = true;
     } else if (!access.ok) {
@@ -122,7 +122,7 @@ export async function DELETE(
 
     // Soft delete: deactivate + archive
     const scheduledPurgeAt = new Date(Date.now() + ARCHIVE_GRACE_MS);
-    await db.update(tenantsTable).set({
+    await platformDb.update(tenantsTable).set({
       isActive: false,
       provisioningStatus: "archived",
       deletedAt: new Date(),
@@ -136,7 +136,8 @@ export async function DELETE(
       updatedAt: new Date(),
     } as any).where(eq(userSessions.tenantId, tenant.id)).catch(() => null);
 
-    await db.execute(sql`
+    // Better Auth identity rows are main-branch only.
+    await platformDb.execute(sql`
       DELETE FROM "session"
       WHERE "userId" IN (
         SELECT au.id

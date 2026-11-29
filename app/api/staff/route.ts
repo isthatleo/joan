@@ -1,44 +1,55 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AdminService } from "@/lib/services/admin.service";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { users, userRoles, roles } from "@/lib/db/schema";
-import { and, eq, ilike, isNull } from "drizzle-orm";
+import { canAccessTenantData, getRequestUserFromHeaders, normalizeRole } from "@/lib/api/tenant-access";
+import { getPlanLimitWarningResponse } from "@/lib/tenant-plan-usage";
 
 const service = new AdminService();
 
-async function resolveCurrentUser(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers }).catch(() => null as any);
-  if (!session?.user?.email) return null;
-  const appUser = await db.query.users.findFirst({
-    where: and(ilike(users.email, session.user.email), isNull(users.deletedAt)),
-  });
-  if (!appUser?.id) return null;
+export type StaffRouteCaller = {
+  id: string;
+  tenantId?: string | null;
+  roles: string[];
+};
 
-  const roleRows = await db
-    .select({ roleName: roles.name })
-    .from(userRoles)
-    .innerJoin(roles, eq(roles.id, userRoles.roleId))
-    .where(eq(userRoles.userId, appUser.id))
-    .catch(() => []);
-  const assigned = new Set([appUser.role, ...roleRows.map((r) => r.roleName)].map((r) => String(r || "").toLowerCase()));
+function isSuperAdmin(caller: Pick<StaffRouteCaller, "roles">) {
+  return caller.roles.some((role) => normalizeRole(role) === "super_admin");
+}
 
-  return {
-    appUser,
-    isSuperAdmin: assigned.has("super_admin"),
-    isHospitalAdmin: assigned.has("hospital_admin"),
-  };
+function isHospitalAdmin(caller: Pick<StaffRouteCaller, "roles">) {
+  return caller.roles.some((role) => normalizeRole(role) === "hospital_admin");
+}
+
+function ownTenantId(caller: Pick<StaffRouteCaller, "tenantId">) {
+  return caller.tenantId?.toString() || null;
+}
+
+/** An explicit super-admin role is required for any cross-tenant staff write. */
+export function canManageStaffInTenant(
+  caller: Pick<StaffRouteCaller, "tenantId" | "roles">,
+  targetTenantId?: string | null,
+) {
+  if (isSuperAdmin(caller)) return true;
+  return isHospitalAdmin(caller) && canAccessTenantData(
+    { isSuperAdmin: false, tenantId: ownTenantId(caller) },
+    targetTenantId?.toString() || null,
+  );
+}
+
+async function resolveCurrentUser(request: NextRequest): Promise<StaffRouteCaller | null> {
+  const { user, roles } = await getRequestUserFromHeaders(request.headers);
+  if (!user?.id) return null;
+  return { id: user.id, tenantId: user.tenantId, roles: roles.map(normalizeRole) };
 }
 
 export async function GET(request: NextRequest) {
   try {
-    const current = await resolveCurrentUser(request);
-    if (!current) {
+    const caller = await resolveCurrentUser(request);
+    if (!caller) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const userTenantId = current.appUser.tenantId?.toString();
-    if (!userTenantId) {
+    const userTenantId = ownTenantId(caller);
+    if (!userTenantId || !canManageStaffInTenant(caller, userTenantId)) {
       return NextResponse.json({ error: "Tenant not found or user not authenticated" }, { status: 403 });
     }
 
@@ -52,25 +63,30 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const current = await resolveCurrentUser(request);
-    if (!current) {
+    const caller = await resolveCurrentUser(request);
+    if (!caller) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    if (!current.isSuperAdmin && !current.isHospitalAdmin) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const data = await request.json();
-    if (!current.isSuperAdmin) {
-      const ownTenantId = current.appUser.tenantId?.toString();
-      if (!ownTenantId || (data?.tenantId && data.tenantId !== ownTenantId)) {
+    const targetTenantId = data?.tenantId?.toString() || ownTenantId(caller);
+    if (!canManageStaffInTenant(caller, targetTenantId)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    if (!isSuperAdmin(caller)) {
+      const ownTenant = ownTenantId(caller);
+      if (!ownTenant || (data?.tenantId && data.tenantId !== ownTenant)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
-      data.tenantId = ownTenantId;
+      data.tenantId = ownTenant;
     }
 
     const staff = await service.createStaff(data);
-    return NextResponse.json(staff);
+    // Plan limits are advisory: the staff record has already been created.
+    const createdTenantId = staff[0]?.tenantId?.toString() || targetTenantId;
+    const planWarning = createdTenantId ? await getPlanLimitWarningResponse(createdTenantId, "staff") : {};
+    return NextResponse.json({ staff, ...planWarning }, { status: 201 });
   } catch (error) {
     console.error("Error creating staff:", error);
     return NextResponse.json({ error: "Failed to create staff" }, { status: 500 });
