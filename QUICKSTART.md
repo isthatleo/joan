@@ -14,6 +14,7 @@ OPENAI_MODEL=gpt-4o-mini                  # optional; defaults to gpt-4o-mini
 NVIDIA_API_KEY=your_nvidia_key            # optional fallback
 OPENROUTER_API_KEY=your_openrouter_key    # optional fallback
 GROQ_API_KEY=your_groq_key                # optional fallback
+GEMINI_API_KEY=your_gemini_key            # optional final fallback
 TWILIO_ACCOUNT_SID=your_twilio_sid
 TWILIO_AUTH_TOKEN=your_twilio_token
 TWILIO_PHONE_NUMBER=your_twilio_number

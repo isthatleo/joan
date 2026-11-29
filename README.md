@@ -262,7 +262,7 @@ The Copilot assists clinicians; it does not replace clinical judgment. Super adm
 | `/api/super-admin/copilot/chat` | `POST` | Read-only platform operations conversation. |
 | `/api/ai/summary/[id]` | `GET` | Legacy patient-summary wrapper around the grounded service. |
 
-Copilot credentials are server-only. Never prefix them with `NEXT_PUBLIC_` or expose them to the browser. Configure `OPENAI_API_KEY`, `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, or `GROQ_API_KEY`; Copilot uses the first configured provider that returns a valid response in that order. `OPENAI_MODEL`, `NVIDIA_MODEL`, `OPENROUTER_MODEL`, and `GROQ_MODEL` are optional server-only overrides.
+Copilot credentials are server-only. Never prefix them with `NEXT_PUBLIC_` or expose them to the browser. Configure `OPENAI_API_KEY`, `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, or `GEMINI_API_KEY`; Copilot uses the first configured provider that returns a valid response in that order. `OPENAI_MODEL`, `NVIDIA_MODEL`, `OPENROUTER_MODEL`, `GROQ_MODEL`, and `GEMINI_MODEL` are optional server-only overrides.
 
 ---
 
@@ -400,11 +400,13 @@ Values below are references found in code. Set only what your deployment uses.
 | `OPENAI_API_KEY` | **Server-only** Copilot credential; first provider in the fallback chain. |
 | `OPENAI_MODEL` | Optional OpenAI model override; defaults to `gpt-4o-mini`. |
 | `NVIDIA_API_KEY` | **Server-only** fallback Copilot credential. |
-| `NVIDIA_MODEL` | Optional NVIDIA model override. |
+| `NVIDIA_MODEL` | Optional NVIDIA model override; defaults to `nvidia/nemotron-3-super-120b-a12b`. |
 | `OPENROUTER_API_KEY` | **Server-only** fallback Copilot credential. |
-| `OPENROUTER_MODEL` | Optional OpenRouter model override. |
+| `OPENROUTER_MODEL` | Optional OpenRouter model override; defaults to `openai/gpt-4o-mini`. |
 | `GROQ_API_KEY` | **Server-only** fallback Copilot credential. |
-| `GROQ_MODEL` | Optional Groq model override. |
+| `GROQ_MODEL` | Optional Groq model override; defaults to `openai/gpt-oss-20b`. |
+| `GEMINI_API_KEY` | **Server-only** final fallback Copilot credential. |
+| `GEMINI_MODEL` | Optional Gemini model override; defaults to `gemini-2.5-flash`. |
 | `INTEGRATIONS_ENCRYPTION_KEY` | Base64 key used by integration crypto helpers. |
 | `REDIS_URL` | Redis connection; defaults to `redis://localhost:6379` where used. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | SMS credentials and sender. |

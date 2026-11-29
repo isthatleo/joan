@@ -6,7 +6,7 @@ export class CopilotConfigurationError extends Error {}
 export class CopilotModelError extends Error {}
 export class CopilotAllProvidersFailedError extends CopilotModelError {}
 
-export type CopilotProviderName = "openai" | "nvidia" | "openrouter" | "groq";
+export type CopilotProviderName = "openai" | "nvidia" | "openrouter" | "groq" | "gemini";
 
 type CopilotProviderSpec = {
   name: CopilotProviderName;
@@ -16,10 +16,12 @@ type CopilotProviderSpec = {
   baseURL?: string;
   tokenParam: "max_completion_tokens" | "max_tokens";
   defaultHeaders?: Record<string, string>;
+  /** Gemini's OpenAI-compatible endpoint ignores this field, so rely on the prompt. */
+  jsonObjectResponseFormat: boolean;
 };
 
 const PROVIDER_TIMEOUT_MS = 8_000;
-const PROVIDER_TOTAL_BUDGET_MS = 25_000;
+const PROVIDER_TOTAL_BUDGET_MS = 45_000;
 
 /**
  * Fixed fallback order. A provider is only accepted when it returns parseable
@@ -33,14 +35,16 @@ const COPILOT_PROVIDERS: CopilotProviderSpec[] = [
     modelEnv: "OPENAI_MODEL",
     defaultModel: "gpt-4o-mini",
     tokenParam: "max_completion_tokens",
+    jsonObjectResponseFormat: true,
   },
   {
     name: "nvidia",
     apiKeyEnv: "NVIDIA_API_KEY",
     modelEnv: "NVIDIA_MODEL",
-    defaultModel: "nvidia/llama-3.3-nemotron-super-49b-v1",
+    defaultModel: "nvidia/nemotron-3-super-120b-a12b",
     baseURL: "https://integrate.api.nvidia.com/v1",
     tokenParam: "max_tokens",
+    jsonObjectResponseFormat: true,
   },
   {
     name: "openrouter",
@@ -50,14 +54,25 @@ const COPILOT_PROVIDERS: CopilotProviderSpec[] = [
     baseURL: "https://openrouter.ai/api/v1",
     tokenParam: "max_tokens",
     defaultHeaders: { "X-Title": "Joan Copilot" },
+    jsonObjectResponseFormat: true,
   },
   {
     name: "groq",
     apiKeyEnv: "GROQ_API_KEY",
     modelEnv: "GROQ_MODEL",
-    defaultModel: "llama-3.3-70b-versatile",
+    defaultModel: "openai/gpt-oss-20b",
     baseURL: "https://api.groq.com/openai/v1",
     tokenParam: "max_tokens",
+    jsonObjectResponseFormat: true,
+  },
+  {
+    name: "gemini",
+    apiKeyEnv: "GEMINI_API_KEY",
+    modelEnv: "GEMINI_MODEL",
+    defaultModel: "gemini-2.5-flash",
+    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
+    tokenParam: "max_tokens",
+    jsonObjectResponseFormat: false,
   },
 ];
 
@@ -70,6 +85,24 @@ function cleanJson(content: string): string {
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/, "")
     .trim();
+}
+
+function parseJsonContent(content: string): unknown {
+  const cleaned = cleanJson(content);
+  try {
+    return JSON.parse(cleaned) as unknown;
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      try {
+        return JSON.parse(cleaned.slice(start, end + 1)) as unknown;
+      } catch {
+        // Fall through to the caller's invalid-JSON error.
+      }
+    }
+    throw new Error("Invalid JSON response");
+  }
 }
 
 async function callCopilotProvider(
@@ -92,15 +125,19 @@ async function callCopilotProvider(
     maxRetries: 0,
   });
 
-  const completion = await client.chat.completions.create({
+  const requestBody: Record<string, unknown> = {
     model: process.env[spec.modelEnv] || spec.defaultModel,
     [spec.tokenParam]: 1600,
-    response_format: { type: "json_object" },
     messages: [
       { role: "system", content: system },
       { role: "user", content: user },
     ],
-  } as any);
+  };
+  if (spec.jsonObjectResponseFormat) {
+    requestBody.response_format = { type: "json_object" };
+  }
+
+  const completion = await client.chat.completions.create(requestBody as any);
 
   const raw = completion.choices[0]?.message?.content;
   if (!raw) {
@@ -108,7 +145,7 @@ async function callCopilotProvider(
   }
 
   try {
-    return JSON.parse(cleanJson(raw)) as unknown;
+    return parseJsonContent(raw);
   } catch {
     throw new CopilotModelError(`Invalid JSON from ${spec.name}`);
   }
@@ -122,12 +159,12 @@ export async function requestJsonWithFallback<T>(
   const providers = configuredCopilotProviders();
   if (providers.length === 0) {
     throw new CopilotConfigurationError(
-      "No Copilot provider is configured. Set OPENAI_API_KEY, NVIDIA_API_KEY, OPENROUTER_API_KEY, or GROQ_API_KEY on the server."
+      "No Copilot provider is configured. Set OPENAI_API_KEY, NVIDIA_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY on the server."
     );
   }
 
   const startedAt = Date.now();
-  const failures: Array<{ provider: CopilotProviderName; message: string }> = [];
+  const failures: Array<{ provider: CopilotProviderName; model: string; message: string }> = [];
 
   for (const provider of providers) {
     const remaining = PROVIDER_TOTAL_BUDGET_MS - (Date.now() - startedAt);
@@ -150,6 +187,7 @@ export async function requestJsonWithFallback<T>(
       // keys, headers, or model output here.
       failures.push({
         provider: provider.name,
+        model: process.env[provider.modelEnv] || provider.defaultModel,
         message: error instanceof Error ? error.message.slice(0, 240) : "Unknown provider error",
       });
     }

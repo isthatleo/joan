@@ -661,10 +661,11 @@ npm run dev:socket`}
                   <InlineCode>BETTER_AUTH_URL</InlineCode>, and <InlineCode>NEXT_PUBLIC_APP_URL</InlineCode>. Never
                   expose Copilot credentials to the browser. Configure{" "}
                   <InlineCode>OPENAI_API_KEY</InlineCode>, <InlineCode>NVIDIA_API_KEY</InlineCode>,{" "}
-                  <InlineCode>OPENROUTER_API_KEY</InlineCode>, or <InlineCode>GROQ_API_KEY</InlineCode> on the
-                  server; Copilot uses the first configured provider that returns a valid response.{" "}
-                  <InlineCode>OPENAI_MODEL</InlineCode>, <InlineCode>NVIDIA_MODEL</InlineCode>,{" "}
-                  <InlineCode>OPENROUTER_MODEL</InlineCode>, and <InlineCode>GROQ_MODEL</InlineCode> are optional
+                  <InlineCode>OPENROUTER_API_KEY</InlineCode>, <InlineCode>GROQ_API_KEY</InlineCode>, or{" "}
+                  <InlineCode>GEMINI_API_KEY</InlineCode> on the server; Copilot uses the first configured provider
+                  that returns a valid response. <InlineCode>OPENAI_MODEL</InlineCode>,{" "}
+                  <InlineCode>NVIDIA_MODEL</InlineCode>, <InlineCode>OPENROUTER_MODEL</InlineCode>,{" "}
+                  <InlineCode>GROQ_MODEL</InlineCode>, and <InlineCode>GEMINI_MODEL</InlineCode> are optional
                   server-only model overrides.
                 </Callout>
               </Section>

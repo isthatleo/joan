@@ -12,7 +12,7 @@ export function copilotErrorResponse(error: unknown, context: string) {
     return NextResponse.json(
       {
         error:
-          "AI Copilot is not configured. Set OPENAI_API_KEY, NVIDIA_API_KEY, OPENROUTER_API_KEY, or GROQ_API_KEY on the server.",
+          "AI Copilot is not configured. Set OPENAI_API_KEY, NVIDIA_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY on the server.",
       },
       { status: 503, headers: NO_STORE }
     );
