@@ -65,13 +65,15 @@ const PLAN_CHIP: Record<string, string> = {
 const STAGES = [
   { key: "validate", label: "Validating details" },
   { key: "slug", label: "Generating unique slug" },
-  { key: "hospital", label: "Creating tenant record" },
+  { key: "hospital", label: "Creating isolated Neon branch" },
   { key: "admin", label: "Provisioning hospital admin" },
   { key: "roles", label: "Seeding user roles" },
   { key: "departments", label: "Seeding departments" },
   { key: "modules", label: "Activating modules" },
-  { key: "billing", label: "Issuing subscription invoice" },
-  { key: "audit", label: "Recording audit log" },
+  { key: "billing", label: "Preparing onboarding and subscription invoices" },
+  { key: "audit", label: "Recording provisioning audit" },
+  { key: "handoff", label: "Delivering welcome and provisioning emails" },
+  { key: "invoice", label: "Sending billing statement" },
 ];
 
 const DEFAULT_DEPTS = ["Reception", "General Medicine", "Pharmacy", "Laboratory", "Emergency"];
@@ -99,6 +101,12 @@ function summarizeMeta(key: string, meta: any): string {
   if (key === "departments" && meta.departments) return `${meta.count} · ${(meta.departments as string[]).slice(0, 3).join(", ")}${meta.departments.length > 3 ? "…" : ""}`;
   if (key === "modules" && meta.modules) return `${meta.count} module${meta.count === 1 ? "" : "s"}`;
   if (key === "billing" && meta.invoiceNumber) return `${meta.invoiceNumber} - ${meta.status}`;
+  if (key === "handoff" && typeof meta.ok === "boolean") {
+    return `${meta.ok ? "delivered" : "partial"} · ${meta.channels ?? 0} channel${meta.channels === 1 ? "" : "s"}`;
+  }
+  if (key === "invoice") {
+    return [meta.setupInvoiceNumber, meta.subscriptionInvoiceNumber].filter(Boolean).join(" · ");
+  }
   return "";
 }
 
@@ -169,7 +177,7 @@ export default function TenantsPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [provisioning, setProvisioning] = useState(false);
   const [stageStatus, setStageStatus] = useState<Record<string, StageState>>(emptyStageMap());
-  const [provisionResult, setProvisionResult] = useState<{ tenant: any; admin: any } | null>(null);
+  const [provisionResult, setProvisionResult] = useState<Record<string, any> | null>(null);
   const [provisionError, setProvisionError] = useState<{ stage?: string; error: string; details?: any } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
@@ -816,7 +824,15 @@ export default function TenantsPage() {
                   <Field label="Tenant URL" value={provisionResult.tenant?.tenantUrl || (provisionResult.tenant?.slug ? buildTenantUrl(provisionResult.tenant.slug) : "")} />
                   <Field label="Admin Email" value={provisionResult.admin?.email} />
                   <Field label="Temporary Password" value={provisionResult.admin?.tempPassword} mono />
-                  {provisionResult.tenant?.invoiceNumber && <Field label="Subscription Invoice" value={`${provisionResult.tenant.invoiceNumber} (${provisionResult.tenant.invoiceStatus})`} />}
+                  {provisionResult.invoices?.setup?.number && (
+                    <Field label="Onboarding Invoice" value={provisionResult.invoices.setup.number} />
+                  )}
+                  {provisionResult.invoices?.subscription?.number && (
+                    <Field label="Subscription Invoice" value={provisionResult.invoices.subscription.number} />
+                  )}
+                  {provisionResult.database?.databaseName && (
+                    <Field label="Isolated Database" value={provisionResult.database.databaseName} mono />
+                  )}
                 </div>
               )}
 

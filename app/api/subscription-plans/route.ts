@@ -3,7 +3,7 @@ import { eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { subscriptionPlans } from "@/lib/db/schema";
-import { auditPlatformBilling, ensureDefaultSubscriptionPlans, listSubscriptionPlans, requireSuperAdmin } from "@/lib/platform-billing";
+import { auditPlatformBilling, ensureDefaultSubscriptionPlans, getProvisioningCatalog, listSubscriptionPlans, requireSuperAdmin } from "@/lib/platform-billing";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +30,18 @@ export async function GET(request: NextRequest) {
   const access = await requireSuperAdmin(request);
   if (!access.ok) return access.response;
   const includeInactive = new URL(request.url).searchParams.get("includeInactive") === "true";
-  const plans = await listSubscriptionPlans(includeInactive);
-  return NextResponse.json({ plans });
+  const [plans, catalog] = await Promise.all([listSubscriptionPlans(includeInactive), getProvisioningCatalog()]);
+  const enriched = plans.map((plan) => {
+    const commercial = catalog.find((entry) => entry.id === plan.id || entry.code === plan.code);
+    return {
+      ...plan,
+      commercialId: commercial?.commercialId || null,
+      maintenancePercent: commercial?.maintenancePercent || null,
+      prices: commercial?.prices || [],
+      setupItems: commercial?.setupItems || [],
+    };
+  });
+  return NextResponse.json({ plans: enriched });
 }
 
 export async function POST(request: NextRequest) {

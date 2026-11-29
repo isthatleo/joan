@@ -5,6 +5,7 @@ import { getTenantDb, platformDb } from "@/lib/db";
 import { emailSendLog, integrations, tenantSettings, tenants } from "@/lib/db/schema";
 import { decryptSecret } from "@/lib/crypto";
 import { getProvider } from "@/lib/integrations/providers";
+import { addressOnly, BILLING_FROM_EMAIL, brandedFrom, isBillingEvent } from "./sender";
 import { and, eq, isNull, sql } from "drizzle-orm";
 
 const AttachmentSchema = z.object({
@@ -192,17 +193,19 @@ function buildHtmlBody(payload: SendEmailPayload) {
 }
 
 function pickFromAddress(payload: SendEmailPayload, credentials: Record<string, string>) {
-  if (payload.from?.trim()) return payload.from.trim();
-  if (credentials.fromEmail) {
-    return credentials.fromName
-      ? `${credentials.fromName} <${credentials.fromEmail}>`
-      : credentials.fromEmail;
-  }
-  const configured = process.env.EMAIL_FROM?.trim();
-  if (configured) return configured;
-  // The Resend test sender is only suitable for local development. Production
-  // must configure EMAIL_FROM (or a verified tenant integration sender).
-  return process.env.NODE_ENV === "production" ? null : "Joan <onboarding@resend.dev>";
+  // Billing identity is enforced here rather than trusted from a caller's
+  // `from` value: every invoice notice must come from the verified inbox.
+  if (isBillingEvent(payload)) return brandedFrom(BILLING_FROM_EMAIL);
+
+  const raw =
+    payload.from?.trim() ||
+    credentials.fromEmail ||
+    process.env.EMAIL_FROM?.trim() ||
+    // The Resend test sender is only suitable for local development. Production
+    // must configure EMAIL_FROM (or a verified tenant integration sender).
+    (process.env.NODE_ENV === "production" ? "" : "onboarding@resend.dev");
+  if (!raw) return null;
+  return brandedFrom(addressOnly(raw));
 }
 
 async function loadTenantCredentials(scopedDb: any, tenantId: string, provider: ProviderId) {
@@ -264,7 +267,12 @@ async function resolveProvider(payload: SendEmailPayload): Promise<ResolvedProvi
   }
 
   const preferredProvider = (payload.provider || communicationSettings.emailProvider || "resend") as ProviderId;
-  const candidates = [preferredProvider, ...FALLBACK_PROVIDER_ORDER].filter(
+  // Billing mail must come from the verified billing address. Other providers
+  // cannot be trusted to have that sender authorized, so they are not eligible
+  // for billing delivery.
+  const candidates = (isBillingEvent(payload)
+    ? ["resend" as ProviderId]
+    : [preferredProvider, ...FALLBACK_PROVIDER_ORDER]).filter(
     (provider, index, items) => items.indexOf(provider) === index
   ) as ProviderId[];
 

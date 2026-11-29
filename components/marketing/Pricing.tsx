@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
+import { JOAN_PLAN_CATALOG } from "@/lib/provisioning-pricing";
 import { SectionHeading } from "./SectionHeading";
 
 type Plan = {
@@ -9,6 +10,9 @@ type Plan = {
   description: string;
   monthly: number;
   yearly: number;
+  setup: number;
+  perpetual: number;
+  maintenancePercent: string;
   staff: number;
   patients: number;
   storage: number;
@@ -18,82 +22,57 @@ type Plan = {
   featured?: boolean;
 };
 
-const PLANS: Plan[] = [
-  {
-    name: "Starter Clinic",
-    description: "Core patient and appointment workflows for a small practice.",
-    monthly: 99,
-    yearly: 990,
-    staff: 8,
-    patients: 500,
-    storage: 25,
-    support: "Email support",
-    features: ["Patient registry", "Appointments", "Basic billing", "Email support"],
-  },
-  {
-    name: "Growth Practice",
-    description: "Pharmacy, lab, and finance for a growing hospital.",
-    monthly: 249,
-    yearly: 2490,
-    staff: 35,
-    patients: 2500,
-    storage: 100,
-    support: "Priority support",
-    features: ["Pharmacy", "Laboratory", "Insurance claims", "Role permissions"],
-    badge: "Most popular",
-    featured: true,
-  },
-  {
-    name: "Regional Hospital",
-    description: "Multi-department operations with deeper analytics.",
-    monthly: 599,
-    yearly: 5990,
-    staff: 120,
-    patients: 10000,
-    storage: 500,
-    support: "Priority support",
-    features: ["Department analytics", "Advanced audit logs", "Broadcasts", "Integrations"],
-  },
-  {
-    name: "Enterprise Network",
-    description: "High staff volume and deep compliance needs.",
-    monthly: 1299,
-    yearly: 12990,
-    staff: 400,
-    patients: 50000,
-    storage: 2000,
-    support: "Enterprise support",
-    features: ["Unlimited departments", "Compliance exports", "Dedicated support", "Custom integrations"],
-  },
-  {
-    name: "Teaching Hospital",
-    description: "Training, research reporting, and expanded analytics.",
-    monthly: 1799,
-    yearly: 17990,
-    staff: 650,
-    patients: 80000,
-    storage: 3500,
-    support: "Enterprise support",
-    features: ["Research reports", "Training departments", "Advanced scheduling", "Dedicated onboarding"],
-  },
-  {
-    name: "National Health System",
-    description: "National-scale limits with white-glove support.",
-    monthly: 3499,
-    yearly: 34990,
-    staff: 1500,
-    patients: 250000,
-    storage: 10000,
-    support: "White-glove support",
-    features: ["National scale limits", "White-glove support", "Custom SLA", "Strategic reporting"],
-    badge: "National scale",
-  },
-];
+const PLANS: Plan[] = JOAN_PLAN_CATALOG.map((plan) => ({
+  name: plan.name,
+  description: plan.description,
+  monthly: Number(plan.monthlyPrice),
+  yearly: Number(plan.yearlyPrice),
+  setup: Number(plan.setupAmount),
+  perpetual: Number(plan.perpetualAmount),
+  maintenancePercent: plan.maintenancePercent,
+  staff: plan.staffLimit,
+  patients: plan.clientLimit,
+  storage: plan.storageGb,
+  support: plan.supportLevel,
+  features: plan.features,
+  badge: plan.badge,
+  featured: plan.featured,
+}));
 
 const number = (value: number) => value.toLocaleString("en-US");
 
 export function Pricing() {
   const [annual, setAnnual] = useState(false);
+  const [plans, setPlans] = useState<Plan[]>(PLANS);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/public/pricing", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!active || !Array.isArray(data?.plans) || data.plans.length === 0) return;
+        setPlans(
+          data.plans.map((plan: any) => ({
+            name: String(plan.name || ""),
+            description: String(plan.description || ""),
+            monthly: Number(plan.monthlyPrice || 0),
+            yearly: Number(plan.yearlyPrice || 0),
+            setup: Number(plan.setupAmount || 0),
+            perpetual: Number(plan.perpetualAmount || 0),
+            maintenancePercent: String(plan.maintenancePercent || "0"),
+            staff: Number(plan.staffLimit || 0),
+            patients: Number(plan.clientLimit || 0),
+            storage: Number(plan.storageGb || 0),
+            support: String(plan.supportLevel || "standard"),
+            features: Array.isArray(plan.features) ? plan.features.map(String) : [],
+          })),
+        );
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <section id="pricing" className="scroll-mt-24 bg-[#FBFAF8] py-24 sm:py-28 lg:py-32 dark:bg-slate-950">

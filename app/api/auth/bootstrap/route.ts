@@ -4,6 +4,7 @@ import { platformDb } from "@/lib/db";
 import { roles, tenantSettings, tenants, userRoles, users, userSettings } from "@/lib/db/schema";
 import { mergeUserSettings } from "@/lib/user-settings";
 import { normalizeTenantPreferences } from "@/lib/tenant-preferences";
+import { emitWorkspaceActivated } from "@/lib/email/resend-automation";
 import {
   ensurePlatformSuperAdmin,
   findTenantAppUser,
@@ -180,6 +181,15 @@ export async function POST(request: NextRequest) {
     applyTenantDefaultsToUserSettings((settingsRecord?.settings as Record<string, any>) || {}, tenantPreferences),
   );
   const role = pickRole(roleNames) || normalizeRole(appUser.role);
+
+  // A verified hospital-admin bootstrap is the activation signal the onboarding
+  // automation waits for. It is advisory and never affects the auth response.
+  if ((role === "hospital_admin" || role === "admin") && email) {
+    void emitWorkspaceActivated({
+      email,
+      tenant: { slug: tenant.slug, name: tenant.name },
+    }).catch(() => undefined);
+  }
 
   return jsonForTenant({
     role,

@@ -19,6 +19,7 @@ export const WORKFLOW_EVENTS = [
   "platform.invoice.overdue",
   "platform.security_alert",
   "platform.feedback.received",
+  "tenant.provisioning.report",
   "tenant.welcome",
   "tenant.portal_access.ready",
   "tenant.user.added",
@@ -151,6 +152,10 @@ const EVENT_GUIDANCE: Record<WorkflowEvent, { steps: string[]; note: string }> =
   "platform.feedback.received": {
     steps: ["Open the feedback queue.", "Read the submission in the console.", "Reply through the authenticated console."],
     note: "Message content is intentionally omitted from this email.",
+  },
+  "tenant.provisioning.report": {
+    steps: ["Open the workspace and confirm your profile.", "Review the invoices and onboarding breakdown.", "Check the enabled modules with your care team."],
+    note: "This provisioning record contains no credentials, patient records or clinical data.",
   },
   "tenant.welcome": {
     steps: ["Confirm your profile and preferences.", "Review your role permissions.", "Open your tailored dashboard."],
@@ -478,6 +483,35 @@ function buildWorkflowEmailBase(input: WorkflowEmailInput): WorkflowEmail {
           ]),
           primaryCta: { label: "Review feedback", url: platformPath("/feedback") },
           note: "Open the authenticated platform console to read the submission and respond.",
+        },
+      };
+
+    case "tenant.provisioning.report":
+      return {
+        subject: `${input.tenantName || "Your workspace"} is live on Joan — your provisioning summary`,
+        model: {
+          ...common,
+          event: input.event,
+          eyebrow: "Workspace activation · Provisioning record",
+          heading: `${input.tenantName || "Your workspace"} is live`,
+          intro: "Your Joan hospital workspace has been provisioned. This record summarises what was built, invoiced and enabled.",
+          icon: "provisioning",
+          tone: "success",
+          badge: "Provisioned",
+          facts: facts([
+            ["Workspace", input.tenantName],
+            ["Plan", d.plan],
+            ["Administrator", d.adminEmail],
+            ["Setup invoice", d.setupInvoiceNumber || d.invoiceNumber],
+            ["Subscription invoice", d.subscriptionInvoiceNumber],
+          ]),
+          steps: [
+            "Open the workspace using the access details shared separately.",
+            "Review the onboarding breakdown and invoices above.",
+            "Confirm the enabled modules with your care team.",
+          ],
+          primaryCta: { label: "Open workspace", url: tenantPath(input.slug, "/login") },
+          note: "Credentials, patient records and clinical details are never included in this email.",
         },
       };
 

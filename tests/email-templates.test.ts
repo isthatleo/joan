@@ -73,6 +73,7 @@ const REQUIRED_FACTS: Record<WorkflowEvent, string[]> = {
   "platform.invoice.overdue": ["INV-2041", "$240.00", "2026-12-01"],
   "platform.security_alert": ["platform.settings.updated", "2026-11-29T10:00:00Z"],
   "platform.feedback.received": ["E2E-001", "Billing question", "High", "2026-11-29T09:00:00Z"],
+  "tenant.provisioning.report": ["INV-2041", "Growth Practice", "admin@joane2e.test"],
   "tenant.welcome": ["hospital_admin", "support@joan.health"],
   "tenant.portal_access.ready": ["patient", "2026-11-29T09:30:00Z"],
   "tenant.user.added": ["hospital_admin", "Admin User"],

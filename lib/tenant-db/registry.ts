@@ -10,26 +10,49 @@ import { platformDb, platformSql } from "./platform";
 type RawQueryArgs = [TemplateStringsArray, ...unknown[]] | [string, unknown[]?];
 
 export type TenantBranchMetadata = {
+  neonProjectId?: string;
   branchId?: string;
   endpointId?: string;
   host?: string;
+  branchName?: string;
   databaseName?: string;
+  adminDatabaseName?: string;
   roleName?: string;
   databaseUrlEncrypted?: string;
   provisionedAt?: string;
   isolationMode?: "neon-branch";
+  mode?: "neon_branch";
+  provider?: "neon";
+  parentBranchId?: string;
 };
 
 const tenantDbCache = new Map<string, ReturnType<typeof createTenantDb>>();
 const metadataCache = new Map<string, { value: TenantBranchMetadata | null; expiresAt: number }>();
 
+function encryptionSecrets() {
+  return [
+    process.env.TENANT_DB_ENCRYPTION_KEY,
+    process.env.BETTER_AUTH_SECRET,
+    process.env.DATABASE_URL,
+  ]
+    .map((value) => String(value || "").trim())
+    .filter(Boolean);
+}
+
 function deriveKey() {
-  const secret =
-    process.env.TENANT_DB_ENCRYPTION_KEY ||
-    process.env.BETTER_AUTH_SECRET ||
-    process.env.DATABASE_URL;
+  const [secret] = encryptionSecrets();
   if (!secret) throw new Error("TENANT_DB_ENCRYPTION_KEY or BETTER_AUTH_SECRET is required");
   return createHash("sha256").update(secret).digest();
+}
+
+/** All known keys, so metadata written before a secret was added stays readable. */
+function candidateKeys() {
+  const keys = new Map<string, Buffer>();
+  for (const secret of encryptionSecrets()) {
+    const key = createHash("sha256").update(secret).digest();
+    keys.set(key.toString("base64"), key);
+  }
+  return Array.from(keys.values());
 }
 
 export function encryptTenantSecret(plaintext: string) {
@@ -46,9 +69,18 @@ export function decryptTenantSecret(ciphertext: string) {
   const iv = raw.subarray(0, 12);
   const tag = raw.subarray(12, 28);
   const encrypted = raw.subarray(28);
-  const decipher = createDecipheriv("aes-256-gcm", deriveKey(), iv);
-  decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8");
+
+  let lastError: unknown = null;
+  for (const key of candidateKeys()) {
+    try {
+      const decipher = createDecipheriv("aes-256-gcm", key, iv);
+      decipher.setAuthTag(tag);
+      return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8");
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Invalid encrypted tenant secret");
 }
 
 function readBranchMetadata(value: unknown): TenantBranchMetadata | null {
@@ -58,20 +90,32 @@ function readBranchMetadata(value: unknown): TenantBranchMetadata | null {
   if (!branch || typeof branch !== "object") return null;
   const normalized = branch as Record<string, any>;
   return {
+    neonProjectId: typeof normalized.neonProjectId === "string" ? normalized.neonProjectId : undefined,
     branchId: typeof normalized.branchId === "string" ? normalized.branchId : undefined,
     endpointId: typeof normalized.endpointId === "string" ? normalized.endpointId : undefined,
     host: typeof normalized.host === "string" ? normalized.host : undefined,
+    branchName: typeof normalized.branchName === "string" ? normalized.branchName : undefined,
     databaseName: typeof normalized.databaseName === "string" ? normalized.databaseName : undefined,
+    adminDatabaseName:
+      typeof normalized.adminDatabaseName === "string" ? normalized.adminDatabaseName : undefined,
     roleName: typeof normalized.roleName === "string" ? normalized.roleName : undefined,
     databaseUrlEncrypted:
       typeof normalized.databaseUrlEncrypted === "string" ? normalized.databaseUrlEncrypted : undefined,
     provisionedAt: typeof normalized.provisionedAt === "string" ? normalized.provisionedAt : undefined,
     isolationMode: normalized.isolationMode === "neon-branch" ? "neon-branch" : undefined,
+    mode: normalized.mode === "neon_branch" ? "neon_branch" : undefined,
+    provider: normalized.provider === "neon" ? "neon" : undefined,
+    parentBranchId: typeof normalized.parentBranchId === "string" ? normalized.parentBranchId : undefined,
   };
 }
 
 export function getTenantBranchMetadata(metadata: unknown) {
   return readBranchMetadata(metadata);
+}
+
+/** Reads normalized branch metadata using the same fail-closed resolver as DB routing. */
+export async function loadTenantBranchMetadata(input: { tenantId?: string; slug?: string }) {
+  return loadBranchMetadata(input);
 }
 
 async function loadBranchMetadata(input: { tenantId?: string; slug?: string }) {

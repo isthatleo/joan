@@ -12,9 +12,11 @@ import {
   type WorkflowEvent,
 } from "./catalog";
 import { buildMedicalEmailText, renderMedicalEmail } from "./render";
+import { emitAutomationForWorkflow } from "./resend-automation";
 import { sendEmail } from "./send-email";
+import { buildRichEmail } from "./zyraos/templates";
 
-type WorkflowData = Record<string, string | number | undefined>;
+type WorkflowData = Record<string, any>;
 
 type TenantRecipient = {
   email: string;
@@ -228,21 +230,34 @@ async function deliver(input: {
     return { ok: false as const, error: `Event ${input.event} cannot be sent to ${scope} recipients` };
   }
 
-  const built = buildWorkflowEmail({
+  // Rich provisioning/report/billing messages use the Zyraos-compatible
+  // renderer. Every other event keeps the catalogue renderer; recipient
+  // verification, scope checks and idempotency happen before this branch.
+  const rich = buildRichEmail({
     event: input.event,
     recipientName: input.recipientName,
     tenantName: input.tenant?.name,
     slug: input.tenant?.slug,
     data: input.data,
   });
+  const built = rich
+    ? null
+    : buildWorkflowEmail({
+        event: input.event,
+        recipientName: input.recipientName,
+        tenantName: input.tenant?.name,
+        slug: input.tenant?.slug,
+        data: input.data,
+      });
+  const subject = rich?.subject || built?.subject || `Joan notification: ${input.event}`;
 
   const result = await sendEmail(
     {
       to: input.recipientEmail,
-      subject: built.subject,
+      subject: subject.length > 180 ? `${subject.slice(0, 179)}…` : subject,
       templateName: input.event,
-      html: renderMedicalEmail(built.model),
-      text: buildMedicalEmailText(built.model),
+      html: rich?.html || renderMedicalEmail(built!.model),
+      text: rich?.text || buildMedicalEmailText(built!.model),
       tenantId: input.tenant?.id,
       tenantSlug: input.tenant?.slug,
       tags: [
@@ -265,6 +280,15 @@ async function deliver(input: {
   if (!result.ok) {
     return { ok: false as const, error: "Email delivery failed" };
   }
+
+  // Resend lifecycle automations are advisory. Emit only after the verified
+  // transactional send succeeds, and never let a provider failure roll it back.
+  void emitAutomationForWorkflow({
+    event: input.event,
+    email: input.recipientEmail,
+    tenant: input.tenant,
+    data: input.data,
+  }).catch(() => undefined);
 
   return {
     ok: true as const,

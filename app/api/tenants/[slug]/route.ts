@@ -115,9 +115,13 @@ export async function DELETE(
         entityId: tenant.id,
         metadata: { name: tenant.name, slug: tenant.slug, force },
       }).catch(() => {});
-      await service.deleteTenant(tenant.id);
+      const result = await service.deleteTenant(tenant.id);
       revalidateTenantAccessCache(tenant.slug);
-      return NextResponse.json({ success: true, mode: force ? "force_purged" : "purged" });
+      return NextResponse.json({
+        success: true,
+        mode: force ? "force_purged" : "purged",
+        cleanup: result?.cleanup || {},
+      });
     }
 
     // Soft delete: deactivate + archive

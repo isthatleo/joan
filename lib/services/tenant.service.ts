@@ -3,6 +3,17 @@ import {
   tenants,
   users,
 } from "@/lib/db/schema";
+import {
+  clearTenantConnectionCache,
+  getTenantBranchMetadata,
+  loadTenantBranchMetadata,
+  resolveTenantConnectionUrl,
+} from "@/lib/tenant-db/registry";
+import {
+  deleteNeonTenantBranch,
+  dropTenantDatabase,
+  purgeTenantDatabase,
+} from "@/lib/tenant-db/provision";
 import { eq, desc, sql, and, isNotNull, isNull, lte } from "drizzle-orm";
 
 function quoteIdentifier(identifier: string) {
@@ -328,6 +339,17 @@ export class TenantService {
     console.log(`Starting tenant deletion for tenant ID: ${id}`);
 
     const tx = db;
+    const [tenantRow] = await tx
+      .select({ id: tenants.id, slug: tenants.slug, metadata: tenants.metadata })
+      .from(tenants)
+      .where(eq(tenants.id, id))
+      .limit(1);
+
+    // Capture external cleanup details before the registry row is removed.
+    const branchMetadata =
+      getTenantBranchMetadata(tenantRow?.metadata) ||
+      (await loadTenantBranchMetadata({ tenantId: id }).catch(() => null));
+    const databaseUrl = await resolveTenantConnectionUrl({ tenantId: id }).catch(() => null);
 
     console.log(`Getting user IDs for tenant ${id}`);
     const userRows = await tx
@@ -351,9 +373,49 @@ export class TenantService {
 
     console.log(`Finally deleting tenant record ${id}`);
     await tx.delete(tenants).where(eq(tenants.id, id));
+    clearTenantConnectionCache(id, tenantRow?.slug);
+
+    // External cleanup is best effort and happens only after the durable
+    // registry/tenant deletion succeeds, so a provider failure cannot leave a
+    // live tenant pointing at a half-deleted branch.
+    const cleanup: Record<string, unknown> = {};
+    if (databaseUrl) {
+      const purged = await purgeTenantDatabase(databaseUrl).catch((error: any) => ({
+        droppedTables: [],
+        shared: false,
+        error: String(error?.message || error).slice(0, 160),
+      }));
+      cleanup.databaseTables = purged;
+
+      if (!("shared" in purged) || purged.shared === false) {
+        if (branchMetadata?.databaseName && branchMetadata?.adminDatabaseName) {
+          const dropped = await dropTenantDatabase({
+            databaseUrl,
+            databaseName: branchMetadata.databaseName,
+            adminDatabaseName: branchMetadata.adminDatabaseName,
+          }).catch((error: any) => ({
+            attempted: true,
+            dropped: false,
+            message: `Tenant database drop failed: ${String(error?.message || error).slice(0, 120)}`,
+          }));
+          cleanup.database = dropped;
+        }
+      }
+    }
+
+    if (branchMetadata?.neonProjectId && branchMetadata?.branchId) {
+      cleanup.branch = await deleteNeonTenantBranch({
+        projectId: branchMetadata.neonProjectId,
+        branchId: branchMetadata.branchId,
+      }).catch((error: any) => ({
+        attempted: true,
+        deleted: false,
+        message: `Neon branch delete failed: ${String(error?.message || error).slice(0, 120)}`,
+      }));
+    }
 
     console.log(`Tenant deletion completed successfully for tenant ID: ${id}`);
-    return { success: true };
+    return { success: true, cleanup };
   }
 
   async purgeDueTenants(limit = 10) {

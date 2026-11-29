@@ -754,6 +754,53 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   subscriptionPlansActiveIdx: index("subscription_plans_active_idx").on(table.isActive),
 }));
 
+/**
+ * Commercial catalogue. Prices and setup phases are stored separately from the
+ * denormalised `subscription_plans` projection so a price change has one home.
+ */
+export const commercialPlans = pgTable("commercial_plans", {
+  ...baseColumns,
+  planId: uuid("plan_id").references(() => subscriptionPlans.id, { onDelete: "cascade" }).notNull(),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description"),
+  currency: text("currency").default("USD").notNull(),
+  maintenancePercent: numeric("maintenance_percent", { precision: 5, scale: 2 }).default("0").notNull(),
+  features: jsonb("features").notNull().default([]),
+  modules: jsonb("modules").notNull().default([]),
+  isActive: boolean("is_active").default(true).notNull(),
+  displayOrder: integer("display_order").default(0).notNull(),
+}, (table) => ({
+  commercialPlansPlanIdIdx: uniqueIndex("commercial_plans_plan_id_idx").on(table.planId),
+  commercialPlansActiveIdx: index("commercial_plans_is_active_idx").on(table.isActive),
+  commercialPlansDisplayIdx: index("commercial_plans_display_order_idx").on(table.displayOrder),
+}));
+
+export const planPrices = pgTable("plan_prices", {
+  ...baseColumns,
+  planId: uuid("plan_id").references(() => commercialPlans.id, { onDelete: "cascade" }).notNull(),
+  billingInterval: text("billing_interval").notNull(),
+  amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+  currency: text("currency").default("USD").notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  isStartingPrice: boolean("is_starting_price").default(false).notNull(),
+}, (table) => ({
+  planPricesPlanIdx: index("plan_prices_plan_id_idx").on(table.planId),
+  planPricesIntervalIdx: index("plan_prices_billing_interval_idx").on(table.billingInterval),
+  planPricesUnique: uniqueIndex("plan_prices_plan_interval_idx").on(table.planId, table.billingInterval),
+}));
+
+export const planSetupItems = pgTable("plan_setup_items", {
+  ...baseColumns,
+  planId: uuid("plan_id").references(() => commercialPlans.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+  displayOrder: integer("display_order").default(0).notNull(),
+}, (table) => ({
+  planSetupItemsPlanIdx: index("plan_setup_items_plan_id_idx").on(table.planId),
+}));
+
 export const platformInvoices = pgTable("platform_invoices", {
   ...baseColumns,
   tenantId: uuid("tenant_id").references(() => tenants.id),
