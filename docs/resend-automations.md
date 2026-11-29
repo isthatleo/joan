@@ -33,6 +33,39 @@ npm run email:automations -- --overwrite-templates
 
 It prints a structured summary with `created`, `exists` or `failed` for every resource and exits non-zero if anything failed.
 
+## Resend AI prompt
+
+If you prefer to build the same setup in the Resend dashboard, paste this into Resend AI:
+
+```text
+Create a Resend Automations setup for Joan HealthCare on the verified domain joanhealth.tech.
+
+Create these custom events with flat, primitive payloads only:
+1. joan.workspace.provisioned — workspaceName, workspaceSlug, planName, adminEmail, provisionedAt
+2. joan.workspace.activated — workspaceName, workspaceSlug, activatedAt
+3. joan.invoice.created — workspaceName, invoiceNumber, amount, currency, dueDate, createdAt, billingEmail
+4. joan.invoice.paid — workspaceName, invoiceNumber, amount, currency, paidAt, billingEmail
+
+Publish four Zyraos-style HTML email templates (accent bar, masthead, hero, sections, stat tiles, definition lists, data table, system metadata, footer, bulletproof CTA button) plus a structured plain-text version for each:
+1. Workspace check-in — from "Joan HealthCare" <no-reply@joanhealth.tech>
+2. Workspace activation nudge — from "Joan HealthCare" <no-reply@joanhealth.tech>
+3. Open invoice reminder — from "Joan HealthCare" <billing@joanhealth.tech>
+4. Invoice paid confirmation — from "Joan HealthCare" <billing@joanhealth.tech>
+
+Create three enabled automations:
+1. Workspace check-in: trigger joan.workspace.provisioned, wait 2 days, skip if joan.workspace.activated with the same workspaceSlug arrives within 5 days.
+2. Workspace activation nudge: trigger joan.workspace.provisioned, wait 5 days, skip if joan.workspace.activated with the same workspaceSlug has arrived.
+3. Open invoice reminder: trigger joan.invoice.created, wait 3 days, skip if joan.invoice.paid with the same invoiceNumber arrives within 7 days.
+
+Rules:
+- These automations are advisory only. Never grant access, change account state, or replace the direct transactional provisioning/invoice emails.
+- Never include PHI, patient identifiers, passwords, one-time codes, credentials, raw attachments, free-text message bodies, subjects, or headers.
+- Use only the allowlisted fields above; drop unknown keys and trim strings to 200 characters.
+- All links must point to https://joanhealth.tech or a *.joanhealth.tech tenant subdomain and must be HTTPS.
+- Every visible sender display name must be exactly "Joan HealthCare".
+- Reply-to for billing templates must be billing@joanhealth.tech.
+```
+
 ## Where events are emitted
 
 | Event | Source | Condition |
