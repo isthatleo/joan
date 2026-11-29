@@ -37,6 +37,8 @@ type ProvisioningRun = {
   tenant: { id: string; name: string; slug: string } | null;
 };
 
+type PlanPrice = { billingInterval: string; amount: string; isActive?: boolean | null };
+
 type SubscriptionPlan = {
   id: string;
   name: string;
@@ -45,6 +47,9 @@ type SubscriptionPlan = {
   currency: string;
   monthlyPrice: string;
   yearlyPrice: string;
+  setupAmount?: string;
+  perpetualAmount?: string;
+  prices?: PlanPrice[];
   staffLimit: number;
   clientLimit: number;
   storageGb: number;
@@ -53,6 +58,38 @@ type SubscriptionPlan = {
   supportLevel: string;
   isActive: boolean;
 };
+
+function money(value: unknown): string {
+  const amount = Number(value ?? 0);
+  return (Number.isFinite(amount) ? amount : 0).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function planPrice(plan: SubscriptionPlan, interval: string): number {
+  const match = plan.prices?.find(
+    (price) => price.billingInterval === interval && price.isActive !== false && Number(price.amount) > 0,
+  );
+  if (match) return Number(match.amount);
+  if (interval === "annual") return Number(plan.yearlyPrice ?? 0);
+  return Number(plan.monthlyPrice ?? 0);
+}
+
+function setupFee(plan: SubscriptionPlan): number {
+  const match = plan.prices?.find(
+    (price) => price.billingInterval === "implementation" && price.isActive !== false && Number(price.amount) > 0,
+  );
+  if (match) return Number(match.amount);
+  return Number(plan.setupAmount ?? 0);
+}
+
+function cadenceLabel(interval: string): string {
+  if (interval === "annual") return "/year";
+  if (interval === "perpetual") return " once";
+  if (!interval) return " · onboarding only";
+  return "/month";
+}
 
 const orange = "#F97316";
 
@@ -169,7 +206,7 @@ export default function TenantsPage() {
   const [form, setForm] = useState<any>({
     name: "", contactEmail: "", contactPhone: "",
     address: "", city: "", country: "", timezone: "UTC",
-    logoUrl: "", plan: DEFAULT_PLAN_CODE,
+    logoUrl: "", plan: DEFAULT_PLAN_CODE, billingInterval: "monthly",
     adminEmail: "", adminFullName: "",
     departments: [...DEFAULT_DEPTS],
     modules: [...DEFAULT_MODULES],
@@ -295,6 +332,7 @@ export default function TenantsPage() {
       name: "", contactEmail: "", contactPhone: "",
       address: "", city: "", country: "", timezone: "UTC",
       logoUrl: "", plan: plans.find((plan) => plan.isActive)?.code || DEFAULT_PLAN_CODE,
+      billingInterval: "monthly",
       adminEmail: "", adminFullName: "",
       departments: [...DEFAULT_DEPTS], modules: [...DEFAULT_MODULES],
     });
@@ -400,6 +438,7 @@ export default function TenantsPage() {
       timezone: input.timezone || "UTC",
       logoUrl: input.logoUrl || "",
       plan: input.plan || DEFAULT_PLAN_CODE,
+      billingInterval: input.billingInterval || "monthly",
       adminEmail: input.adminEmail || "",
       adminFullName: input.adminFullName || "",
       departments: input.departments || input.seedDepartments || [...DEFAULT_DEPTS],
@@ -477,6 +516,9 @@ export default function TenantsPage() {
   const totalSteps = 9;
   const stepTitles = ["Identity", "Plan", "Contact", "Address", "Branding", "Admin", "Departments", "Modules", "Review"];
   const selectedPlan = plans.find((plan) => plan.code === form.plan || plan.name === form.plan || plan.id === form.plan);
+  const selectedInterval = String(form.billingInterval ?? "monthly");
+  const selectedSetupFee = selectedPlan ? setupFee(selectedPlan) : 0;
+  const selectedSubscription = selectedPlan ? planPrice(selectedPlan, selectedInterval || "monthly") : 0;
 
   return (
     <div className="min-h-screen bg-subtle -m-6 p-4 md:p-8">
@@ -825,10 +867,16 @@ export default function TenantsPage() {
                   <Field label="Admin Email" value={provisionResult.admin?.email} />
                   <Field label="Temporary Password" value={provisionResult.admin?.tempPassword} mono />
                   {provisionResult.invoices?.setup?.number && (
-                    <Field label="Onboarding Invoice" value={provisionResult.invoices.setup.number} />
+                    <Field
+                      label="Onboarding Invoice"
+                      value={`${provisionResult.invoices.setup.number} · ${provisionResult.invoices.currency || ""} ${money(provisionResult.invoices.setup.amount)}`}
+                    />
                   )}
                   {provisionResult.invoices?.subscription?.number && (
-                    <Field label="Subscription Invoice" value={provisionResult.invoices.subscription.number} />
+                    <Field
+                      label="Subscription Invoice"
+                      value={`${provisionResult.invoices.subscription.number} · ${provisionResult.invoices.currency || ""} ${money(provisionResult.invoices.subscription.amount)}`}
+                    />
                   )}
                   {provisionResult.database?.databaseName && (
                     <Field label="Isolated Database" value={provisionResult.database.databaseName} mono />
@@ -857,8 +905,13 @@ export default function TenantsPage() {
                               <p className="mt-1 text-xs text-muted-foreground">{plan.description}</p>
                             </div>
                             <span className="rounded-full bg-muted px-2 py-1 text-xs font-semibold text-foreground">
-                              {plan.currency} {Number(plan.monthlyPrice).toLocaleString()}/mo
+                              {plan.currency} {money(planPrice(plan, selectedInterval || "monthly"))}{cadenceLabel(selectedInterval)}
                             </span>
+                          </div>
+                          <div className="mt-3 rounded-lg border border-border bg-muted/40 px-2.5 py-2 text-[11px]">
+                            <span className="text-muted-foreground">One-time onboarding </span>
+                            <span className="font-semibold text-foreground">{plan.currency} {money(setupFee(plan))}</span>
+                            <span className="text-muted-foreground"> · separate invoice</span>
                           </div>
                           <div className="mt-3 grid grid-cols-3 gap-2 text-[11px] text-muted-foreground">
                             <span>{plan.staffLimit.toLocaleString()} staff</span>
@@ -867,6 +920,31 @@ export default function TenantsPage() {
                           </div>
                         </button>
                       ))}
+                    </div>
+                    <div className="mt-4 rounded-xl border border-border bg-muted/30 p-3">
+                      <p className="text-xs font-semibold text-foreground">Subscription cadence</p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">The onboarding fee is always invoiced once, separately from this choice.</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {[
+                          { value: "monthly", label: "Monthly" },
+                          { value: "annual", label: "Annual" },
+                          { value: "perpetual", label: "Perpetual licence" },
+                          { value: "", label: "Onboarding only" },
+                        ].map((option) => (
+                          <button
+                            key={option.value || "onboarding-only"}
+                            type="button"
+                            onClick={() => setForm({ ...form, billingInterval: option.value })}
+                            className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
+                              selectedInterval === option.value
+                                ? "border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-500/10 dark:text-orange-300"
+                                : "border-border text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                     {errors.plan && <p className="text-xs text-red-600">{errors.plan}</p>}
                     {plans.length === 0 && <SelectField label="Plan *" value={form.plan} onChange={(v: string) => setForm({ ...form, plan: v })} options={["Basic", "Standard", "Premium"]} error={errors.plan} />}
@@ -896,7 +974,19 @@ export default function TenantsPage() {
                   {step === 8 && (
                     <div className="space-y-2 text-sm">
                       <Row k="Hospital" v={form.name} />
-                      <Row k="Plan" v={selectedPlan ? `${selectedPlan.name} (${selectedPlan.currency} ${Number(selectedPlan.monthlyPrice).toLocaleString()}/mo)` : form.plan} />
+                      <Row k="Plan" v={selectedPlan ? selectedPlan.name : form.plan} />
+                      <Row
+                        k="Subscription"
+                        v={selectedPlan && selectedInterval
+                          ? `${selectedPlan.currency} ${money(selectedSubscription)}${cadenceLabel(selectedInterval)}`
+                          : "Onboarding only"}
+                      />
+                      <Row
+                        k="Onboarding fee"
+                        v={selectedPlan
+                          ? `${selectedPlan.currency} ${money(selectedSetupFee)} (separate invoice)`
+                          : "—"}
+                      />
                       <Row k="Contact" v={form.contactEmail} />
                       <Row k="Admin" v={`${form.adminFullName} <${form.adminEmail}>`} />
                       <Row k="Departments" v={form.departments.join(", ")} />

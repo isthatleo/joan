@@ -52,20 +52,25 @@ export function Pricing() {
       .then((data) => {
         if (!active || !Array.isArray(data?.plans) || data.plans.length === 0) return;
         setPlans(
-          data.plans.map((plan: any) => ({
-            name: String(plan.name || ""),
-            description: String(plan.description || ""),
-            monthly: Number(plan.monthlyPrice || 0),
-            yearly: Number(plan.yearlyPrice || 0),
-            setup: Number(plan.setupAmount || 0),
-            perpetual: Number(plan.perpetualAmount || 0),
-            maintenancePercent: String(plan.maintenancePercent || "0"),
-            staff: Number(plan.staffLimit || 0),
-            patients: Number(plan.clientLimit || 0),
-            storage: Number(plan.storageGb || 0),
-            support: String(plan.supportLevel || "standard"),
-            features: Array.isArray(plan.features) ? plan.features.map(String) : [],
-          })),
+          data.plans.map((plan: any) => {
+            const base = PLANS.find((entry) => entry.name === String(plan.name || ""));
+            return {
+              name: String(plan.name || ""),
+              description: String(plan.description || ""),
+              monthly: Number(plan.monthlyPrice || 0),
+              yearly: Number(plan.yearlyPrice || 0),
+              setup: Number(plan.setupAmount || 0),
+              perpetual: Number(plan.perpetualAmount || 0),
+              maintenancePercent: String(plan.maintenancePercent || "0"),
+              staff: Number(plan.staffLimit || 0),
+              patients: Number(plan.clientLimit || 0),
+              storage: Number(plan.storageGb || 0),
+              support: String(plan.supportLevel || "standard"),
+              features: Array.isArray(plan.features) ? plan.features.map(String) : [],
+              badge: base?.badge,
+              featured: base?.featured,
+            };
+          }),
         );
       })
       .catch(() => null);
@@ -85,7 +90,7 @@ export function Pricing() {
                 A tier for every <span className="text-orange-600">scale of care.</span>
               </>
             }
-            description="Start with the workflows you need and grow into the full platform. Every tenant can be configured with its own modules, roles, and limits."
+            description="Start with the workflows you need and grow into the full platform. Every plan has a one-time onboarding fee, invoiced separately from the recurring subscription."
           />
 
           <div className="flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-700 dark:bg-slate-900">
@@ -116,7 +121,7 @@ export function Pricing() {
         </div>
 
         <div className="mt-14 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {PLANS.map((plan) => (
+          {plans.map((plan) => (
             <article
               key={plan.name}
               className={`group relative flex flex-col rounded-[22px] border p-6 transition-all duration-300 hover:-translate-y-1 sm:p-7 ${
@@ -150,6 +155,19 @@ export function Pricing() {
               {annual && (
                 <p className="mt-1.5 text-[10px] font-medium text-emerald-700">
                   Billed annually · save ${number(plan.monthly * 2)}
+                </p>
+              )}
+
+              <div className="mt-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">One-time onboarding</span>
+                  <span className="font-semibold text-slate-950 dark:text-white">${number(plan.setup)}</span>
+                </div>
+                <p className="mt-0.5 text-[10px] text-slate-400">Separate invoice · charged once</p>
+              </div>
+              {plan.perpetual > 0 && (
+                <p className="mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                  Perpetual licence ${number(plan.perpetual)} · {plan.maintenancePercent}% annual maintenance
                 </p>
               )}
 

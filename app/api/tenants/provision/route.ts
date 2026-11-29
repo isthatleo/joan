@@ -735,6 +735,7 @@ export async function POST(request: NextRequest) {
         tempPassword,
       },
       invoices: {
+        currency: quote.setup.currency,
         setup: {
           id: setupInvoice.id,
           number: setupInvoice.invoiceNumber,
