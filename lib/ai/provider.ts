@@ -44,7 +44,7 @@ const COPILOT_PROVIDERS: CopilotProviderSpec[] = [
     defaultModel: "nvidia/nemotron-3.5-lightning-30b-a3b",
     baseURL: "https://integrate.api.nvidia.com/v1",
     tokenParam: "max_tokens",
-    jsonObjectResponseFormat: true,
+    jsonObjectResponseFormat: false,
   },
   {
     name: "openrouter",
