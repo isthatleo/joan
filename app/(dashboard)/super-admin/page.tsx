@@ -1,47 +1,16 @@
 "use client";
 
-import Link from "next/link";
-import { DashboardGreeting } from "@/components/DashboardGreeting";
 import { useEffect, useMemo, useState } from "react";
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Progress,
-  Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui";
-import {
-  DashboardDistributionList,
-  DashboardEmptyState,
-  DashboardKpiCard,
-  DashboardMiniBarChart,
-  DashboardStatusBadge,
-} from "@/components/zyraos-dashboard";
-import type {
-  DashboardDistributionItem,
-  DashboardTrendPoint,
-} from "@/components/zyraos-dashboard";
-import { cn } from "@/lib/utils";
+import Link from "next/link";
 import {
   Activity,
   ArrowUpRight,
+  BarChart3,
   Building2,
   ChevronRight,
+  CreditCard,
   DollarSign,
+  FileText,
   Layers,
   RefreshCw,
   ServerCog,
@@ -50,6 +19,17 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DashboardKpiCard, DashboardDistributionList, DashboardEmptyState, DashboardStatusBadge, DashboardMiniBarChart } from "@/components/zyraos-dashboard";
+import type { DashboardDistributionItem, DashboardTrendPoint } from "@/components/zyraos-dashboard";
+import { cn } from "@/lib/utils";
 
 const SUPER_ADMIN_DASHBOARD_CACHE_KEY = "joan:super-admin-dashboard:v1";
 
@@ -310,11 +290,10 @@ export default function SuperAdminDashboard() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadDashboard(refresh = false) {
+  const loadDashboardData = async (refresh = false) => {
     if (refresh) setIsRefreshing(true);
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 15000);
-
     try {
       const response = await fetch("/api/super-admin/dashboard", {
         cache: "no-store",
@@ -324,682 +303,378 @@ export default function SuperAdminDashboard() {
       let result: any = {};
       try {
         result = await response.json();
-      } catch {
+      } catch (parseErr) {
         result = { error: response.statusText || "Invalid server response" };
       }
-      if (!response.ok) {
-        throw new Error(
-          result?.error || result?.errorMessage || response.statusText || `Server returned ${response.status}`
-        );
+      if (!response.ok || result.error) {
+        throw new Error(result.error || `HTTP ${response.status}`);
       }
-      const nextData = mergePayload(result);
-      setData(nextData);
-      window.sessionStorage.setItem(SUPER_ADMIN_DASHBOARD_CACHE_KEY, JSON.stringify(nextData));
+      setData(mergePayload(result));
       setError(null);
-    } catch (caught) {
-      let friendly = "Failed to load dashboard data";
-      if (caught instanceof DOMException && caught.name === "AbortError") {
-        friendly = "Dashboard data request timed out. Check the database connection and try again.";
-      } else if (caught instanceof Error) {
-        friendly = caught.message || friendly;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setError("Request timed out. The server took too long to respond.");
+      } else {
+        setError(err instanceof Error ? err.message : "Failed to load dashboard");
       }
-      setError(friendly);
     } finally {
       window.clearTimeout(timeoutId);
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }
+  };
 
   useEffect(() => {
-    try {
-      const cached = window.sessionStorage.getItem(SUPER_ADMIN_DASHBOARD_CACHE_KEY);
-      if (cached) {
-        setData(mergePayload(JSON.parse(cached)));
-        setIsLoading(false);
-      }
-    } catch {}
-    void loadDashboard();
+    loadDashboardData();
+    const interval = window.setInterval(() => loadDashboardData(), 60_000);
+    return () => window.clearInterval(interval);
   }, []);
 
-  const stats = data.metrics;
-  const activationRate = stats.hospitals.total
-    ? Math.round((stats.hospitals.active / stats.hospitals.total) * 100)
-    : 0;
-  const billingRiskScore = Math.min(
-    100,
-    (stats.invoices.open + stats.invoices.overdue * 2) * 8 + data.expiringSubscriptions.length * 6
-  );
+  const m = data.metrics;
+  const systemStatusColor = m.systemStatus === "healthy" ? "emerald" : m.systemStatus === "warning" ? "amber" : "red";
 
-  const statusLabel =
-    stats.systemStatus === "healthy"
-      ? "Healthy"
-      : stats.systemStatus === "warning"
-        ? "Needs Review"
-        : "Error";
-
-  const planItems: DashboardDistributionItem[] = data.planDistribution.map((plan) => ({
-    label: plan.plan,
-    count: plan.count,
-    detail: `${plan.count} workspaces / ${plan.active} active`,
-  }));
-  const lifecycleItems: DashboardDistributionItem[] = data.lifecycleDistribution.map((item) => ({
-    label: item.status,
+  const hospitalLifecycleItems: DashboardDistributionItem[] = data.lifecycleDistribution.map((item) => ({
+    label: item.status.charAt(0).toUpperCase() + item.status.slice(1),
     count: item.count,
   }));
 
-  const alerts = useMemo(() => {
-    const items: Array<{
-      severity: "critical" | "warning" | "info";
-      title: string;
-      description: string;
-      href: string;
-    }> = [];
-    if (stats.risk.criticalSecurityEvents || stats.risk.integrationErrors) {
-      items.push({
-        severity: "critical",
-        title: "Platform risks require review",
-        description: `${stats.risk.criticalSecurityEvents} critical security events, ${stats.risk.integrationErrors} integration errors`,
-        href: "/super-admin/system-health",
-      });
-    }
-    if (stats.invoices.overdue) {
-      items.push({
-        severity: "warning",
-        title: `${stats.invoices.overdue} overdue platform invoices`,
-        description: `${money.format(stats.invoices.overdueRevenue)} is past due across all workspaces.`,
-        href: "/super-admin/billing",
-      });
-    }
-    if (data.expiringSubscriptions.length) {
-      items.push({
-        severity: "warning",
-        title: `${data.expiringSubscriptions.length} subscriptions expiring soon`,
-        description: "Workspace subscriptions end within the next 30 days.",
-        href: "/tenants",
-      });
-    }
-    if (stats.hospitals.inactive) {
-      items.push({
-        severity: "info",
-        title: `${stats.hospitals.inactive} inactive workspaces`,
-        description: "Provisioned workspaces are currently paused or archived.",
-        href: "/super-admin/hospitals",
-      });
-    }
-    return items;
-  }, [
-    data.expiringSubscriptions.length,
-    stats.hospitals.inactive,
-    stats.invoices.overdue,
-    stats.invoices.overdueRevenue,
-    stats.risk.criticalSecurityEvents,
-    stats.risk.integrationErrors,
-  ]);
+  const provisioningItems: DashboardDistributionItem[] = data.provisioningDistribution.map((item) => ({
+    label: item.status.charAt(0).toUpperCase() + item.status.slice(1),
+    count: item.count,
+  }));
+
+  const planItems: DashboardDistributionItem[] = data.planDistribution.map((item) => ({
+    label: item.plan,
+    count: item.count,
+    detail: `${item.active} active`,
+  }));
 
   return (
-    <div className="flex flex-col gap-6">
-      <DashboardGreeting roleLabel="Super Admin" />
+    <div className="min-h-screen bg-background">
+      {/* Background glow pattern - Zyraos style */}
+      <div className="fixed inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,var(--primary)/0.08,transparent_60%)] dark:bg-[radial-gradient(ellipse_at_top,var(--primary)/0.05,transparent_60%)]" />
+      <div className="fixed inset-0 -z-10 opacity-10 [background-image:linear-gradient(to_right,rgba(255,255,255,.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,.06)_1px,transparent_1px)] [background-size:48px_48px]" />
 
-      <div className="rounded-3xl border bg-card/85 p-6 shadow-sm backdrop-blur">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+      <div className="space-y-8 lg:space-y-10 p-4 lg:p-6">
+        {/* Page Header - Zyraos style */}
+        <section className="relative overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+          <div className="h-1 w-full bg-gradient-to-r from-primary via-primary/60 to-transparent" />
+          <div className="flex flex-wrap items-start justify-between gap-4 px-5 py-5 sm:px-6">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-foreground/80">
+                PLATFORM OPERATIONS
+              </p>
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                Master Dashboard
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+                Platform-wide hospital management, billing, analytics, and system health overview.
+              </p>
+              <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+                <div className="flex items-baseline gap-2">
+                  <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">Last sync</dt>
+                  <dd className="font-mono text-xs font-medium tabular-nums text-foreground">
+                    {data.generatedAt ? new Date(data.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}
+                  </dd>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">System</dt>
+                  <dd className="font-mono text-xs font-medium tabular-nums text-foreground">
+                    <DashboardStatusBadge status={m.systemStatus as "healthy" | "warning" | "error"} />
+                  </dd>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">Uptime</dt>
+                  <dd className="font-mono text-xs font-medium tabular-nums text-foreground">{m.platform.uptimeLabel}</dd>
+                </div>
+              </dl>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
-              {data.generatedAt ? (
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  </span>
-                  Synced {formatTimestamp(data.generatedAt)}
-                </span>
-              ) : null}
-            </div>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight">Master Dashboard</h1>
-            <p className="mt-2 text-muted-foreground">
-              Overview of all workspaces, billing health, subscriptions, platform operations, and
-              system metrics.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => void loadDashboard(true)}
-              disabled={isRefreshing}
-            >
-              <RefreshCw className={cn("h-4 w-4", isRefreshing && "animate-spin")} />
-              {isRefreshing ? "Refreshing…" : "Refresh"}
-            </Button>
-            <Button asChild>
-              <Link href="/super-admin/hospitals">
-                <Building2 className="h-4 w-4" />
-                Manage Hospitals
-              </Link>
-            </Button>
-          </div>
-        </div>
-        {error ? (
-          <div className="mt-4 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-            {error}
-          </div>
-        ) : null}
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <DashboardKpiCard
-          title="Total Workspaces"
-          value={stats.hospitals.total}
-          description={`${stats.hospitals.active} active, ${stats.hospitals.inactive} inactive`}
-          icon={Building2}
-          trend={{
-            value: Math.abs(stats.hospitals.trend),
-            isPositive: stats.hospitals.trend >= 0,
-            label: "vs last month",
-          }}
-          isLoading={isLoading}
-        />
-        <DashboardKpiCard
-          title="Active Workspaces"
-          value={stats.hospitals.active}
-          description={`${activationRate}% activation rate`}
-          icon={Activity}
-          trend={{ value: activationRate, isPositive: activationRate >= 80, label: "active" }}
-          isLoading={isLoading}
-        />
-        <DashboardKpiCard
-          title="Monthly Revenue"
-          value={money.format(stats.revenue.thisMonth)}
-          description={`Estimated MRR from ${stats.platform.activeSubscriptions} active subscriptions`}
-          icon={DollarSign}
-          trend={{
-            value: Math.abs(stats.revenue.trend),
-            isPositive: stats.revenue.trend >= 0,
-            label: "vs last month",
-          }}
-          isLoading={isLoading}
-        />
-        <DashboardKpiCard
-          title="System Status"
-          value={statusLabel}
-          description={`${stats.invoices.overdue} overdue invoices, ${data.expiringSubscriptions.length} renewals`}
-          icon={ServerCog}
-          isLoading={isLoading}
-        />
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card className="bg-card/85 backdrop-blur">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <DollarSign className="h-4 w-4 text-primary" />
-              Billing Exposure
-            </CardTitle>
-            <CardDescription>Pending and overdue invoices.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-16 w-full" />
-            ) : (
-              <>
-                <div className="text-2xl font-semibold tabular-nums">
-                  {money.format(stats.invoices.outstandingRevenue)}
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {stats.invoices.open} open, {stats.invoices.overdue} overdue
-                </p>
-                <Progress value={billingRiskScore} className="mt-4 h-2" />
-              </>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="bg-card/85 backdrop-blur">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <TrendingUp className="h-4 w-4 text-primary" />
-              Paid Revenue
-            </CardTitle>
-            <CardDescription>Collected platform invoice revenue.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-16 w-full" />
-            ) : (
-              <>
-                <div className="text-2xl font-semibold tabular-nums">
-                  {money.format(stats.revenue.total)}
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {stats.revenue.transactionCount.toLocaleString()} transactions from{" "}
-                  {stats.revenue.source.replaceAll("_", " ")}
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="bg-card/85 backdrop-blur">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Layers className="h-4 w-4 text-primary" />
-              Enabled Modules
-            </CardTitle>
-            <CardDescription>Active workspace module assignments.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-16 w-full" />
-            ) : (
-              <>
-                <div className="text-2xl font-semibold tabular-nums">
-                  {stats.platform.enabledModules}
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Across all provisioned workspaces
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="bg-card/85 backdrop-blur">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Users className="h-4 w-4 text-primary" />
-              Platform Admins
-            </CardTitle>
-            <CardDescription>Super admin control accounts.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-16 w-full" />
-            ) : (
-              <>
-                <div className="text-2xl font-semibold tabular-nums">
-                  {stats.platform.platformAdmins}
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Accounts with platform-level access
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1.5fr_0.9fr]">
-        <Tabs defaultValue="revenue" className="space-y-4">
-          <TabsList className="rounded-full bg-muted/70 p-1">
-            <TabsTrigger
-              value="revenue"
-              className="rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-            >
-              Revenue
-            </TabsTrigger>
-            <TabsTrigger
-              value="growth"
-              className="rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-            >
-              Growth
-            </TabsTrigger>
-            <TabsTrigger
-              value="plans"
-              className="rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-            >
-              Plans
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="revenue" className="mt-0">
-            <Card>
-              <CardHeader>
-                <CardTitle>Revenue Trend</CardTitle>
-                <CardDescription>
-                  Collected platform revenue by issue month.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {isLoading ? (
-                  <Skeleton className="h-56 w-full rounded-2xl" />
-                ) : (
-                  <DashboardMiniBarChart
-                    data={data.revenueTrend}
-                    valueKey="revenue"
-                    label="Revenue"
-                    formatValue={(value) => money.format(value)}
-                  />
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-          <TabsContent value="growth" className="mt-0">
-            <Card>
-              <CardHeader>
-                <CardTitle>Workspace Provisioning Trend</CardTitle>
-                <CardDescription>New workspaces created over the last six months.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {isLoading ? (
-                  <Skeleton className="h-56 w-full rounded-2xl" />
-                ) : (
-                  <DashboardMiniBarChart
-                    data={data.hospitalGrowth}
-                    valueKey="hospitals"
-                    label="Workspace growth"
-                  />
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-          <TabsContent value="plans" className="mt-0">
-            <Card>
-              <CardHeader>
-                <CardTitle>Subscription Plan Mix</CardTitle>
-                <CardDescription>Workspaces grouped by subscription plan.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {isLoading ? (
-                  <Skeleton className="h-56 w-full rounded-2xl" />
-                ) : (
-                  <DashboardDistributionList items={planItems} />
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-primary" />
-              Operational Alerts
-            </CardTitle>
-            <CardDescription>
-              Live issues generated from billing, subscriptions, workspaces, and audit logs.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {isLoading ? (
-              [1, 2, 3].map((item) => (
-                <Skeleton key={item} className="h-20 w-full rounded-2xl" />
-              ))
-            ) : alerts.length ? (
-              alerts.map((alert) => (
-                <Link
-                  key={`${alert.severity}-${alert.title}`}
-                  href={alert.href}
-                  className="block rounded-2xl border bg-muted/20 p-4 transition-colors hover:bg-muted/50"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <Badge
-                        variant={
-                          alert.severity === "critical"
-                            ? "destructive"
-                            : alert.severity === "warning"
-                              ? "secondary"
-                              : "outline"
-                        }
-                        className="mb-2 capitalize"
-                      >
-                        {alert.severity}
-                      </Badge>
-                      <p className="font-medium">{alert.title}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">{alert.description}</p>
-                    </div>
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  </div>
-                </Link>
-              ))
-            ) : (
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-300">
-                No operational alerts. Platform indicators are healthy.
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Workspace Plan Distribution</CardTitle>
-            <CardDescription>Commercial plans across the platform.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-52 w-full rounded-2xl" />
-            ) : (
-              <DashboardDistributionList items={planItems} />
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Workspace Status Distribution</CardTitle>
-            <CardDescription>Lifecycle state of all provisioned workspaces.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-52 w-full rounded-2xl" />
-            ) : (
-              <DashboardDistributionList items={lifecycleItems} />
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <CardTitle>Recent Workspace Provisioning</CardTitle>
-              <CardDescription>Latest workspaces provisioned in the system.</CardDescription>
-            </div>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/super-admin/hospitals">
-                View All <ChevronRight className="ml-1 h-4 w-4" />
-              </Link>
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((item) => (
-                <Skeleton key={item} className="h-12 w-full" />
-              ))}
-            </div>
-          ) : data.recentHospitals.length ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Workspace Name</TableHead>
-                  <TableHead>Slug</TableHead>
-                  <TableHead>Plan</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.recentHospitals.map((hospital) => (
-                  <TableRow key={hospital.id}>
-                    <TableCell className="font-medium">{hospital.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{hospital.slug}</TableCell>
-                    <TableCell className="capitalize">{hospital.plan.replaceAll("_", " ")}</TableCell>
-                    <TableCell>
-                      <DashboardStatusBadge status={hospital.isActive ? "active" : "inactive"} />
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {formatDateOnly(hospital.createdAt)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button asChild variant="ghost" size="sm">
-                        <Link href={`/tenants/${hospital.slug}`}>Manage</Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <DashboardEmptyState label="No workspaces have been provisioned yet." />
-          )}
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <CardTitle>Recent Invoices</CardTitle>
-                <CardDescription>Latest platform billing records.</CardDescription>
-              </div>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/super-admin/billing">
-                  Billing <ChevronRight className="ml-1 h-4 w-4" />
-                </Link>
+              <Button variant="ghost" size="sm" onClick={() => loadDashboardData(true)} disabled={isRefreshing}>
+                <RefreshCw className={cn("h-4 w-4", isRefreshing && "animate-spin")} />
+                Refresh
               </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((item) => (
-                  <Skeleton key={item} className="h-12 w-full" />
-                ))}
-              </div>
-            ) : data.recentInvoices.length ? (
-              <div className="space-y-3">
-                {data.recentInvoices.map((invoice) => (
-                  <div
-                    key={invoice.invoiceNumber}
-                    className="flex items-center justify-between gap-4 rounded-2xl border p-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{invoice.invoiceNumber}</p>
-                      <p className="truncate text-sm text-muted-foreground">
-                        {invoice.hospitalName} / due {invoice.dueDate || "—"}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="font-semibold tabular-nums">{money.format(invoice.amount)}</p>
-                      <DashboardStatusBadge status={invoice.status} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <DashboardEmptyState label="No platform invoices found." />
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Expiring Subscriptions</CardTitle>
-            <CardDescription>Active subscriptions ending within the next 30 days.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((item) => (
-                  <Skeleton key={item} className="h-12 w-full" />
-                ))}
-              </div>
-            ) : data.expiringSubscriptions.length ? (
-              <div className="space-y-3">
-                {data.expiringSubscriptions.map((subscription) => (
-                  <Link
-                    key={subscription.id}
-                    href={`/tenants/${subscription.slug}`}
-                    className="flex items-center justify-between gap-4 rounded-2xl border p-4 transition-colors hover:bg-muted/50"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{subscription.hospitalName}</p>
-                      <p className="truncate text-sm text-muted-foreground">
-                        {subscription.planName} / {subscription.slug}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-sm font-medium tabular-nums">
-                        {formatDateOnly(subscription.endDate)}
-                      </p>
-                      <Badge variant="outline">Scheduled</Badge>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <DashboardEmptyState label="No subscriptions expire in the next 30 days." />
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <CardTitle>Recent Platform Activity</CardTitle>
-              <CardDescription>Latest events from the platform control center.</CardDescription>
-            </div>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/super-admin/audit">
-                Activity Log <ChevronRight className="ml-1 h-4 w-4" />
+              <Link href="/super-admin/hospitals">
+                <Button size="sm">
+                  <Building2 className="h-4 w-4 mr-1.5" />
+                  Hospitals
+                </Button>
               </Link>
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3, 4].map((item) => (
-                <Skeleton key={item} className="h-12 w-full" />
-              ))}
             </div>
-          ) : data.recentActivity.length ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Resource</TableHead>
-                  <TableHead>User</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Time</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.recentActivity.map((activity) => (
-                  <TableRow key={activity.id}>
-                    <TableCell className="font-medium">{activity.action}</TableCell>
-                    <TableCell className="capitalize text-muted-foreground">
-                      {activity.resource}
-                    </TableCell>
-                    <TableCell>{activity.actor}</TableCell>
-                    <TableCell>
-                      <DashboardStatusBadge status={activity.status} />
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatTimestamp(activity.timestamp)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <DashboardEmptyState label="No platform activity has been recorded yet." />
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-        <span className="flex items-center gap-2">
-          <ShieldCheck className="h-3.5 w-3.5" />
-          Read-only platform oversight. Workspace clinical data stays tenant-scoped.
-        </span>
-        <span>
-          {compact.format(stats.platform.eventVolume24h)} events / 24h · Last refreshed{" "}
-          {formatTimestamp(data.generatedAt)}
-        </span>
+        {/* KPI Grid - Zyraos style */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+          <DashboardKpiCard
+            title="Total Hospitals"
+            value={m.hospitals.total}
+            description="Across the platform"
+            icon={Building2}
+            trend={m.hospitals.trend !== 0 ? { value: Math.abs(m.hospitals.trend), isPositive: m.hospitals.trend > 0, label: "vs last month" } : undefined}
+          />
+          <DashboardKpiCard
+            title="Active Hospitals"
+            value={m.hospitals.active}
+            description="Currently operational"
+            icon={ShieldCheck}
+            trend={undefined}
+            isLoading={false}
+          />
+          <DashboardKpiCard
+            title="Total Revenue"
+            value={money.format(m.revenue.total)}
+            description="All-time platform revenue"
+            icon={DollarSign}
+            trend={m.revenue.trend !== 0 ? { value: Math.abs(m.revenue.trend), isPositive: m.revenue.trend > 0, label: "vs last period" } : undefined}
+          />
+          <DashboardKpiCard
+            title="This Month"
+            value={money.format(m.revenue.thisMonth)}
+            description="Current period revenue"
+            icon={CreditCard}
+            trend={undefined}
+          />
+          <DashboardKpiCard
+            title="Active Users (24h)"
+            value={compact.format(m.users.active24h)}
+            description="Unique active sessions"
+            icon={Users}
+            trend={undefined}
+          />
+          <DashboardKpiCard
+            title="Active Subscriptions"
+            value={m.platform.activeSubscriptions}
+            description="Recurring revenue bases"
+            icon={Layers}
+            trend={undefined}
+          />
+        </div>
+
+        {/* Charts Row */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          {/* Revenue Trend */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base font-medium">Revenue Trend</CardTitle>
+                <Badge variant="secondary" className="text-[10px]">{m.revenue.source.replace("_", " ")}</Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <DashboardMiniBarChart
+                data={data.revenueTrend}
+                valueKey="revenue"
+                label="Revenue"
+                formatValue={(v) => new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v)}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Hospital Growth */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-medium">Hospital Growth</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DashboardMiniBarChart
+                data={data.hospitalGrowth}
+                valueKey="schools"
+                label="New Hospitals"
+              />
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Distribution Lists */}
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-medium">Hospital Lifecycle</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DashboardDistributionList items={hospitalLifecycleItems} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-medium">Provisioning Status</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DashboardDistributionList items={provisioningItems} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-medium">Plan Distribution</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DashboardDistributionList items={planItems} />
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Top Hospitals & Recent Activity */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          {/* Top Hospitals by Revenue */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base font-medium">Top Hospitals by Revenue</CardTitle>
+                <Link href="/super-admin/hospitals" className="text-xs font-medium text-primary hover:underline">
+                  View all
+                </Link>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {data.topHospitals.length === 0 ? (
+                <DashboardEmptyState label="No hospital revenue data yet." />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[40%]">Hospital</TableHead>
+                      <TableHead className="text-right">Patients</TableHead>
+                      <TableHead className="text-right">Staff</TableHead>
+                      <TableHead className="text-right">Revenue</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.topHospitals.slice(0, 8).map((h) => (
+                      <TableRow key={h.id} className="hover:bg-muted/50">
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                              <Building2 className="h-4 w-4" />
+                            </div>
+                            <div>
+                              <p className="font-medium text-sm">{h.name}</p>
+                              <p className="text-[11px] text-muted-foreground">{h.slug}</p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono tabular-nums text-sm">{compact.format(h.patientCount)}</TableCell>
+                        <TableCell className="text-right font-mono tabular-nums text-sm">{compact.format(h.staffCount)}</TableCell>
+                        <TableCell className="text-right font-mono tabular-nums text-sm font-medium">{money.format(h.revenue)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Recent Activity */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base font-medium">Recent Platform Activity</CardTitle>
+                <Link href="/super-admin/activity" className="text-xs font-medium text-primary hover:underline">
+                  View all
+                </Link>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {data.recentActivity.length === 0 ? (
+                <DashboardEmptyState label="No recent activity." />
+              ) : (
+                <div className="space-y-3">
+                  {data.recentActivity.slice(0, 8).map((activity) => (
+                    <div key={activity.id} className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 transition-colors hover:bg-muted/50">
+                      <Activity className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-foreground">{activity.action}</p>
+                        <p className="text-[11px] text-muted-foreground truncate">{activity.actor} • {activity.resource}</p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge variant={activity.status === "success" ? "default" : activity.status === "error" ? "destructive" : "secondary"} className="text-[10px]">
+                          {activity.status}
+                        </Badge>
+                        <time className="text-[11px] text-muted-foreground font-mono tabular-nums">
+                          {formatTimestamp(activity.timestamp)}
+                        </time>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* System Health & Recent Invoices */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          {/* System Health */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base font-medium">System Health</CardTitle>
+                <ServerCog className="h-4 w-4 text-muted-foreground" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              {data.systemHealth.length === 0 ? (
+                <DashboardEmptyState label="No system health data available." />
+              ) : (
+                <div className="space-y-3">
+                  {data.systemHealth.map((item) => (
+                    <div key={item.name} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="font-medium">{item.name}</span>
+                        <span className="font-mono tabular-nums text-muted-foreground">{item.value}</span>
+                      </div>
+                      <Progress value={item.score} className="h-1.5" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Recent Invoices */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base font-medium">Recent Invoices</CardTitle>
+                <Link href="/super-admin/billing" className="text-xs font-medium text-primary hover:underline">
+                  View all
+                </Link>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {data.recentInvoices.length === 0 ? (
+                <DashboardEmptyState label="No recent invoices." />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Invoice</TableHead>
+                      <TableHead>Hospital</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Due</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.recentInvoices.slice(0, 8).map((inv) => (
+                      <TableRow key={inv.invoiceNumber} className="hover:bg-muted/50">
+                        <TableCell className="font-mono text-sm">{inv.invoiceNumber}</TableCell>
+                        <TableCell className="text-sm">{inv.hospitalName}</TableCell>
+                        <TableCell className="text-right font-mono tabular-nums text-sm">{money.format(inv.amount)}</TableCell>
+                        <TableCell>
+                          <DashboardStatusBadge status={inv.status as "paid" | "pending" | "overdue" | "draft" | "void" | "cancelled" | "refunded" | "partially_paid" | "failed" | "disputed" | "voided" | "failed" } />
+                        </TableCell>
+                        <TableCell className="text-[11px] text-muted-foreground font-mono tabular-nums">{formatDateOnly(inv.dueDate)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );
