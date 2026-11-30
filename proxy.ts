@@ -125,6 +125,10 @@ function isPlatformPath(pathname: string): boolean {
   if (pathname.startsWith("/master")) return true;
   if (pathname.startsWith("/api/tenants/provision")) return true;
   if (pathname === "/api/tenants") return true;
+  // The registry CRUD route at /api/tenants/[slug] manages platform rows. The
+  // slug in its path names the tenant being administered, not a request-scoped
+  // branch; routing it to that branch would delete metadata from the wrong DB.
+  if (/^\/api\/tenants\/[^/]+\/?$/.test(pathname)) return true;
   if (pathname.startsWith("/api/platform/")) return true;
   if (pathname.startsWith("/docs")) return true;
   if (pathname.startsWith("/contact")) return true;

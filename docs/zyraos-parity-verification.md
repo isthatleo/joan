@@ -96,6 +96,21 @@ The remaining parity gaps from the first audit are now implemented in Joan’s p
 
 Because the platform registry uses `drizzle-orm/neon-http`, these writes use idempotent DDL plus best-effort compensation cleanup rather than a session transaction.
 
+## Result: dashboard and page design
+
+Joan’s authenticated UI now uses the Zyraos stationery vocabulary while keeping Joan’s tenant routing, branding overrides and authorization model:
+
+- Cool neutral page surfaces, warm orange accent, hairline borders, 14px radii and restrained shadows in `app/globals.css`.
+- Shared `PageHeader`, `StatCard` and `SectionCard` primitives use compact uppercase labels, tabular figures, gradient-tinted card surfaces and the thin accent rule seen in the Zyraos dashboard and mail system.
+- New `components/zyraos-dashboard.tsx` adds `DashboardMasthead`, `DashboardDefinitionList` and `DashboardQuickAction`, using monospaced system metadata and definition-list rows rather than school/auth wording.
+- The hospital control tower and platform command center use the masthead treatment with workspace/snapshot metadata. No student, school, Roxanne or credential language is introduced.
+
+Tenant branding still overrides the semantic `--primary` tokens, so each hospital’s configured colors continue to win over the platform default.
+
+## Result: platform tenant-registry routing
+
+The exact platform route `/api/tenants/[slug]` is now explicitly platform-scoped in `proxy.ts`. The slug in that path identifies the registry row being administered; it is not a request-scoped tenant branch hint. This prevents archive, force-purge and suspension operations from reading or deleting the `tenants` registry table from the wrong Neon branch.
+
 ## Result: production smoke checks
 
 Production deployment in this verification round: `FEU7DgHcjDx4j3NL2sAdQtb9sLat` (commit `46df71d`).

@@ -10,11 +10,10 @@
 
 /* ==========================================================================
    JOAN HEALTHCARE OS — Design System
-   Aesthetic: CampusSphere-inspired
-   - Orange accent (#F97316)
-   - Neutral grays, white surfaces
-   - Soft borders, rounded-xl, gentle shadows
-   - Inter sans-serif (NOT mono)
+   Aesthetic: Zyraos-inspired stationery adapted for hospital workspaces
+   - Warm orange accent on cool neutral greys and white card surfaces
+   - Hairline borders, 14px radii, restrained shadows
+   - Inter sans-serif, monospaced system metadata
    - Light + Dark mode
    ========================================================================== */
 
@@ -32,10 +31,10 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222 22% 11%;
 
-    --muted: 220 14% 96%;                 /* gray-100 */
+    --muted: 240 6% 95%;                  /* cool grey-100 */
     --muted-foreground: 220 9% 46%;       /* gray-500 */
 
-    --subtle: 220 14% 98%;                /* page background */
+    --subtle: 240 10% 98.5%;              /* cool page background */
     --subtle-foreground: 220 9% 30%;
 
     /* --- Brand: orange --- */
@@ -72,8 +71,8 @@
     --destructive-soft-foreground: 0 70% 35%;
 
     /* --- Borders / inputs --- */
-    --border: 220 13% 91%;                /* gray-200 */
-    --border-strong: 220 13% 84%;
+    --border: 240 6% 88%;                 /* hairline cool grey */
+    --border-strong: 240 6% 81%;
     --input: 220 13% 91%;
     --ring: 24 95% 53%;
 
@@ -92,7 +91,7 @@
     --chart-4: 280 65% 60%;    /* purple */
     --chart-5: 0 72% 60%;      /* red */
 
-    --radius: 0.75rem;
+    --radius: 0.875rem;
   }
 
   .dark {

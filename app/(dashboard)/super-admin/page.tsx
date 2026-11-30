@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { DashboardGreeting } from "@/components/DashboardGreeting";
 import { useEffect, useMemo, useState } from "react";
-import { PageHeader, StatCard, SectionCard } from "@/components/ui";
+import { StatCard, SectionCard } from "@/components/ui";
+import { DashboardMasthead } from "@/components/zyraos-dashboard";
 import {
   Activity,
   AlertTriangle,
@@ -163,22 +164,30 @@ export default function SuperAdminDashboard() {
     <div>
       <DashboardGreeting roleLabel="Super Admin" />
 
-      <br></br>
-      <PageHeader
+      <DashboardMasthead
+        className="mt-4"
+        eyebrow="Platform operations"
         title="Global Command Center"
-        subtitle="Platform-wide healthcare intelligence, tenant operations, and system oversight."
+        description="Platform-wide healthcare intelligence, tenant operations, and read-only system oversight."
+        meta={[
+          {
+            label: "Snapshot",
+            value: payload?.generatedAt
+              ? new Date(payload.generatedAt).toLocaleTimeString()
+              : "Loading",
+          },
+          { label: "Scope", value: "All workspaces" },
+        ]}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => loadDashboard(false)}
-              disabled={refreshing}
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-              Refresh
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => loadDashboard(false)}
+            disabled={refreshing}
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
         }
       />
 

@@ -17,7 +17,8 @@ interface SectionCardProps {
 
 /**
  * Multi-purpose content panel used for tables, lists, charts, etc.
- * Matches CampusSphere "Recent Invoices", "Plan Distribution", etc.
+ * Uses the Zyraos stationery card: hairline border, soft shadow and a
+ * compact uppercase section header.
  */
 export function SectionCard({
   title,
@@ -32,14 +33,14 @@ export function SectionCard({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border border-border bg-card shadow-sm",
+        "overflow-hidden rounded-2xl border border-border bg-card shadow-sm",
         className
       )}
     >
       {(title || actions) && (
-        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-border bg-gradient-to-r from-primary/[0.03] to-transparent px-5 py-4">
           <div>
-            <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.12em] text-foreground">
               {leadIcon && <span className="text-muted-foreground">{leadIcon}</span>}
               {title}
             </h3>

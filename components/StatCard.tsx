@@ -33,16 +33,18 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "rounded-xl border border-border bg-card p-5 shadow-sm transition-shadow hover:shadow-md",
+        "rounded-2xl border border-border bg-gradient-to-t from-primary/[0.03] to-card p-5 shadow-sm transition-shadow hover:shadow-md",
         className
       )}
     >
-      <div className="flex items-start justify-between">
-        <p className="text-sm font-medium text-muted-foreground">{title}</p>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          {title}
+        </p>
         {Icon && (
           <div
             className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-lg",
+              "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
               TONE_STYLES[tone]
             )}
           >
@@ -51,7 +53,7 @@ export function StatCard({
         )}
       </div>
 
-      <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground">
+      <h2 className="mt-3 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
         {value}
       </h2>
 
@@ -60,10 +62,10 @@ export function StatCard({
           {trend && (
             <span
               className={cn(
-                "rounded-md px-1.5 py-0.5 text-xs font-medium",
-                trend.direction === "up" && "bg-success-soft text-success-soft-foreground",
-                trend.direction === "down" && "bg-destructive-soft text-destructive-soft-foreground",
-                trend.direction === "neutral" && "bg-muted text-muted-foreground"
+                "rounded-md border px-1.5 py-0.5 font-medium tabular-nums",
+                trend.direction === "up" && "border-success/20 bg-success-soft text-success-soft-foreground",
+                trend.direction === "down" && "border-destructive/20 bg-destructive-soft text-destructive-soft-foreground",
+                trend.direction === "neutral" && "border-border bg-muted text-muted-foreground"
               )}
             >
               {trend.value}

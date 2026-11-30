@@ -8,6 +8,7 @@ import {
   getResolvedTenantLoginPath,
   getTenantLoginPath,
 } from "@/lib/tenant-routing";
+import { DB_SCOPE_HEADER, TENANT_SLUG_HEADER } from "@/lib/tenant-db/tenant-context";
 
 process.env.NEXT_PUBLIC_ROOT_DOMAIN = "joanhealth.tech";
 
@@ -43,4 +44,12 @@ test("signed-out routing never falls back to the removed global login", () => {
     getResolvedTenantLoginPath("/tenant/joan-e2e/admin", "joanhealth.tech", null, "hospital_admin"),
     "/tenant-login/joan-e2e",
   );
+});
+
+test("the tenant registry route stays platform-scoped", async () => {
+  const response = await proxy(
+    request("https://joanhealth.tech/api/tenants/joan-e2e", "joanhealth.tech"),
+  );
+  assert.equal(response.headers.get(`x-middleware-request-${DB_SCOPE_HEADER}`), "platform");
+  assert.equal(response.headers.get(`x-middleware-request-${TENANT_SLUG_HEADER}`), null);
 });

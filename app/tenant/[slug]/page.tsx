@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { withTenantPrefix } from "@/lib/tenant-routing";
+import { DashboardMasthead, DashboardQuickAction } from "@/components/zyraos-dashboard";
 
 interface DashboardMetrics {
   totalPatients: number;
@@ -288,33 +289,29 @@ export default function HospitalAdminDashboard() {
   return (
     <div className="space-y-6">
       <DashboardGreeting roleLabel="Hospital Admin" />
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">
-            Hospital Management
-          </p>
-          <h1 className="text-3xl font-bold text-foreground mt-1">
-            Control Tower Dashboard
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Real-time operational overview and management
-          </p>
-          {lastUpdated && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Last updated {lastUpdated.toLocaleTimeString()}
-            </p>
-          )}
-        </div>
-        <button
-          onClick={fetchDashboardData}
-          disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 text-white font-semibold hover:bg-orange-600 disabled:opacity-50 transition-all"
-        >
-          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </div>
+
+      <DashboardMasthead
+        eyebrow="Hospital management"
+        title="Control Tower Dashboard"
+        description="Real-time operational overview, department throughput and workspace health."
+        meta={[
+          { label: "Workspace", value: slug },
+          {
+            label: "Synced",
+            value: lastUpdated ? lastUpdated.toLocaleTimeString() : "Awaiting first load",
+          },
+        ]}
+        actions={
+          <button
+            onClick={fetchDashboardData}
+            disabled={refreshing}
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        }
+      />
 
       {loadError && (
         <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-800 dark:border-yellow-500/30 dark:bg-yellow-500/10 dark:text-yellow-200">
@@ -602,17 +599,14 @@ export default function HospitalAdminDashboard() {
             <Zap className="h-5 w-5 text-orange-500" />
             Quick Actions
           </h2>
-          <div className="space-y-2">
+          <div className="grid gap-2">
             {quickActions.map((action) => (
-              <Link
+              <DashboardQuickAction
                 key={action.label}
+                icon={action.icon}
+                label={action.label}
                 href={toTenantPath(action.href)}
-                className={`flex w-full items-center gap-2 rounded-lg border border-border p-3 hover:border-orange-300 ${action.color} text-sm font-semibold transition-all text-left flex items-center gap-2`}
-              >
-                <action.icon className="h-4 w-4" />
-                <span>{action.label}</span>
-                <ArrowRight className="h-3 w-3 ml-auto" />
-              </Link>
+              />
             ))}
           </div>
         </div>
