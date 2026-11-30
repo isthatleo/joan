@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { platformDb } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/platform-billing";
 import {
@@ -11,6 +11,9 @@ import {
   patients,
   roles,
   securityEvents,
+  subscriptions,
+  subscriptionPlans,
+  tenantModules,
   tenants,
   userRoles,
   userSessions,
@@ -34,6 +37,39 @@ function formatUptime(seconds: number) {
   if (days) return `${days}d ${hours}h`;
   if (hours) return `${hours}h ${minutes}m`;
   return `${Math.max(1, minutes)}m`;
+}
+
+function monthBuckets(now: Date) {
+  return Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (5 - index), 1));
+    const month = date.toLocaleString("en", { month: "short", timeZone: "UTC" });
+    return `${month} ${String(date.getUTCFullYear()).slice(-2)}`;
+  });
+}
+
+function fillRevenueTrend(buckets: string[], rows: any[]) {
+  const totals = new Map(rows.map((row) => [String(row.month), toNumber(row.revenue)]));
+  return buckets.map((month) => ({
+    month,
+    revenue: totals.get(month) || 0,
+    hospitals: 0,
+  }));
+}
+
+function fillHospitalTrend(buckets: string[], rows: any[]) {
+  const totals = new Map(rows.map((row) => [String(row.month), toNumber(row.hospitals)]));
+  return buckets.map((month) => ({
+    month,
+    revenue: 0,
+    hospitals: totals.get(month) || 0,
+  }));
+}
+
+function formatDateOnly(value: unknown) {
+  if (!value) return "";
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  const text = String(value);
+  return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : "";
 }
 
 function selectPlatformRevenue(stats: any) {
@@ -67,6 +103,10 @@ export async function GET(request: NextRequest) {
     last24Hours.setDate(now.getDate() - 1);
     const last30Days = new Date(now);
     last30Days.setDate(now.getDate() - 30);
+    const sixMonthsAgo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1));
+    const thirtyDaysFromNow = new Date(now);
+    thirtyDaysFromNow.setDate(now.getDate() + 30);
+    const trendBuckets = monthBuckets(now);
 
     const [
       tenantStats,
@@ -79,6 +119,11 @@ export async function GET(request: NextRequest) {
       feedbackStats,
       integrationStats,
       roleStats,
+      enabledModuleStats,
+      platformAdminStats,
+      activeSubscriptionStats,
+      lifecycleDistribution,
+      provisioningDistribution,
     ] = await Promise.all([
       platformDb
         .select({
@@ -148,6 +193,48 @@ export async function GET(request: NextRequest) {
         })
         .from(integrations),
       platformDb.select({ total: sql<number>`count(*)` }).from(roles),
+      platformDb
+        .select({ total: sql<number>`count(*)::int` })
+        .from(tenantModules)
+        .where(and(eq(tenantModules.isEnabled, true), isNull(tenantModules.deletedAt))),
+      platformDb
+        .select({ total: sql<number>`count(distinct ${users.id})::int` })
+        .from(users)
+        .leftJoin(userRoles, eq(userRoles.userId, users.id))
+        .leftJoin(roles, eq(roles.id, userRoles.roleId))
+        .where(
+          and(
+            isNull(users.deletedAt),
+            isNull(users.tenantId),
+            or(eq(users.role, "super_admin"), eq(roles.name, "super_admin"))
+          )
+        ),
+      platformDb
+        .select({ total: sql<number>`count(*)::int` })
+        .from(subscriptions)
+        .where(
+          and(
+            sql`lower(coalesce(${subscriptions.status}, '')) = 'active'`,
+            gte(subscriptions.currentPeriodEnd, now),
+            isNull(subscriptions.deletedAt)
+          )
+        ),
+      platformDb
+        .select({
+          status: sql<string>`case when ${tenants.isActive} = true then 'active' else 'inactive' end`,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(tenants)
+        .where(isNull(tenants.deletedAt))
+        .groupBy(sql`case when ${tenants.isActive} = true then 'active' else 'inactive' end`),
+      platformDb
+        .select({
+          status: sql<string>`coalesce(${tenants.provisioningStatus}, 'pending')`,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(tenants)
+        .where(isNull(tenants.deletedAt))
+        .groupBy(sql`coalesce(${tenants.provisioningStatus}, 'pending')`),
     ]);
 
     const [platformRevenueStats] = await platformDb.$queryRaw`
@@ -184,7 +271,9 @@ export async function GET(request: NextRequest) {
         (SELECT coalesce(sum(case when created_at >= ${monthStart} then amount else 0 end), 0) FROM platform_invoice_source WHERE lower(coalesce(status, '')) IN ('paid', 'succeeded', 'success', 'completed', 'settled'))::numeric AS "invoiceThisMonth",
         (SELECT coalesce(sum(case when created_at >= ${previousMonthStart} and created_at < ${monthStart} then amount else 0 end), 0) FROM platform_invoice_source WHERE lower(coalesce(status, '')) IN ('paid', 'succeeded', 'success', 'completed', 'settled'))::numeric AS "invoicePreviousMonth",
         (SELECT count(*) FROM platform_invoice_source WHERE lower(coalesce(status, '')) NOT IN ('paid', 'succeeded', 'success', 'completed', 'settled', 'void', 'cancelled', 'canceled'))::int AS "openInvoices",
-        (SELECT count(*) FROM platform_invoice_source WHERE due_date < current_date AND lower(coalesce(status, '')) NOT IN ('paid', 'succeeded', 'success', 'completed', 'settled', 'void', 'cancelled', 'canceled'))::int AS "overdueInvoices"
+        (SELECT count(*) FROM platform_invoice_source WHERE due_date < current_date AND lower(coalesce(status, '')) NOT IN ('paid', 'succeeded', 'success', 'completed', 'settled', 'void', 'cancelled', 'canceled'))::int AS "overdueInvoices",
+        (SELECT coalesce(sum(amount), 0) FROM platform_invoice_source WHERE lower(coalesce(status, '')) NOT IN ('paid', 'succeeded', 'success', 'completed', 'settled', 'void', 'cancelled', 'canceled'))::numeric AS "outstandingRevenue",
+        (SELECT coalesce(sum(amount), 0) FROM platform_invoice_source WHERE due_date < current_date AND lower(coalesce(status, '')) NOT IN ('paid', 'succeeded', 'success', 'completed', 'settled', 'void', 'cancelled', 'canceled'))::numeric AS "overdueRevenue"
     `;
     const platformRevenue = selectPlatformRevenue(platformRevenueStats);
 
@@ -272,6 +361,133 @@ export async function GET(request: NextRequest) {
       .orderBy(desc(activityLogs.timestamp))
       .limit(8);
 
+    const revenueTrendRaw = await platformDb.$queryRaw`
+      WITH platform_invoice_source AS (
+        SELECT id, tenant_id, status, due_date, created_at, CAST(NULLIF(total_amount, '') AS NUMERIC) AS amount
+        FROM invoices
+        WHERE patient_id IS NULL
+          AND deleted_at IS NULL
+          AND lower(coalesce(status, '')) NOT IN ('void', 'cancelled', 'canceled')
+        UNION ALL
+        SELECT id, tenant_id, status, due_at::date AS due_date, created_at, total AS amount
+        FROM platform_invoices
+        WHERE deleted_at IS NULL
+          AND lower(coalesce(status, '')) NOT IN ('void', 'cancelled', 'canceled')
+      ),
+      platform_payments AS (
+        SELECT p.id, p.created_at, CAST(NULLIF(p.amount, '') AS NUMERIC) AS amount
+        FROM payments p
+        INNER JOIN platform_invoice_source i ON i.id = p.invoice_id
+        WHERE p.deleted_at IS NULL
+          AND lower(coalesce(p.status, '')) IN ('paid', 'succeeded', 'success', 'completed', 'settled')
+      ),
+      payment_trend AS (
+        SELECT to_char(date_trunc('month', created_at), 'Mon YY') AS month,
+               coalesce(sum(amount), 0)::numeric AS revenue
+        FROM platform_payments
+        WHERE created_at >= ${sixMonthsAgo}
+        GROUP BY 1
+      ),
+      invoice_trend AS (
+        SELECT to_char(date_trunc('month', created_at), 'Mon YY') AS month,
+               coalesce(sum(amount), 0)::numeric AS revenue
+        FROM platform_invoice_source
+        WHERE created_at >= ${sixMonthsAgo}
+          AND lower(coalesce(status, '')) IN ('paid', 'succeeded', 'success', 'completed', 'settled')
+        GROUP BY 1
+      )
+      SELECT month, revenue, 'payments' AS source FROM payment_trend
+      UNION ALL
+      SELECT month, revenue, 'invoices' AS source FROM invoice_trend
+    `;
+    const revenueSource = toNumber(platformRevenueStats?.paymentCount) ? "payments" : "invoices";
+    const revenueTrend = fillRevenueTrend(
+      trendBuckets,
+      (revenueTrendRaw as any[]).filter((row) => row.source === revenueSource)
+    );
+
+    const hospitalGrowthRaw = await platformDb
+      .select({
+        month: sql<string>`to_char(date_trunc('month', ${tenants.createdAt}), 'Mon YY')`,
+        hospitals: sql<number>`count(*)::int`,
+      })
+      .from(tenants)
+      .where(gte(tenants.createdAt, sixMonthsAgo))
+      .groupBy(sql`date_trunc('month', ${tenants.createdAt})`)
+      .orderBy(sql`date_trunc('month', ${tenants.createdAt})`);
+    const hospitalGrowth = fillHospitalTrend(trendBuckets, hospitalGrowthRaw);
+
+    const recentHospitals = await platformDb
+      .select({
+        id: tenants.id,
+        name: tenants.name,
+        slug: tenants.slug,
+        plan: tenants.plan,
+        isActive: tenants.isActive,
+        provisioningStatus: tenants.provisioningStatus,
+        createdAt: tenants.createdAt,
+      })
+      .from(tenants)
+      .where(isNull(tenants.deletedAt))
+      .orderBy(desc(tenants.createdAt))
+      .limit(6);
+
+    const recentInvoicesRaw = await platformDb.$queryRaw`
+      WITH platform_invoice_source AS (
+        SELECT id, tenant_id, status, due_date, created_at, invoice_number,
+               CAST(NULLIF(total_amount, '') AS NUMERIC) AS amount
+        FROM invoices
+        WHERE patient_id IS NULL
+          AND deleted_at IS NULL
+          AND lower(coalesce(status, '')) NOT IN ('void', 'cancelled', 'canceled')
+        UNION ALL
+        SELECT id, tenant_id, status, due_at::date AS due_date, created_at, invoice_number, total AS amount
+        FROM platform_invoices
+        WHERE deleted_at IS NULL
+          AND lower(coalesce(status, '')) NOT IN ('void', 'cancelled', 'canceled')
+      )
+      SELECT i.invoice_number AS "invoiceNumber",
+             t.name AS "hospitalName",
+             i.due_date AS "dueDate",
+             i.amount AS "amount",
+             i.status AS "status"
+      FROM platform_invoice_source i
+      LEFT JOIN tenants t ON t.id = i.tenant_id
+      ORDER BY i.created_at DESC
+      LIMIT 6
+    `;
+    const recentInvoices = (recentInvoicesRaw as any[]).map((invoice) => ({
+      invoiceNumber: String(invoice.invoiceNumber || ""),
+      hospitalName: String(invoice.hospitalName || "Unassigned workspace"),
+      dueDate: formatDateOnly(invoice.dueDate),
+      amount: toNumber(invoice.amount),
+      status: String(invoice.status || "pending"),
+    }));
+
+    const expiringSubscriptions = await platformDb
+      .select({
+        id: subscriptions.id,
+        tenantId: tenants.id,
+        hospitalName: tenants.name,
+        slug: tenants.slug,
+        planName: subscriptionPlans.name,
+        endDate: subscriptions.currentPeriodEnd,
+      })
+      .from(subscriptions)
+      .innerJoin(tenants, eq(tenants.id, subscriptions.tenantId))
+      .leftJoin(subscriptionPlans, eq(subscriptionPlans.id, subscriptions.planId))
+      .where(
+        and(
+          sql`lower(coalesce(${subscriptions.status}, '')) = 'active'`,
+          gte(subscriptions.currentPeriodEnd, now),
+          lte(subscriptions.currentPeriodEnd, thirtyDaysFromNow),
+          isNull(subscriptions.deletedAt),
+          isNull(tenants.deletedAt)
+        )
+      )
+      .orderBy(asc(subscriptions.currentPeriodEnd))
+      .limit(6);
+
     const memory = process.memoryUsage();
     const memoryUsage = memory.heapTotal ? Math.round((memory.heapUsed / memory.heapTotal) * 100) : 0;
     const memoryUsedMb = Number((memory.heapUsed / 1024 / 1024).toFixed(1));
@@ -288,6 +504,15 @@ export async function GET(request: NextRequest) {
     const activeActivityUsers24h = toNumber(activityStats[0]?.activeUsers24h);
     const activeAccountUsers = toNumber(userStats[0]?.active);
     const activeUsersDisplay = activeSessionUsers24h || activeSessionUsers || activeActivityUsers24h || activeAccountUsers;
+    const criticalSecurityEvents = toNumber(securityStats[0]?.critical);
+    const integrationErrors = toNumber(integrationStats[0]?.errors);
+    const overdueInvoices = toNumber(platformRevenueStats?.overdueInvoices);
+    const systemStatus =
+      criticalSecurityEvents > 0 || integrationErrors > 0
+        ? "error"
+        : overdueInvoices > 0 || failureRate > 1
+          ? "warning"
+          : "healthy";
 
     return NextResponse.json({
       generatedAt: new Date().toISOString(),
@@ -324,7 +549,9 @@ export async function GET(request: NextRequest) {
         },
         invoices: {
           open: toNumber(platformRevenueStats?.openInvoices),
-          overdue: toNumber(platformRevenueStats?.overdueInvoices),
+          overdue: overdueInvoices,
+          outstandingRevenue: toNumber(platformRevenueStats?.outstandingRevenue),
+          overdueRevenue: toNumber(platformRevenueStats?.overdueRevenue),
         },
         risk: {
           unresolvedSecurityEvents: toNumber(securityStats[0]?.unresolved),
@@ -346,8 +573,36 @@ export async function GET(request: NextRequest) {
           integrationsActive: toNumber(integrationStats[0]?.active),
           integrationsTotal: toNumber(integrationStats[0]?.total),
           rolesTotal: toNumber(roleStats[0]?.total),
+          enabledModules: toNumber(enabledModuleStats[0]?.total),
+          platformAdmins: toNumber(platformAdminStats[0]?.total),
+          activeSubscriptions: toNumber(activeSubscriptionStats[0]?.total),
         },
+        systemStatus,
       },
+      revenueTrend,
+      hospitalGrowth,
+      recentHospitals: recentHospitals.map((hospital) => ({
+        ...hospital,
+        isActive: Boolean(hospital.isActive),
+        createdAt: hospital.createdAt ? new Date(hospital.createdAt).toISOString() : new Date().toISOString(),
+      })),
+      recentInvoices,
+      expiringSubscriptions: expiringSubscriptions.map((subscription) => ({
+        id: subscription.id,
+        tenantId: subscription.tenantId,
+        hospitalName: subscription.hospitalName,
+        slug: subscription.slug,
+        planName: subscription.planName || "Unassigned",
+        endDate: subscription.endDate ? new Date(subscription.endDate).toISOString() : "",
+      })),
+      lifecycleDistribution: lifecycleDistribution.map((item) => ({
+        status: item.status,
+        count: toNumber(item.count),
+      })),
+      provisioningDistribution: provisioningDistribution.map((item) => ({
+        status: item.status,
+        count: toNumber(item.count),
+      })),
       topHospitals: (topHospitals as any[]).map((tenant) => ({
         ...tenant,
         patientCount: toNumber(tenant.patientCount),
