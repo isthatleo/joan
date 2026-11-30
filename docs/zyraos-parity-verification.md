@@ -115,7 +115,7 @@ The exact platform route `/api/tenants/[slug]` is now explicitly platform-scoped
 
 ## Result: production smoke checks
 
-Final launch deployment: commit `6deba64` (following `4d0fd94`, `ee56454`, `826be9d` and `ad6639a`).
+Final launch deployment: commit `f4447e4` (following `8a851ec`, `6deba64`, `4d0fd94`, `ee56454`, `826be9d` and `ad6639a`).
 
 - `https://joanhealth.tech/login` → 404
 - `https://joanhealth.tech/master` → 200
@@ -188,6 +188,8 @@ Both workspaces show all four invoices as `sent` through the tenant-scoped platf
 - A signed `email.received` event addressed to `billing@joanhealth.tech` was POSTed to `/api/resend/email-received` with the live webhook signing secret. The first request returned `{"ok":true}`; the identical second request returned `{"ok":true,"deduped":true}`.
 - The resulting audit row contained only metadata: email id, short hashes of sender/message id, recipient count, attachment counts, subject length, and received timestamp. No body, headers, attachments, credentials, or PHI were stored. The test audit row was removed after verification.
 - Resend email content was reviewed for sender identity and PHI-free copy. Temporary administrator credentials were delivered only in the provisioning response and were never included in email, logs or documentation.
+- After the link-normalization fixes reached production, both provisioning reports were re-sent through the verified accountant email-activity retry path. Resend messages `01a22a16-8393-77c8-afbc-ecf10028731c` and `01a22a16-87ec-7c2f-82d9-bd90cf775d2b` show no `/login/login` in either HTML or plain text.
+- Both invoice statements were re-sent with the corrected contract-link renderer. Resend messages `01a22a1f-1875-7be1-8038-18bc9d0435fa` and `01a22a1f-2507-7863-bfb5-91d504b54f74` contain neither `/login/login` nor `/login/billing`. Older stored metadata is normalized at render time, so later retries also produce canonical links.
 
 ## Remaining limitations
 
