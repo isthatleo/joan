@@ -33,6 +33,16 @@ export function portalRootUrl(value: unknown, fallback = ""): string {
   return raw.replace(/\/+$/, "").replace(/\/login$/i, "");
 }
 
+/**
+ * Normalizes older links that were built by appending paths to the full
+ * `/login` URL. Those links must resolve from the tenant app root instead.
+ */
+export function tenantAppUrl(value: unknown, fallback = ""): string {
+  const root = portalRootUrl(value, fallback);
+  if (!root) return "";
+  return root.replace(/^(https?:\/\/[^/]+)\/login(?=\/|$)/i, "$1");
+}
+
 /** Stable, non-sensitive message reference for support traceability. */
 export function messageReference(seed?: string): string {
   let hash = 2166136261;

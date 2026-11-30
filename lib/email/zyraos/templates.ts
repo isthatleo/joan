@@ -31,6 +31,7 @@ import {
   emailBaseUrl,
   portalRootUrl,
   resolveEmailContext,
+  tenantAppUrl,
   type EmailContext,
   type ResolveEmailContextInput,
 } from "./context";
@@ -323,7 +324,7 @@ function normalize(data: RichEmailData): Normalized {
       status: first(data.contractStatus, contractRaw.status),
       signatoryName: first(data.signatoryName, contractRaw.signatoryName),
       signatoryEmail: first(data.signatoryEmail, contractRaw.signatoryEmail),
-      signUrl: first(data.signUrl, contractRaw.signUrl),
+      signUrl: tenantAppUrl(first(data.signUrl, contractRaw.signUrl)),
     },
     onboardingImpacts: asList(
       first(data.onboardingImpacts, commercial.onboardingImpacts, data.onboardingImpact),

@@ -11,7 +11,7 @@ import { moduleKeyForApiPath, requiredModuleForRoles } from "../lib/tenant-modul
 import { isTenantModuleEnabled, normalizeTenantModules } from "../lib/tenant-modules";
 import { WORKFLOW_EVENTS } from "../lib/email/catalog";
 import { buildRichEmail } from "../lib/email/zyraos/templates";
-import { portalRootUrl } from "../lib/email/zyraos/context";
+import { portalRootUrl, tenantAppUrl } from "../lib/email/zyraos/context";
 
 test("provisioning webhook targets require HTTPS and honor the domain allowlist", () => {
   assert.equal(validateProvisioningWebhookUrl("http://example.test/hook"), null);
@@ -100,12 +100,19 @@ test("portal roots are normalized before sign-in paths are appended", () => {
       planName: "Regional Hospital",
       departments: ["Emergency"],
       enabledModules: ["patients"],
+      signUrl: "https://north-star.joanhealth.tech/login/billing/platform-invoices",
     },
   });
 
+  assert.equal(
+    tenantAppUrl("https://north-star.joanhealth.tech/login/billing/platform-invoices"),
+    "https://north-star.joanhealth.tech/billing/platform-invoices",
+  );
   assert.ok(rich, "provisioning reports must use the rich renderer");
   assert.ok(!rich.html.includes("/login/login"), "HTML must not duplicate the sign-in path");
   assert.ok(!rich.text.includes("/login/login"), "plain text must not duplicate the sign-in path");
+  assert.ok(!rich.html.includes("/login/billing"), "HTML must not keep stale login-prefixed billing links");
+  assert.ok(!rich.text.includes("/login/billing"), "plain text must not keep stale login-prefixed billing links");
   assert.match(rich.html, /https:\/\/north-star\.joanhealth\.tech\/login/);
   assert.match(rich.text, /https:\/\/north-star\.joanhealth\.tech\/login/);
 });
