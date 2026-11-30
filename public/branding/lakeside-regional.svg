@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Lakeside Regional Medical Center">
+  <rect width="128" height="128" rx="28" fill="#1D4ED8"/>
+  <path d="M18 86c14-12 27-12 41 0s27 12 41 0 14-12 10-12" fill="none" stroke="#BFDBFE" stroke-opacity=".75" stroke-width="4" stroke-linecap="round"/>
+  <path d="M18 100c14-12 27-12 41 0s27 12 41 0 14-12 10-12" fill="none" stroke="#93C5FD" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+  <path d="M64 28c15 17 24 28 24 39a24 24 0 0 1-48 0c0-11 9-22 24-39Z" fill="#EFF6FF"/>
+  <path d="M64 48v26M51 61h26" stroke="#1D4ED8" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="64" cy="61" r="31" fill="none" stroke="#60A5FA" stroke-opacity=".45" stroke-width="2"/>
+</svg>

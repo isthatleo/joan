@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="St. Mary's General Hospital">
+  <rect width="128" height="128" rx="28" fill="#0F766E"/>
+  <circle cx="64" cy="64" r="46" fill="none" stroke="#99F6E4" stroke-opacity=".55" stroke-width="3"/>
+  <path d="M64 30a9 9 0 0 1 8.1 5.1l3.4 7 7.6-1.2a9 9 0 0 1 10 11.5l-2.2 7.4 5.8 5.1a9 9 0 0 1 0 13.8l-5.8 5.1 2.2 7.4a9 9 0 0 1-10 11.5l-7.6-1.2-3.4 7A9 9 0 0 1 64 110a9 9 0 0 1-8.1-5.1l-3.4-7-7.6 1.2a9 9 0 0 1-10-11.5l2.2-7.4-5.8-5.1a9 9 0 0 1 0-13.8l5.8-5.1-2.2-7.4a9 9 0 0 1 10-11.5l7.6 1.2 3.4-7A9 9 0 0 1 64 30Z" fill="#ECFEFF" opacity=".12"/>
+  <path d="M56 38h16v18h18v16H72v18H56V72H38V56h18V38Z" fill="#FFFFFF"/>
+  <path d="M64 48v32M48 64h32" stroke="#0F766E" stroke-width="4" stroke-linecap="round"/>
+  <path d="M34 96c7-3 13-3 19 0m22 0c6-3 12-3 19 0" fill="none" stroke="#99F6E4" stroke-width="3" stroke-linecap="round"/>
+</svg>
