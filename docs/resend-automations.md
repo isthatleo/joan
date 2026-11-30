@@ -84,7 +84,8 @@ The two launch workspaces were provisioned and activated in production:
 - `St. Mary’s General Hospital` (`st-marys-general-hospital`) produced the provisioning event from its verified provisioning report and the activation event from its verified `/api/auth/bootstrap` hospital-admin session.
 - `Lakeside Regional Medical Center` (`lakeside-regional-medical-center`) produced the same two events under the same conditions.
 - Both workspaces produced `joan.invoice.created` from their verified standalone billing statement. No `joan.invoice.paid` event has been emitted because no launch invoice has been paid.
-- The three automations remain enabled. Their check-in, activation-nudge and invoice-reminder delays are measured in days, so zero runs immediately after launch is expected and does not indicate a send failure.
+- The three automations remain enabled. Resend shows 6 runs for the onboarding follow-up, 6 for the activation nudge and 5 for the open-invoice reminder after the launch and corrected-link retries.
+- Resend application logs show `POST /events/send` returning `202` for all four allowlisted events. Sampled request bodies for `joan.workspace.provisioned`, `joan.workspace.activated` and `joan.invoice.created` contain only the allowlisted operational fields.
 
 Every payload contains only the allowlisted operational fields. No temporary credentials, patient details, patient identifiers, message bodies, raw headers or attachments are sent to Resend Automations.
 
