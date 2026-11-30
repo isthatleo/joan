@@ -1,264 +1,320 @@
 ﻿"use client";
 
+import { useEffect, useMemo } from "react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
-import { DashboardGreeting } from "@/components/DashboardGreeting";
+import {
+  Activity,
+  CalendarClock,
+  CreditCard,
+  HeartPulse,
+  Microscope,
+  Pill,
+  ShieldCheck,
+} from "lucide-react";
+import {
+  RoleDashboardAlertPanel,
+  RoleDashboardFrame,
+  RoleDashboardKpis,
+  RoleDashboardMetricStrip,
+  RoleDashboardQuickActions,
+  RoleDashboardRefreshButton,
+  RoleDashboardSection,
+  RoleDashboardTabs,
+  RoleDashboardTimeline,
+} from "@/components/zyraos-role-dashboard";
 import { ProfileModeToggle } from "@/components/ProfileModeToggle";
-import { useTenantPath } from "@/hooks/useTenantPath";
-import { Activity, Calendar, CreditCard, HeartPulse, Microscope, Pill, RefreshCw, ShieldAlert, UserRound } from "lucide-react";
+import { useDashboardData } from "@/hooks/use-dashboard-data";
+import { useTenantPath, useTenantSlug } from "@/hooks/useTenantPath";
 
-type DashboardData = {
-  patient: {
-    id: string;
-    name: string;
-    email: string | null;
-    phone: string | null;
-    mrn: string | null;
-    dob: string | null;
-    gender: string | null;
-    address: string | null;
-    allergies?: string[];
-    conditions?: string[];
+type PatientDashboardData = {
+  stats?: {
+    upcomingAppointments?: number;
+    activePrescriptions?: number;
+    outstandingInvoices?: number;
+    completedLabResults?: number;
   };
-  stats: {
-    upcomingAppointments: number;
-    activePrescriptions: number;
-    outstandingInvoices: number;
-    completedLabResults: number;
-  };
-  latestVitals: Array<{
+  latestVitals?: Array<{ id: string; recordedAt?: string | null }>;
+  latestVisit?: { id: string; date?: string | null } | null;
+  upcomingAppointments?: Array<{
     id: string;
-    temperature?: string | null;
-    bloodPressure?: string | null;
-    heartRate?: string | null;
-    oxygenSaturation?: string | null;
-    recordedAt?: string | null;
+    scheduledAt?: string | null;
+    status?: string;
   }>;
-  latestVisit: { id: string; reason?: string | null; notes?: string | null; date?: string | null } | null;
-  upcomingAppointments: Array<{ id: string; scheduledAt?: string | null; status: string; doctorName: string }>;
-  activePrescriptions: Array<{ id: string; medication?: string | null; dosage?: string | null; frequency?: string | null; status?: string | null; prescribedAt?: string | null; prescribedBy?: string | null }>;
-  recentLabResults: Array<{ id: string; testName?: string | null; status?: string | null; orderedAt?: string | null; hasResult: boolean }>;
-  billing: { outstandingAmount: number; hasPaymentClearance: boolean; openInvoices: Array<{ id: string; description?: string | null; amountDue: number; dueDate?: string | null; status?: string | null }> };
-  currency: string;
+  activePrescriptions?: Array<{
+    id: string;
+    status?: string | null;
+    prescribedAt?: string | null;
+  }>;
+  recentLabResults?: Array<{
+    id: string;
+    status?: string | null;
+    orderedAt?: string | null;
+    hasResult?: boolean;
+  }>;
+  billing?: {
+    outstandingAmount?: number;
+    hasPaymentClearance?: boolean;
+    openInvoices?: Array<{
+      id: string;
+      amountDue?: number;
+      dueDate?: string | null;
+      status?: string | null;
+    }>;
+  };
+  currency?: string;
   hasGuardianRole?: boolean;
 };
 
-const currencyFormatter = (currency: string) => new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 2 });
+const EMPTY_DATA: PatientDashboardData = {
+  stats: {},
+  latestVitals: [],
+  latestVisit: null,
+  upcomingAppointments: [],
+  activePrescriptions: [],
+  recentLabResults: [],
+  billing: { openInvoices: [] },
+};
+
+function when(value?: string | null) {
+  if (!value) return "Not scheduled";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Not scheduled" : date.toLocaleString();
+}
 
 export default function PatientDashboardPage() {
-  const params = useParams();
-  const slug = params?.slug as string;
+  const slug = useTenantSlug();
   const tenantPath = useTenantPath();
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const enabled = Boolean(slug);
+  const url = slug
+    ? `/api/tenant/${encodeURIComponent(slug)}/patient/dashboard`
+    : "";
+  const state = useDashboardData<PatientDashboardData>(url, {
+    fallback: EMPTY_DATA,
+    enabled,
+  });
 
-  async function loadDashboard(showSpinner = true) {
-    if (showSpinner) setRefreshing(true);
-    try {
-      const response = await fetch(`/api/tenant/${slug}/patient/dashboard`, { cache: "no-store", credentials: "include" });
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error || "Failed to load patient dashboard");
-      }
-      setError(null);
-      setData(await response.json());
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load patient dashboard");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }
-
+  const reload = state.reload;
   useEffect(() => {
-    loadDashboard();
-    const timer = window.setInterval(() => loadDashboard(false), 15000);
-    return () => window.clearInterval(timer);
-  }, [slug]);
+    const interval = window.setInterval(() => void reload(false), 20000);
+    return () => window.clearInterval(interval);
+  }, []);
 
-  const money = useMemo(() => currencyFormatter(data?.currency || "USD"), [data?.currency]);
+  const data = state.data;
+  const stats = data.stats || {};
+  const billing = data.billing || {};
+  const appointments = data.upcomingAppointments || [];
+  const prescriptions = data.activePrescriptions || [];
+  const labResults = data.recentLabResults || [];
+  const vitalRecords = data.latestVitals || [];
+  const openInvoices = billing.openInvoices || [];
+  const money = useMemo(
+    () =>
+      new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: data.currency || "USD",
+        maximumFractionDigits: 2,
+      }),
+    [data.currency]
+  );
 
-  function exportSummary() {
-    if (!data) return;
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `patient-dashboard-${slug}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-  }
-
-  if (loading) {
-    return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading patient dashboard...</div>;
-  }
-  if (!data) {
-    return <div className="flex h-full items-center justify-center text-sm text-destructive">{error || "Failed to load patient dashboard"}</div>;
-  }
-
-  const latestVitals = data.latestVitals[0];
-  const stats = [
-    { label: "Upcoming Visits", value: data.stats.upcomingAppointments, icon: Calendar, tone: "text-blue-600 bg-blue-500/10" },
-    { label: "Active Medications", value: data.stats.activePrescriptions, icon: Pill, tone: "text-emerald-600 bg-emerald-500/10" },
-    { label: "Outstanding Bills", value: data.stats.outstandingInvoices, icon: CreditCard, tone: "text-amber-600 bg-amber-500/10" },
-    { label: "Lab Results Ready", value: data.stats.completedLabResults, icon: Microscope, tone: "text-violet-600 bg-violet-500/10" },
+  const alerts = [
+    {
+      severity: billing.hasPaymentClearance ? ("info" as const) : ("warning" as const),
+      title: "Result Access",
+      description: billing.hasPaymentClearance
+        ? "Result downloads are currently enabled."
+        : "Some result downloads require cleared payment.",
+      href: tenantPath("/patient-portal/billing"),
+    },
+    {
+      severity: (stats.upcomingAppointments || 0) > 0 ? ("info" as const) : ("info" as const),
+      title: "Upcoming Visits",
+      description: `${stats.upcomingAppointments || 0} appointment${(stats.upcomingAppointments || 0) === 1 ? "" : "s"} on your schedule.`,
+      href: tenantPath("/patient-portal/appointments"),
+    },
+    {
+      severity: (stats.completedLabResults || 0) > 0 ? ("info" as const) : ("info" as const),
+      title: "Lab Results",
+      description: `${stats.completedLabResults || 0} completed result${(stats.completedLabResults || 0) === 1 ? "" : "s"} ready to review.`,
+      href: tenantPath("/patient-portal/results"),
+    },
   ];
 
   return (
-    <div className="space-y-6">
-      <DashboardGreeting roleLabel={data.patient.name || "Patient"} />
-      <ProfileModeToggle currentMode="patient" hasPatientRole hasGuardianRole={data.hasGuardianRole} />
+    <RoleDashboardFrame
+      roleLabel="Patient"
+      eyebrow="Patient Portal"
+      title="Your Care Snapshot"
+      description="A privacy-conscious overview of appointments, medications, lab activity and billing."
+      meta={[
+        { label: "Scope", value: slug || "Workspace" },
+        { label: "Record access", value: billing.hasPaymentClearance ? "Enabled" : "Review" },
+        { label: "Guardian link", value: data.hasGuardianRole ? "Linked" : "Not linked" },
+      ]}
+      actions={
+        <RoleDashboardRefreshButton
+          onClick={() => void reload(true)}
+          isRefreshing={state.isRefreshing}
+        />
+      }
+      error={state.error || (enabled ? null : "No workspace context is available for this patient dashboard.")}
+    >
+      <ProfileModeToggle
+        currentMode="patient"
+        hasPatientRole
+        hasGuardianRole={Boolean(data.hasGuardianRole)}
+      />
 
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-border bg-card p-6 shadow-sm">
-        <div className="space-y-2">
-          <p className="text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">Patient Dashboard</p>
-          <h1 className="text-3xl font-semibold text-foreground">Your Care Snapshot</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">This view refreshes from clinical, pharmacy, lab, and billing updates across the hospital.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={exportSummary} className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted">Export Summary</button>
-          <button onClick={() => loadDashboard()} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-        </div>
+      <RoleDashboardKpis
+        isLoading={state.isLoading}
+        items={[
+          {
+            title: "Upcoming Appointments",
+            value: stats.upcomingAppointments || 0,
+            description: "Visits on your schedule",
+            icon: CalendarClock,
+          },
+          {
+            title: "Active Medications",
+            value: stats.activePrescriptions || 0,
+            description: "Medication records on file",
+            icon: Pill,
+          },
+          {
+            title: "Outstanding Bills",
+            value: stats.outstandingInvoices || 0,
+            description: "Open billing records",
+            icon: CreditCard,
+          },
+          {
+            title: "Lab Results Ready",
+            value: stats.completedLabResults || 0,
+            description: "Completed result records",
+            icon: Microscope,
+          },
+        ]}
+      />
+
+      <RoleDashboardMetricStrip
+        isLoading={state.isLoading}
+        items={[
+          { label: "Vitals on file", value: vitalRecords.length, hint: "Most recent observations" },
+          { label: "Recent visit", value: data.latestVisit ? "Recorded" : "None", hint: when(data.latestVisit?.date) },
+          { label: "Outstanding balance", value: money.format(billing.outstandingAmount || 0), hint: "Across open invoices" },
+          { label: "Open invoices", value: openInvoices.length, hint: "Billing records awaiting closure" },
+        ]}
+      />
+
+      <RoleDashboardAlertPanel
+        alerts={alerts}
+        isLoading={state.isLoading}
+        title="Portal Notices"
+        description="Access and scheduling status without personal or clinical identifiers."
+        emptyLabel="No portal notices at this time."
+      />
+
+      <RoleDashboardTabs
+        isLoading={state.isLoading}
+        tabs={[
+          {
+            value: "appointments",
+            label: "Appointments",
+            title: "Upcoming Appointments",
+            description: "Timing and status only; open the full portal for visit detail.",
+            content: (
+              <RoleDashboardTimeline
+                isLoading={state.isLoading}
+                emptyLabel="No upcoming appointments."
+                items={appointments.slice(0, 6).map((item) => ({
+                  id: item.id,
+                  title: "Scheduled visit",
+                  subtitle: when(item.scheduledAt),
+                  status: item.status || "scheduled",
+                  href: tenantPath("/patient-portal/appointments"),
+                }))}
+              />
+            ),
+          },
+          {
+            value: "medications",
+            label: "Medications",
+            title: "Medication Records",
+            description: "Record counts and status without medication identifiers.",
+            content: (
+              <RoleDashboardTimeline
+                isLoading={state.isLoading}
+                emptyLabel="No active medication records."
+                items={prescriptions.slice(0, 6).map((item) => ({
+                  id: item.id,
+                  title: "Active medication record",
+                  subtitle: `Issued ${when(item.prescribedAt)}`,
+                  status: item.status || "active",
+                  href: tenantPath("/patient-portal/prescriptions"),
+                }))}
+              />
+            ),
+          },
+          {
+            value: "results",
+            label: "Lab Activity",
+            title: "Recent Lab Records",
+            description: "Result availability without test names or values.",
+            content: (
+              <RoleDashboardTimeline
+                isLoading={state.isLoading}
+                emptyLabel="No recent lab records."
+                items={labResults.slice(0, 6).map((item) => ({
+                  id: item.id,
+                  title: item.hasResult ? "Result available" : "Result pending",
+                  subtitle: `Ordered ${when(item.orderedAt)}`,
+                  status: item.status || (item.hasResult ? "completed" : "pending"),
+                  href: tenantPath("/patient-portal/results"),
+                }))}
+              />
+            ),
+          },
+          {
+            value: "billing",
+            label: "Billing",
+            title: "Open Invoices",
+            description: "Amounts and due dates without clinical detail.",
+            content: (
+              <RoleDashboardTimeline
+                isLoading={state.isLoading}
+                emptyLabel="No open invoices."
+                items={openInvoices.slice(0, 6).map((item) => ({
+                  id: item.id,
+                  title: "Open invoice",
+                  subtitle: `Due ${when(item.dueDate)}`,
+                  value: money.format(item.amountDue || 0),
+                  status: item.status || "pending",
+                  href: tenantPath("/patient-portal/billing"),
+                }))}
+              />
+            ),
+          },
+        ]}
+      />
+
+      <RoleDashboardSection title="Quick Actions" description="Patient portal workflows.">
+        <RoleDashboardQuickActions
+          actions={[
+            { label: "Book Appointment", href: tenantPath("/patient-portal/appointments/book"), description: "Request a new visit", icon: CalendarClock },
+            { label: "My Health", href: tenantPath("/my-health"), description: "Open your health summary", icon: HeartPulse },
+            { label: "Lab Results", href: tenantPath("/patient-portal/results"), description: "Review available results", icon: Microscope },
+            { label: "Billing", href: tenantPath("/patient-portal/billing"), description: "Open invoices and payments", icon: CreditCard },
+            { label: "Messages", href: tenantPath("/messages"), description: "Contact the care team", icon: Activity },
+          ]}
+        />
+      </RoleDashboardSection>
+
+      <div className="flex items-center gap-3 rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
+        <ShieldCheck className="h-4 w-4 shrink-0" />
+        <span>This overview intentionally omits patient identifiers, clinical values and raw record content.</span>
+        <Link href={tenantPath("/my-health")} className="ml-auto font-medium text-foreground hover:underline">
+          Open full portal
+        </Link>
       </div>
-
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => (
-          <div key={stat.label} className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">{stat.label}</p>
-                <p className="mt-2 text-3xl font-semibold text-foreground">{stat.value}</p>
-              </div>
-              <div className={`rounded-2xl p-3 ${stat.tone}`}>
-                <stat.icon className="h-5 w-5" />
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-foreground">Live Clinical Snapshot</h2>
-                <p className="text-sm text-muted-foreground">Latest vital signs from nursing and current clinical context.</p>
-              </div>
-              <Link href={tenantPath("/my-health")} className="text-sm font-medium text-primary">Open My Health</Link>
-            </div>
-            <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-2xl border border-border bg-background p-4">
-                <p className="text-sm text-muted-foreground">Blood Pressure</p>
-                <p className="mt-2 text-xl font-semibold text-foreground">{latestVitals?.bloodPressure || "--"}</p>
-              </div>
-              <div className="rounded-2xl border border-border bg-background p-4">
-                <p className="text-sm text-muted-foreground">Heart Rate</p>
-                <p className="mt-2 text-xl font-semibold text-foreground">{latestVitals?.heartRate || "--"}</p>
-              </div>
-              <div className="rounded-2xl border border-border bg-background p-4">
-                <p className="text-sm text-muted-foreground">Temperature</p>
-                <p className="mt-2 text-xl font-semibold text-foreground">{latestVitals?.temperature || "--"}</p>
-              </div>
-              <div className="rounded-2xl border border-border bg-background p-4">
-                <p className="text-sm text-muted-foreground">Oxygen Saturation</p>
-                <p className="mt-2 text-xl font-semibold text-foreground">{latestVitals?.oxygenSaturation || "--"}</p>
-              </div>
-            </div>
-            <div className="mt-4 rounded-2xl border border-dashed border-border bg-background p-4 text-sm text-muted-foreground">
-              Latest visit: <span className="font-medium text-foreground">{data.latestVisit?.reason || "No recent visit recorded"}</span>
-              {data.latestVisit?.date ? ` on ${new Date(data.latestVisit.date).toLocaleString()}` : ""}
-            </div>
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-foreground">Upcoming Appointments</h2>
-                <Link href={tenantPath("/patient-portal/appointments")} className="text-sm font-medium text-primary">Manage</Link>
-              </div>
-              <div className="mt-4 space-y-3">
-                {data.upcomingAppointments.length === 0 ? <p className="text-sm text-muted-foreground">No upcoming appointments.</p> : data.upcomingAppointments.map((appointment) => (
-                  <div key={appointment.id} className="rounded-2xl border border-border bg-background p-4">
-                    <p className="font-medium text-foreground">{appointment.doctorName}</p>
-                    <p className="text-sm text-muted-foreground">{appointment.scheduledAt ? new Date(appointment.scheduledAt).toLocaleString() : "Pending schedule"}</p>
-                    <p className="mt-2 inline-flex rounded-full bg-blue-500/10 px-2 py-1 text-xs font-medium capitalize text-blue-700 dark:text-blue-300">{appointment.status}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-foreground">Medication Updates</h2>
-                <Link href={tenantPath("/patient-portal/prescriptions")} className="text-sm font-medium text-primary">Open prescriptions</Link>
-              </div>
-              <div className="mt-4 space-y-3">
-                {data.activePrescriptions.length === 0 ? <p className="text-sm text-muted-foreground">No active medications on file.</p> : data.activePrescriptions.map((prescription) => (
-                  <div key={prescription.id} className="rounded-2xl border border-border bg-background p-4">
-                    <p className="font-medium text-foreground">{prescription.medication || "Medication"}</p>
-                    <p className="text-sm text-muted-foreground">{[prescription.dosage, prescription.frequency].filter(Boolean).join(" | ") || "Schedule not set"}</p>
-                    <p className="mt-2 text-xs text-muted-foreground">Prescribed by {prescription.prescribedBy || "Care team"}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-primary/10 p-3 text-primary"><UserRound className="h-5 w-5" /></div>
-              <div>
-                <h2 className="text-lg font-semibold text-foreground">Profile Summary</h2>
-                <p className="text-sm text-muted-foreground">MRN {data.patient.mrn || "Pending"}</p>
-              </div>
-            </div>
-            <div className="mt-4 space-y-3 text-sm text-muted-foreground">
-              <p><span className="font-medium text-foreground">Name:</span> {data.patient.name}</p>
-              <p><span className="font-medium text-foreground">Email:</span> {data.patient.email || "Not provided"}</p>
-              <p><span className="font-medium text-foreground">Phone:</span> {data.patient.phone || "Not provided"}</p>
-              <p><span className="font-medium text-foreground">Conditions:</span> {data.patient.conditions?.join(", ") || "None recorded"}</p>
-              <p><span className="font-medium text-foreground">Allergies:</span> {data.patient.allergies?.join(", ") || "None recorded"}</p>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-foreground">Billing and Lab Access</h2>
-              <Link href={tenantPath("/patient-portal/billing")} className="text-sm font-medium text-primary">Go to billing</Link>
-            </div>
-            <p className="mt-2 text-3xl font-semibold text-foreground">{money.format(data.billing.outstandingAmount)}</p>
-            <p className="mt-1 text-sm text-muted-foreground">Outstanding amount across current invoices.</p>
-            <div className="mt-4 rounded-2xl border border-dashed border-border bg-background p-4 text-sm">
-              {data.billing.hasPaymentClearance ? (
-                <span className="inline-flex items-center gap-2 text-emerald-600 dark:text-emerald-300"><HeartPulse className="h-4 w-4" />Lab result download is enabled.</span>
-              ) : (
-                <span className="inline-flex items-center gap-2 text-amber-600 dark:text-amber-300"><ShieldAlert className="h-4 w-4" />Some result downloads require cleared payment.</span>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-foreground">Quick Actions</h2>
-              <Activity className="h-5 w-5 text-muted-foreground" />
-            </div>
-            <div className="mt-4 grid gap-3">
-              <Link href={tenantPath("/patient-portal/appointments/book")} className="rounded-2xl border border-border bg-background px-4 py-3 text-sm font-medium text-foreground transition hover:bg-muted">Book appointment</Link>
-              <Link href={tenantPath("/patient-portal/results")} className="rounded-2xl border border-border bg-background px-4 py-3 text-sm font-medium text-foreground transition hover:bg-muted">View lab results</Link>
-              <Link href={tenantPath("/messages")} className="rounded-2xl border border-border bg-background px-4 py-3 text-sm font-medium text-foreground transition hover:bg-muted">Message care team</Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    </RoleDashboardFrame>
   );
 }

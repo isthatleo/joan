@@ -202,8 +202,7 @@ export function DashboardDistributionList({
 
 export type DashboardTrendPoint = {
   month: string;
-  revenue?: number;
-  hospitals?: number;
+  [key: string]: string | number | undefined;
 };
 
 export function DashboardMiniBarChart({
@@ -213,7 +212,7 @@ export function DashboardMiniBarChart({
   formatValue,
 }: {
   data: DashboardTrendPoint[];
-  valueKey: "revenue" | "hospitals";
+  valueKey: string;
   label: string;
   formatValue?: (value: number) => string;
 }) {
@@ -251,11 +250,27 @@ const DASHBOARD_STATUS_STYLES: Record<string, string> = {
   active: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
   operational: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
   healthy: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
+  excellent: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
   success: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
+  filled: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
+  dispensed: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
   paid: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
+  good: "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  info: "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  approved: "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  review: "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  filling: "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
   inactive: "bg-slate-100 text-slate-800 dark:bg-slate-500/15 dark:text-slate-300",
   paused: "bg-slate-100 text-slate-800 dark:bg-slate-500/15 dark:text-slate-300",
+  "on hold": "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
+  cancelled: "bg-slate-100 text-slate-800 dark:bg-slate-500/15 dark:text-slate-300",
   trial: "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  "in-progress": "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  collected: "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  routine: "bg-slate-100 text-slate-800 dark:bg-slate-500/15 dark:text-slate-300",
+  normal: "bg-slate-100 text-slate-800 dark:bg-slate-500/15 dark:text-slate-300",
+  stat: "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
+  urgent: "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300",
   pending: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
   warning: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
   attention: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",

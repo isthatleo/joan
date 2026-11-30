@@ -1,158 +1,317 @@
 ﻿"use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
-import { Baby, Bell, CalendarDays, CreditCard, FileText, HeartPulse, Microscope, RefreshCw, Users } from "lucide-react";
-import { DashboardGreeting } from "@/components/DashboardGreeting";
+import { useEffect } from "react";
+import {
+  Baby,
+  Bell,
+  CalendarDays,
+  FileText,
+  HeartPulse,
+  Microscope,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+import { DashboardStatusBadge } from "@/components/zyraos-dashboard";
+import {
+  RoleDashboardAlertPanel,
+  RoleDashboardDistributionGrid,
+  RoleDashboardFrame,
+  RoleDashboardKpis,
+  RoleDashboardMetricStrip,
+  RoleDashboardQuickActions,
+  RoleDashboardRefreshButton,
+  RoleDashboardSection,
+  RoleDashboardTabs,
+  RoleDashboardTimeline,
+} from "@/components/zyraos-role-dashboard";
 import { ProfileModeToggle } from "@/components/ProfileModeToggle";
+import { useDashboardData } from "@/hooks/use-dashboard-data";
+import { useTenantPath, useTenantSlug } from "@/hooks/useTenantPath";
 
-type DashboardData = {
-  metrics: {
-    totalChildren: number;
-    activeChildren: number;
-    upcomingAppointments: number;
-    unreadAlerts: number;
-    healthRecordsCount: number;
-    averageHealthScore: number;
+type GuardianDashboardData = {
+  metrics?: {
+    totalChildren?: number;
+    activeChildren?: number;
+    upcomingAppointments?: number;
+    completedAppointments?: number;
+    pendingVaccinations?: number;
+    completedVaccinations?: number;
+    unreadAlerts?: number;
+    healthRecordsCount?: number;
+    averageHealthScore?: number;
+    recentActivityCount?: number;
   };
-  children: Array<{ id: string; name: string; age: number; gender: string; healthStatus: string; nextAppointment?: string | null; outstandingAmount: number }>;
-  upcomingAppointments: Array<{ id: string; childId: string; childName: string; scheduledAt?: string | null; status: string }>;
-  recentActivities: Array<{ id: string; type: string; title: string; description: string; childName: string; timestamp?: string | null }>;
-  alerts: Array<{ id: string; title: string; message: string; childName?: string; read: boolean }>;
-  currency: string;
+  children?: Array<{
+    id: string;
+    healthStatus?: string;
+    vaccinationStatus?: string;
+    lastVisit?: string | null;
+    nextAppointment?: string | null;
+  }>;
+  upcomingAppointments?: Array<{
+    id: string;
+    scheduledAt?: string | null;
+    status?: string;
+  }>;
+  recentActivities?: Array<{
+    id: string;
+    type?: string;
+    title?: string;
+    timestamp?: string | null;
+  }>;
+  alerts?: Array<{
+    id: string;
+    type?: string;
+    title?: string;
+    read?: boolean;
+  }>;
+  currency?: string;
   hasPatientRole?: boolean;
 };
 
+const EMPTY_DATA: GuardianDashboardData = {
+  metrics: {},
+  children: [],
+  upcomingAppointments: [],
+  recentActivities: [],
+  alerts: [],
+};
+
+function when(value?: string | null) {
+  if (!value) return "Not scheduled";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Not scheduled" : date.toLocaleString();
+}
+
+function healthCounts(children: GuardianDashboardData["children"]) {
+  const counts = (children || []).reduce<Record<string, number>>((acc, child) => {
+    const key = child.healthStatus || "unknown";
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, {});
+  return Object.entries(counts)
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count);
+}
+
 export default function GuardianDashboardPage() {
-  const params = useParams();
-  const slug = params?.slug as string;
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const slug = useTenantSlug();
+  const tenantPath = useTenantPath();
+  const enabled = Boolean(slug);
+  const url = slug
+    ? `/api/tenant/${encodeURIComponent(slug)}/guardian/dashboard`
+    : "";
+  const state = useDashboardData<GuardianDashboardData>(url, {
+    fallback: EMPTY_DATA,
+    enabled,
+  });
 
-  async function loadData(showSpinner = true) {
-    if (showSpinner) setRefreshing(true);
-    try {
-      const response = await fetch(`/api/tenant/${slug}/guardian/dashboard`, { cache: "no-store", credentials: "include" });
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error || "Failed to load guardian dashboard");
-      }
-      setError(null);
-      setData(await response.json());
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load guardian dashboard");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }
+  const reload = state.reload;
+  useEffect(() => {
+    const interval = window.setInterval(() => void reload(false), 25000);
+    return () => window.clearInterval(interval);
+  }, []);
 
-  useEffect(() => { loadData(); }, [slug]);
+  const data = state.data;
+  const metrics = data.metrics || {};
+  const children = data.children || [];
+  const appointments = data.upcomingAppointments || [];
+  const activities = data.recentActivities || [];
+  const alerts = data.alerts || [];
+  const unread = alerts.filter((alert) => !alert.read).length;
 
-  if (loading) return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading guardian dashboard...</div>;
-  if (!data) return <div className="flex h-full items-center justify-center text-sm text-destructive">{error || "Failed to load guardian dashboard"}</div>;
-
-  const actions = [
-    { href: `/tenant/${slug}/guardian/family`, label: "Family", icon: Users },
-    { href: `/tenant/${slug}/guardian/book`, label: "Book Appointment", icon: CalendarDays },
-    { href: `/tenant/${slug}/guardian/records`, label: "Health Records", icon: FileText },
-    { href: `/tenant/${slug}/guardian/lab-results`, label: "Lab Results", icon: Microscope },
-  ];
+  const alertItems = alerts.slice(0, 3).map((alert) => ({
+    severity: alert.read ? ("info" as const) : ("warning" as const),
+    title: alert.type === "appointment" ? "Appointment Notice" : alert.type === "health" ? "Health Record Notice" : "Family Notice",
+    description: alert.read ? "Notice has been reviewed." : "A new family notice is waiting for review.",
+    href: tenantPath("/guardian/alerts"),
+  }));
 
   return (
-    <div className="space-y-6">
-      <DashboardGreeting roleLabel="Guardian" />
-      <ProfileModeToggle currentMode="guardian" hasPatientRole={data.hasPatientRole} hasGuardianRole />
+    <RoleDashboardFrame
+      roleLabel="Guardian"
+      eyebrow="Family Health"
+      title="Family Health Overview"
+      description="Linked profiles, appointments, records and notices without child identifiers."
+      meta={[
+        { label: "Scope", value: slug || "Workspace" },
+        { label: "Linked profiles", value: children.length },
+        { label: "Unread notices", value: unread },
+      ]}
+      actions={
+        <RoleDashboardRefreshButton
+          onClick={() => void reload(true)}
+          isRefreshing={state.isRefreshing}
+        />
+      }
+      error={state.error || (enabled ? null : "No workspace context is available for this guardian dashboard.")}
+    >
+      <ProfileModeToggle
+        currentMode="guardian"
+        hasPatientRole={Boolean(data.hasPatientRole)}
+        hasGuardianRole
+      />
 
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-border bg-card p-6 shadow-sm">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">Guardian Dashboard</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Family health command center</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Live child health summaries, appointments, alerts, records, and billing visibility from the tenant care workflows.</p>
-        </div>
-        <button onClick={() => loadData()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
-          <RefreshCw className={`mr-2 inline h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </div>
+      <RoleDashboardKpis
+        isLoading={state.isLoading}
+        items={[
+          {
+            title: "Linked Profiles",
+            value: metrics.totalChildren || children.length,
+            description: `${metrics.activeChildren || 0} active profiles`,
+            icon: Users,
+          },
+          {
+            title: "Upcoming Appointments",
+            value: metrics.upcomingAppointments || appointments.length,
+            description: "Scheduled family visits",
+            icon: CalendarDays,
+          },
+          {
+            title: "Unread Alerts",
+            value: unread,
+            description: `${alerts.length} total notices`,
+            icon: Bell,
+          },
+          {
+            title: "Health Records",
+            value: metrics.healthRecordsCount || 0,
+            description: "Records available to review",
+            icon: FileText,
+          },
+        ]}
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><Users className="h-5 w-5 text-primary" /><p className="mt-3 text-sm text-muted-foreground">Children</p><p className="mt-1 text-3xl font-semibold text-foreground">{data.metrics.totalChildren}</p><p className="text-xs text-muted-foreground">{data.metrics.activeChildren} active profiles</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><CalendarDays className="h-5 w-5 text-primary" /><p className="mt-3 text-sm text-muted-foreground">Upcoming appointments</p><p className="mt-1 text-3xl font-semibold text-foreground">{data.metrics.upcomingAppointments}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><Bell className="h-5 w-5 text-primary" /><p className="mt-3 text-sm text-muted-foreground">Unread alerts</p><p className="mt-1 text-3xl font-semibold text-foreground">{data.metrics.unreadAlerts}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><HeartPulse className="h-5 w-5 text-primary" /><p className="mt-3 text-sm text-muted-foreground">Average health score</p><p className="mt-1 text-3xl font-semibold text-foreground">{data.metrics.averageHealthScore}%</p></div>
-      </div>
+      <RoleDashboardMetricStrip
+        isLoading={state.isLoading}
+        items={[
+          { label: "Completed visits", value: metrics.completedAppointments || 0, hint: "Recorded appointments" },
+          { label: "Vaccinations due", value: metrics.pendingVaccinations || 0, hint: "Follow-up items" },
+          { label: "Health score", value: `${metrics.averageHealthScore || 0}%`, hint: "Aggregate profile score" },
+          { label: "Recent activity", value: metrics.recentActivityCount || activities.length, hint: "Recorded events" },
+        ]}
+      />
 
-      <div className="grid gap-4 lg:grid-cols-[1.25fr_0.85fr]">
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-foreground">Children overview</h2>
-            <Link href={`/tenant/${slug}/guardian/children`} className="text-sm font-medium text-primary hover:underline">Open child profiles</Link>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {data.children.map((child) => (
-              <Link key={child.id} href={`/tenant/${slug}/guardian/children/${child.id}`} className="rounded-2xl border border-border bg-background p-4 hover:bg-muted/60">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-semibold text-foreground">{child.name}</p>
-                    <p className="text-sm text-muted-foreground">Age {child.age} • {child.gender}</p>
-                  </div>
-                  <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium capitalize text-primary">{child.healthStatus}</span>
-                </div>
-                <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
-                  <span>{child.nextAppointment ? new Date(child.nextAppointment).toLocaleDateString() : "No upcoming visit"}</span>
-                  <span>{data.currency} {child.outstandingAmount.toFixed(2)}</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
+      <RoleDashboardAlertPanel
+        alerts={alertItems}
+        isLoading={state.isLoading}
+        title="Family Notices"
+        description="Notice categories only; identifiers and message content are not shown here."
+        emptyLabel="No family notices at this time."
+      />
 
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-foreground">Quick actions</h2>
-          <div className="mt-4 grid gap-3">
-            {actions.map((action) => (
-              <Link key={action.href} href={action.href} className="flex items-center gap-3 rounded-2xl border border-border bg-background px-4 py-3 text-sm font-medium text-foreground hover:bg-muted/60">
-                <action.icon className="h-4 w-4 text-primary" />
-                {action.label}
-              </Link>
-            ))}
-          </div>
-          <div className="mt-6 rounded-2xl border border-border bg-background p-4">
-            <p className="text-sm font-semibold text-foreground">Health records tracked</p>
-            <p className="mt-1 text-2xl font-semibold text-foreground">{data.metrics.healthRecordsCount}</p>
-            <p className="text-sm text-muted-foreground">Visits, prescriptions, and lab records visible from the child record timeline.</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-foreground">Upcoming appointments</h2>
-          <div className="mt-4 space-y-3">
-            {data.upcomingAppointments.length ? data.upcomingAppointments.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-border bg-background p-4">
-                <p className="font-medium text-foreground">{item.childName}</p>
-                <p className="text-sm text-muted-foreground">{item.scheduledAt ? new Date(item.scheduledAt).toLocaleString() : "Date pending"}</p>
+      <RoleDashboardTabs
+        isLoading={state.isLoading}
+        tabs={[
+          {
+            value: "profiles",
+            label: "Profiles",
+            title: "Linked Profiles",
+            description: "Profile status and appointment readiness without names or ages.",
+            content: (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {children.length ? (
+                  children.slice(0, 8).map((child, index) => (
+                    <div key={child.id} className="rounded-2xl border bg-muted/20 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="font-medium">Child profile {String(index + 1).padStart(2, "0")}</p>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {child.vaccinationStatus ? "Vaccination status recorded" : "Vaccination status pending"}
+                          </p>
+                        </div>
+                        <DashboardStatusBadge status={child.healthStatus || "pending"} />
+                      </div>
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        Last visit {when(child.lastVisit)} · Next visit {when(child.nextAppointment)}
+                      </p>
+                    </div>
+                  ))
+                ) : (
+                  <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground sm:col-span-2">
+                    No linked profiles available.
+                  </p>
+                )}
               </div>
-            )) : <div className="rounded-2xl border border-border bg-background p-4 text-sm text-muted-foreground">No upcoming appointments.</div>}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-foreground">Recent activity</h2>
-          <div className="mt-4 space-y-3">
-            {data.recentActivities.length ? data.recentActivities.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-border bg-background p-4">
-                <p className="font-medium text-foreground">{item.title}</p>
-                <p className="text-sm text-muted-foreground">{item.childName} • {item.description}</p>
-              </div>
-            )) : <div className="rounded-2xl border border-border bg-background p-4 text-sm text-muted-foreground">No recent activity.</div>}
-          </div>
-        </div>
+            ),
+          },
+          {
+            value: "appointments",
+            label: "Appointments",
+            title: "Upcoming Appointments",
+            description: "Timing and status only.",
+            content: (
+              <RoleDashboardTimeline
+                isLoading={state.isLoading}
+                emptyLabel="No upcoming appointments."
+                items={appointments.slice(0, 8).map((item) => ({
+                  id: item.id,
+                  title: "Family appointment",
+                  subtitle: when(item.scheduledAt),
+                  status: item.status || "scheduled",
+                  href: tenantPath("/guardian/appointments"),
+                }))}
+              />
+            ),
+          },
+          {
+            value: "activity",
+            label: "Activity",
+            title: "Recent Activity",
+            description: "Activity categories without child identifiers or descriptions.",
+            content: (
+              <RoleDashboardTimeline
+                isLoading={state.isLoading}
+                emptyLabel="No recent activity."
+                items={activities.slice(0, 8).map((item) => ({
+                  id: item.id,
+                  title: item.title || "Health record update",
+                  subtitle: `Recorded ${when(item.timestamp)}`,
+                  status: item.type || "recorded",
+                  href: tenantPath("/guardian/records"),
+                }))}
+              />
+            ),
+          },
+        ]}
+      />
+
+      <RoleDashboardDistributionGrid
+        isLoading={state.isLoading}
+        cards={[
+          {
+            title: "Health Status Mix",
+            description: "Aggregate status across linked profiles.",
+            items: healthCounts(children),
+          },
+          {
+            title: "Notice Status",
+            description: "Read and unread family notices.",
+            items: [
+              { label: "Unread", count: unread },
+              { label: "Read", count: Math.max(alerts.length - unread, 0) },
+            ],
+          },
+        ]}
+      />
+
+      <RoleDashboardSection title="Quick Actions" description="Family portal workflows.">
+        <RoleDashboardQuickActions
+          actions={[
+            { label: "Family Profiles", href: tenantPath("/guardian/family"), description: "Open linked profiles", icon: Users },
+            { label: "Book Appointment", href: tenantPath("/guardian/book"), description: "Request a family visit", icon: CalendarDays },
+            { label: "Health Records", href: tenantPath("/guardian/records"), description: "Review available records", icon: FileText },
+            { label: "Lab Results", href: tenantPath("/guardian/lab-results"), description: "Open result summaries", icon: Microscope },
+            { label: "Notices", href: tenantPath("/guardian/alerts"), description: "Review family alerts", icon: Bell },
+          ]}
+        />
+      </RoleDashboardSection>
+
+      <div className="flex items-center gap-3 rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
+        <ShieldCheck className="h-4 w-4 shrink-0" />
+        <span>Guardian overview data is scoped to linked profiles and shown without child identifiers.</span>
+        <Baby className="ml-auto h-4 w-4 shrink-0" />
       </div>
-    </div>
+    </RoleDashboardFrame>
   );
 }

@@ -1,427 +1,404 @@
 "use client";
 
-import { DashboardGreeting } from "@/components/DashboardGreeting";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
 import {
-  Users,
   Activity,
-  DollarSign,
-  AlertTriangle,
-  Calendar,
-  BarChart3,
   AlertCircle,
+  CalendarDays,
+  DollarSign,
+  FlaskConical,
+  HeartPulse,
   Plus,
-  ArrowRight,
-  Zap,
-  Heart,
-  Bed,
-  TestTube,
-  RefreshCw,
+  Receipt,
+  Stethoscope,
+  Users,
 } from "lucide-react";
-import Link from "next/link";
+import {
+  DashboardDistributionList,
+  DashboardEmptyState,
+  DashboardStatusBadge,
+} from "@/components/zyraos-dashboard";
+import {
+  RoleDashboardAlertPanel,
+  RoleDashboardFrame,
+  RoleDashboardKpis,
+  RoleDashboardMetricStrip,
+  RoleDashboardQuickActions,
+  RoleDashboardRefreshButton,
+  RoleDashboardSection,
+  RoleDashboardTabs,
+  RoleDashboardTimeline,
+} from "@/components/zyraos-role-dashboard";
+import { useDashboardData } from "@/hooks/use-dashboard-data";
+import { useTenantPath } from "@/hooks/useTenantPath";
+import { Progress } from "@/components/ui";
 
-interface DashboardMetrics {
+type Metrics = {
   totalPatients: number;
   patientsToday: number;
+  patientTrendPercent?: number;
   activeAppointments: number;
   completedAppointments: number;
+  appointmentTrendPercent?: number;
   totalRevenue: string;
   todayRevenue: string;
+  revenueTrendPercent?: number;
   pendingInvoices: string;
   bedOccupancy: number;
+  occupiedBeds?: number;
+  totalBeds?: number;
   staffOnDuty: number;
   totalStaff: number;
   pendingLabTests: number;
   completedLabTests: number;
   pharmacyItems: number;
   lowStockItems: number;
-  criticalAlerts: number;
-  systemUptime: string;
   queueCount: number;
-}
+  systemUptime?: string | null;
+};
 
-interface DepartmentMetric {
+type DepartmentMetric = {
   id: string;
   name: string;
   patients: number;
   utilization: number;
-  status: "excellent" | "good" | "warning" | "critical";
+  status: string;
   avgWaitTime: number;
-  revenue: string;
   activeQueue: number;
-}
+};
 
-interface StaffMember {
+type StaffMember = {
   id: string;
-  name: string;
   role: string;
-  department: string;
-  status: "on-duty" | "off-duty" | "on-leave";
-  avatar?: string;
-}
+  status: string;
+};
 
-interface RecentActivity {
+type RecentActivity = {
   id: string;
   action: string;
-  actor: string;
-  timestamp: Date;
+  timestamp: string;
   type: "info" | "success" | "warning" | "error";
+};
+
+type DashboardAlert = {
+  id: string;
+  title: string;
+  message: string;
+  severity: string;
+  type?: string;
+};
+
+const EMPTY_METRICS: Metrics = {
+  totalPatients: 0,
+  patientsToday: 0,
+  activeAppointments: 0,
+  completedAppointments: 0,
+  totalRevenue: "0",
+  todayRevenue: "0",
+  pendingInvoices: "0",
+  bedOccupancy: 0,
+  staffOnDuty: 0,
+  totalStaff: 0,
+  pendingLabTests: 0,
+  completedLabTests: 0,
+  pharmacyItems: 0,
+  lowStockItems: 0,
+  queueCount: 0,
+};
+
+function money(value: string | number | undefined) {
+  const parsed = Number(value || 0);
+  return Number.isFinite(parsed) ? `$${parsed.toFixed(2)}` : "$0.00";
 }
 
-const StatCard = ({
-  title,
-  value,
-  subtitle,
-  icon: Icon,
-  trend,
-  trendDirection,
-  onClick,
-}: {
-  title: string;
-  value: string | number;
-  subtitle: string;
-  icon: React.ReactNode;
-  trend?: string;
-  trendDirection?: "up" | "down";
-  onClick?: () => void;
-}) => (
-  <div
-    onClick={onClick}
-    className={`rounded-2xl border border-border bg-card p-6 transition-all hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/20 ${
-      onClick ? "cursor-pointer" : ""
-    }`}
-  >
-    <div className="mb-4 flex items-start justify-between">
-      <div className="rounded-xl bg-orange-50 p-2.5 text-orange-500 dark:bg-orange-500/15 dark:text-orange-300">
-        {Icon}
-      </div>
-      {trend && (
-        <div
-          className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold ${
-            trendDirection === "up"
-              ? "bg-green-50 text-green-600 dark:bg-green-500/15 dark:text-green-300"
-              : "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300"
-          }`}
-        >
-          {trendDirection === "up" ? "↑" : "↓"} {trend}
-        </div>
-      )}
-    </div>
-    <h3 className="mb-1 text-sm font-medium text-muted-foreground">{title}</h3>
-    <p className="mb-1 text-2xl font-bold text-foreground">{value}</p>
-    <p className="text-xs text-muted-foreground">{subtitle}</p>
-  </div>
-);
+function trend(value: number | undefined, label: string) {
+  if (!value) return undefined;
+  return { value: Math.abs(value), isPositive: value > 0, label };
+}
+
+function normalizeSeverity(severity: string) {
+  if (severity === "urgent" || severity === "error" || severity === "critical") return "critical" as const;
+  if (severity === "warning" || severity === "degraded") return "warning" as const;
+  return "info" as const;
+}
+
+function activityTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Recently" : date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
 
 export default function HospitalAdminDashboard() {
-  const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
-  const [departments, setDepartments] = useState<DepartmentMetric[]>([]);
-  const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
-  const [recentActivities, setRecentActivities] = useState<RecentActivity[]>([]);
-  const [alerts, setAlerts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const tenantPath = useTenantPath();
+  const metricsState = useDashboardData<Metrics>("/api/hospital-admin/metrics", {
+    fallback: EMPTY_METRICS,
+  });
+  const departmentsState = useDashboardData<DepartmentMetric[]>("/api/hospital-admin/departments", {
+    fallback: [],
+  });
+  const staffState = useDashboardData<StaffMember[]>("/api/hospital-admin/staff", {
+    fallback: [],
+  });
+  const activitiesState = useDashboardData<RecentActivity[]>("/api/hospital-admin/activities", {
+    fallback: [],
+  });
+  const alertsState = useDashboardData<DashboardAlert[]>("/api/hospital-admin/alerts", {
+    fallback: [],
+  });
 
-  useEffect(() => {
-    fetchDashboardData();
-    const interval = setInterval(fetchDashboardData, 30000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const fetchDashboardData = async () => {
-    try {
-      setRefreshing(true);
-      const [metricsRes, deptRes, staffRes, activitiesRes, alertsRes] = await Promise.all([
-        fetch("/api/hospital-admin/metrics"),
-        fetch("/api/hospital-admin/departments"),
-        fetch("/api/hospital-admin/staff"),
-        fetch("/api/hospital-admin/activities"),
-        fetch("/api/hospital-admin/alerts"),
-      ]);
-
-      if (metricsRes.ok) setMetrics(await metricsRes.json());
-      if (deptRes.ok) setDepartments(await deptRes.json());
-      if (staffRes.ok) setStaffMembers(await staffRes.json());
-      if (activitiesRes.ok) setRecentActivities(await activitiesRes.json());
-      if (alertsRes.ok) setAlerts(await alertsRes.json());
-
-      setLoading(false);
-    } catch (error) {
-      console.error("Failed to fetch dashboard data:", error);
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <div className="h-2 w-2 animate-pulse rounded-full bg-orange-500" />
-          Loading dashboard...
-        </div>
-      </div>
-    );
-  }
-
-  const quickActions = [
-    { icon: Plus, label: "New Patient", color: "bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300" },
-    { icon: Calendar, label: "Schedule Appointment", color: "bg-green-50 text-green-600 dark:bg-green-500/15 dark:text-green-300" },
-    { icon: DollarSign, label: "Create Invoice", color: "bg-purple-50 text-purple-600 dark:bg-purple-500/15 dark:text-purple-300" },
-    { icon: Heart, label: "Patient Records", color: "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300" },
+  const reloaders = [
+    metricsState.reload,
+    departmentsState.reload,
+    staffState.reload,
+    activitiesState.reload,
+    alertsState.reload,
   ];
 
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      reloaders.forEach((reload) => void reload());
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const metrics = metricsState.data;
+  const departments = departmentsState.data;
+  const staff = staffState.data;
+  const activities = activitiesState.data;
+  const alerts = alertsState.data;
+  const isLoading =
+    metricsState.isLoading ||
+    departmentsState.isLoading ||
+    staffState.isLoading ||
+    activitiesState.isLoading ||
+    alertsState.isLoading;
+  const error = [metricsState.error, departmentsState.error, staffState.error, activitiesState.error, alertsState.error]
+    .filter(Boolean)
+    .join(" ");
+
+  const staffDistribution = useMemo(() => {
+    const counts = staff.reduce<Record<string, number>>((acc, member) => {
+      const key = member.role || "Staff";
+      acc[key] = (acc[key] || 0) + 1;
+      return acc;
+    }, {});
+    return Object.entries(counts)
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count);
+  }, [staff]);
+
+  const operationalAlerts = alerts.map((alert) => ({
+    severity: normalizeSeverity(alert.severity),
+    title: alert.title,
+    description: alert.message,
+    href: alert.type === "billing" ? tenantPath("/accounts") : undefined,
+  }));
+
   return (
-    <div className="space-y-6">
-      <DashboardGreeting roleLabel="Hospital Admin" />
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
-            Hospital Management
-          </p>
-          <h1 className="mt-1 text-3xl font-bold text-foreground">Control Tower Dashboard</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Real-time operational overview and management
-          </p>
-        </div>
-        <button
-          onClick={fetchDashboardData}
-          disabled={refreshing}
-          className="flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 font-semibold text-white transition-all hover:bg-orange-600 disabled:opacity-50"
+    <RoleDashboardFrame
+      roleLabel="Hospital Admin"
+      eyebrow="Hospital Operations"
+      title="Control Tower"
+      description="A single operating view of people, capacity, clinical flow and revenue across this hospital workspace."
+      meta={[
+        { label: "Scope", value: "This workspace" },
+        { label: "System uptime", value: metrics.systemUptime || "Not reported" },
+        { label: "Queue", value: metrics.queueCount },
+      ]}
+      actions={
+        <RoleDashboardRefreshButton
+          onClick={() => reloaders.forEach((reload) => void reload(true))}
+          isRefreshing={metricsState.isRefreshing || alertsState.isRefreshing}
+        />
+      }
+      error={error}
+    >
+      <RoleDashboardKpis
+        isLoading={isLoading}
+        items={[
+          {
+            title: "Total Patients",
+            value: metrics.totalPatients,
+            description: `${metrics.patientsToday} registered today`,
+            icon: Users,
+            trend: trend(metrics.patientTrendPercent, "vs yesterday"),
+          },
+          {
+            title: "Today's Revenue",
+            value: money(metrics.todayRevenue),
+            description: `${money(metrics.totalRevenue)} all time`,
+            icon: DollarSign,
+            trend: trend(metrics.revenueTrendPercent, "vs yesterday"),
+          },
+          {
+            title: "Bed Occupancy",
+            value: `${metrics.bedOccupancy}%`,
+            description: `${metrics.occupiedBeds ?? 0} of ${metrics.totalBeds ?? 0} beds occupied`,
+            icon: HeartPulse,
+          },
+          {
+            title: "Staff On Duty",
+            value: metrics.staffOnDuty,
+            description: `${metrics.totalStaff} active accounts`,
+            icon: Stethoscope,
+          },
+        ]}
+      />
+
+      <RoleDashboardMetricStrip
+        isLoading={isLoading}
+        items={[
+          {
+            label: "Appointments",
+            value: metrics.activeAppointments,
+            hint: `${metrics.completedAppointments} completed today`,
+          },
+          {
+            label: "Lab Tests",
+            value: metrics.pendingLabTests,
+            hint: `${metrics.completedLabTests} completed`,
+          },
+          {
+            label: "Pending Invoices",
+            value: money(metrics.pendingInvoices),
+            hint: "Outstanding balance",
+          },
+          {
+            label: "Inventory",
+            value: metrics.pharmacyItems,
+            hint: `${metrics.lowStockItems} low-stock items`,
+          },
+        ]}
+      />
+
+      <RoleDashboardAlertPanel
+        alerts={operationalAlerts}
+        isLoading={alertsState.isLoading}
+        title="Operational Alerts"
+        description="Live signals that need review in this workspace."
+        emptyLabel="No operational alerts. Current indicators are healthy."
+      />
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <RoleDashboardSection
+          title="Department Performance"
+          description="Queue load and average wait by department."
+          isLoading={departmentsState.isLoading}
         >
-          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </div>
-
-      {alerts.length > 0 && (
-        <div className="grid gap-3 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-500/30 dark:bg-red-500/10">
-          <div className="flex items-center gap-2 font-semibold text-red-900 dark:text-red-200">
-            <AlertTriangle className="h-5 w-5" />
-            Critical Alerts ({alerts.filter((a) => a.severity === "urgent").length})
-          </div>
-          {alerts
-            .filter((a) => a.severity === "urgent")
-            .slice(0, 3)
-            .map((alert) => (
-              <div
-                key={alert.id}
-                className="rounded-lg border border-red-100 bg-white p-3 dark:border-red-500/20 dark:bg-card"
-              >
-                <p className="text-sm font-medium text-red-900 dark:text-red-200">{alert.title}</p>
-                <p className="mt-1 text-xs text-red-700 dark:text-red-300">{alert.message}</p>
-              </div>
-            ))}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Total Patients"
-          value={metrics?.totalPatients ?? 0}
-          subtitle={`${metrics?.patientsToday ?? 0} today`}
-          icon={<Users className="h-6 w-6" />}
-          trend="+12%"
-          trendDirection="up"
-        />
-        <StatCard
-          title="Revenue"
-          value={`$${metrics?.todayRevenue}`}
-          subtitle={`Total: $${metrics?.totalRevenue}`}
-          icon={<DollarSign className="h-6 w-6" />}
-          trend="+8%"
-          trendDirection="up"
-        />
-        <StatCard
-          title="Bed Occupancy"
-          value={`${metrics?.bedOccupancy}%`}
-          subtitle={metrics?.bedOccupancy! > 85 ? "High occupancy" : "Normal"}
-          icon={<Bed className="h-6 w-6" />}
-          trend={metrics?.bedOccupancy! > 85 ? "Critical" : "Stable"}
-          trendDirection={metrics?.bedOccupancy! > 85 ? "up" : "down"}
-        />
-        <StatCard
-          title="Staff On Duty"
-          value={metrics?.staffOnDuty ?? 0}
-          subtitle={`of ${metrics?.totalStaff ?? 0} total`}
-          icon={<Users className="h-6 w-6" />}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <StatCard
-          title="Appointments"
-          value={metrics?.activeAppointments ?? 0}
-          subtitle={`${metrics?.completedAppointments ?? 0} completed today`}
-          icon={<Calendar className="h-6 w-6" />}
-        />
-        <StatCard
-          title="Lab Tests"
-          value={metrics?.pendingLabTests ?? 0}
-          subtitle={`${metrics?.completedLabTests ?? 0} completed`}
-          icon={<TestTube className="h-6 w-6" />}
-        />
-        <StatCard
-          title="Pending Invoices"
-          value={`$${metrics?.pendingInvoices}`}
-          subtitle="Action required"
-          icon={<AlertCircle className="h-6 w-6" />}
-          trend="High"
-          trendDirection="down"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2 rounded-2xl border border-border bg-card p-6">
-          <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-foreground">
-            <BarChart3 className="h-5 w-5 text-orange-500" />
-            Department Performance
-          </h2>
-          <div className="space-y-3">
-            {departments.map((dept) => (
-              <div
-                key={dept.id}
-                className="rounded-lg border border-border bg-background p-4 transition-all hover:border-orange-300 hover:bg-orange-50/30 dark:hover:bg-orange-500/10"
-              >
-                <div className="mb-3 flex items-start justify-between">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">{dept.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {dept.patients} patients • Avg wait: {dept.avgWaitTime}
-                      min
-                    </p>
+          {departments.length ? (
+            <div className="space-y-3">
+              {departments.map((department) => (
+                <div key={department.id} className="rounded-2xl border bg-muted/20 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-foreground">{department.name}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {department.activeQueue} waiting · {department.avgWaitTime} min average wait
+                      </p>
+                    </div>
+                    <DashboardStatusBadge status={department.status} />
                   </div>
-                  <span
-                    className={`rounded-md px-2 py-1 text-xs font-semibold ${
-                      dept.status === "excellent"
-                        ? "bg-green-50 text-green-600 dark:bg-green-500/15 dark:text-green-300"
-                        : dept.status === "good"
-                          ? "bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300"
-                          : dept.status === "warning"
-                            ? "bg-yellow-50 text-yellow-600 dark:bg-yellow-500/15 dark:text-yellow-300"
-                            : "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300"
-                    }`}
-                  >
-                    {dept.status.toUpperCase()}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className={`h-full transition-all ${
-                        dept.utilization > 85
-                          ? "bg-red-500"
-                          : dept.utilization > 70
-                            ? "bg-yellow-500"
-                            : "bg-green-500"
-                      }`}
-                      style={{ width: `${dept.utilization}%` }}
-                    />
+                  <div className="mt-3 flex items-center gap-3">
+                    <Progress value={Math.min(department.utilization, 100)} className="h-2" />
+                    <span className="w-10 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">
+                      {department.utilization}%
+                    </span>
                   </div>
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    {dept.utilization}%
-                  </span>
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
+              ))}
+            </div>
+          ) : (
+            <DashboardEmptyState label="No department activity recorded yet." />
+          )}
+        </RoleDashboardSection>
 
-        <div className="rounded-2xl border border-border bg-card p-6">
-          <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-foreground">
-            <Users className="h-5 w-5 text-orange-500" />
-            On-Duty Staff
-          </h2>
-          <div className="space-y-3">
-            {staffMembers.slice(0, 5).map((staff) => (
-              <div
-                key={staff.id}
-                className="flex items-center gap-3 rounded-lg border border-border bg-background p-3 transition-all hover:bg-muted/50"
-              >
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-orange-600 text-sm font-semibold text-white">
-                  {staff.name
-                    .split(" ")
-                    .map((n) => n[0])
-                    .join("")}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">{staff.name}</p>
-                  <p className="text-xs text-muted-foreground">{staff.role}</p>
-                </div>
-                <div
-                  className={`h-2 w-2 rounded-full ${
-                    staff.status === "on-duty"
-                      ? "bg-green-500"
-                      : staff.status === "on-leave"
-                        ? "bg-yellow-500"
-                        : "bg-gray-300"
-                  }`}
-                />
-              </div>
-            ))}
-            <Link
-              href="/staff-management"
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-orange-300 bg-orange-50 p-2 text-center text-xs font-semibold text-orange-600 transition-all hover:bg-orange-100 dark:bg-orange-500/10 dark:text-orange-300 dark:hover:bg-orange-500/20"
+        <RoleDashboardSection
+          title="Staff Coverage"
+          description="Active workforce distribution by role."
+          isLoading={staffState.isLoading}
+          action={
+            <a
+              href={tenantPath("/staff-management")}
+              className="text-xs font-semibold text-primary-soft-foreground hover:underline"
             >
-              View All Staff <ArrowRight className="h-3 w-3" />
-            </Link>
-          </div>
-        </div>
+              Manage staff
+            </a>
+          }
+        >
+          <DashboardDistributionList items={staffDistribution} />
+        </RoleDashboardSection>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2 rounded-2xl border border-border bg-card p-6">
-          <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-foreground">
-            <Activity className="h-5 w-5 text-orange-500" />
-            Recent Activity
-          </h2>
-          <div className="space-y-3">
-            {recentActivities.slice(0, 6).map((activity) => (
-              <div
-                key={activity.id}
-                className="flex items-center gap-3 rounded-lg border border-border bg-background p-3 transition-all hover:bg-muted/50"
-              >
-                <div
-                  className={`h-2 w-2 rounded-full ${
-                    activity.type === "success"
-                      ? "bg-green-500"
-                      : activity.type === "warning"
-                        ? "bg-yellow-500"
-                        : activity.type === "error"
-                          ? "bg-red-500"
-                          : "bg-blue-500"
-                  }`}
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-foreground">{activity.action}</p>
-                  <p className="text-xs text-muted-foreground">
-                    by {activity.actor} • {new Date(activity.timestamp).toLocaleTimeString()}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-border bg-card p-6">
-          <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-foreground">
-            <Zap className="h-5 w-5 text-orange-500" />
-            Quick Actions
-          </h2>
-          <div className="space-y-2">
-            {quickActions.map((action) => (
-              <button
-                key={action.label}
-                className={`flex w-full items-center gap-2 rounded-lg border border-border p-3 text-left text-sm font-semibold transition-all hover:border-orange-300 ${action.color}`}
-              >
-                <action.icon className="h-4 w-4" />
-                <span>{action.label}</span>
-                <ArrowRight className="ml-auto h-3 w-3" />
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+      <RoleDashboardTabs
+        isLoading={isLoading}
+        tabs={[
+          {
+            value: "activity",
+            label: "Recent Activity",
+            title: "Recent Activity",
+            description: "A read-only trail of recent workspace events.",
+            content: (
+              <RoleDashboardTimeline
+                emptyLabel="No recent activity recorded for this workspace."
+                isLoading={activitiesState.isLoading}
+                items={activities.slice(0, 6).map((activity) => ({
+                  id: activity.id,
+                  title: activity.action,
+                  subtitle: activityTime(activity.timestamp),
+                  status: activity.type === "error" ? "critical" : activity.type,
+                }))}
+              />
+            ),
+          },
+          {
+            value: "actions",
+            label: "Quick Actions",
+            title: "Quick Actions",
+            description: "Open the most used hospital workflows.",
+            content: (
+              <RoleDashboardQuickActions
+                actions={[
+                  {
+                    label: "Register Patient",
+                    href: tenantPath("/patients/register"),
+                    description: "Add a patient record",
+                    icon: Plus,
+                  },
+                  {
+                    label: "Book Appointment",
+                    href: tenantPath("/appointments/book"),
+                    description: "Schedule a visit",
+                    icon: CalendarDays,
+                  },
+                  {
+                    label: "Billing",
+                    href: tenantPath("/billing"),
+                    description: "Review invoices and payments",
+                    icon: Receipt,
+                  },
+                  {
+                    label: "Lab Orders",
+                    href: tenantPath("/lab-orders"),
+                    description: "Open the lab order registry",
+                    icon: FlaskConical,
+                  },
+                  {
+                    label: "Queue",
+                    href: tenantPath("/queue"),
+                    description: "View the live patient queue",
+                    icon: Activity,
+                  },
+                  {
+                    label: "Patient Records",
+                    href: tenantPath("/patients"),
+                    description: "Open patient records",
+                    icon: AlertCircle,
+                  },
+                ]}
+              />
+            ),
+          },
+        ]}
+      />
+    </RoleDashboardFrame>
   );
 }

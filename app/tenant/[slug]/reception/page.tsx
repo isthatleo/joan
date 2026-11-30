@@ -1,351 +1,400 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
 import {
   AlertOctagon,
-  Calendar,
+  CalendarClock,
   CheckCircle2,
   ClipboardList,
   Clock3,
   Phone,
-  RefreshCw,
   UserCheck,
   UserPlus,
   Users,
 } from "lucide-react";
-import { DashboardGreeting } from "@/components/DashboardGreeting";
-import { KPICard } from "@/components/KPICard";
-import { useTenantPath } from "@/hooks/useTenantPath";
+import { DashboardStatusBadge } from "@/components/zyraos-dashboard";
+import {
+  RoleDashboardAlertPanel,
+  RoleDashboardDistributionGrid,
+  RoleDashboardFrame,
+  RoleDashboardKpis,
+  RoleDashboardMetricStrip,
+  RoleDashboardQuickActions,
+  RoleDashboardRefreshButton,
+  RoleDashboardSection,
+  RoleDashboardTable,
+  RoleDashboardTabs,
+  RoleDashboardTimeline,
+} from "@/components/zyraos-role-dashboard";
+import { Button } from "@/components/ui";
+import { useDashboardData } from "@/hooks/use-dashboard-data";
+import { useTenantPath, useTenantSlug } from "@/hooks/useTenantPath";
 
 type DashboardMetrics = {
-  totalPatientsToday: number;
-  checkedInToday: number;
-  waitingInQueue: number;
-  completedAppointments: number;
-  emergencyAlerts: number;
-  newRegistrations: number;
-  averageWaitTime: number;
-  satisfactionScore: number;
-  upcomingAppointments: number;
-  noShowsToday: number;
+  totalPatientsToday?: number;
+  checkedInToday?: number;
+  waitingInQueue?: number;
+  completedAppointments?: number;
+  emergencyAlerts?: number;
+  newRegistrations?: number;
+  averageWaitTime?: number;
+  satisfactionScore?: number;
+  upcomingAppointments?: number;
+  noShowsToday?: number;
 };
 
 type AppointmentRow = {
   id: string;
-  patientId: string;
-  patientName: string;
-  medicalRecordNumber: string | null;
-  patientPhone: string | null;
-  doctorName: string;
-  scheduledAt: string | null;
-  time: string;
-  status: string;
-  type: string;
+  patientId?: string | null;
+  doctorName?: string | null;
+  department?: string | null;
+  scheduledAt?: string | null;
+  time?: string;
+  status?: string;
+  type?: string;
 };
 
 type QueueRow = {
   id: string;
-  patientId: string;
-  patientName: string;
-  priority: string;
-  actualWaitTime: string;
-  estimatedWaitTime: string;
-  status: string;
-  queueNumber: string | null;
-  position: number;
+  patientId?: string | null;
+  priority?: string;
+  actualWaitTime?: string;
+  estimatedWaitTime?: string;
+  status?: string;
+  queueNumber?: string | null;
+  position?: number;
+  appointmentType?: string;
+  department?: string;
 };
 
 type AlertRow = {
   id: string;
-  type: string;
-  title: string;
-  message: string;
-  priority: string;
-  timestamp: string;
+  type?: string;
+  title?: string;
+  message?: string;
+  priority?: string;
 };
 
-function statusTone(status: string) {
-  if (status === "completed") return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
-  if (status === "checked-in") return "bg-sky-500/10 text-sky-700 dark:text-sky-300";
-  if (status === "called") return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
-  if (status === "with-doctor") return "bg-violet-500/10 text-violet-700 dark:text-violet-300";
-  if (status === "cancelled" || status === "no-show") return "bg-rose-500/10 text-rose-700 dark:text-rose-300";
-  return "bg-muted text-muted-foreground";
-}
+type AppointmentTableRow = {
+  id: string;
+  slot: ReactNode;
+  department: ReactNode;
+  status: ReactNode;
+  actions: ReactNode;
+};
 
-function priorityTone(priority: string) {
-  if (priority === "urgent") return "bg-rose-500/10 text-rose-700 dark:text-rose-300";
-  if (priority === "high") return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
-  return "bg-muted text-muted-foreground";
+function countBy<T extends { status?: string; priority?: string }>(rows: T[], key: "status" | "priority") {
+  const counts = rows.reduce<Record<string, number>>((acc, row) => {
+    const value = (row[key] || "unknown").replace(/_/g, " ");
+    acc[value] = (acc[value] || 0) + 1;
+    return acc;
+  }, {});
+  return Object.entries(counts)
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count);
 }
 
 export default function ReceptionistDashboardPage() {
-  const params = useParams();
-  const slug = String(params?.slug || "");
-  const toTenantPath = useTenantPath();
-  const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
-  const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
-  const [queue, setQueue] = useState<QueueRow[]>([]);
-  const [alerts, setAlerts] = useState<AlertRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const slug = useTenantSlug();
+  const tenantPath = useTenantPath();
+  const enabled = Boolean(slug);
+  const base = slug ? `/api/tenant/${encodeURIComponent(slug)}/receptionist` : "";
+  const [notice, setNotice] = useState("");
 
-  const fetchDashboardData = async () => {
-    try {
-      setRefreshing(true);
-      const [metricsRes, appointmentsRes, queueRes, alertsRes] = await Promise.all([
-        fetch(`/api/tenant/${slug}/receptionist/metrics`),
-        fetch(`/api/tenant/${slug}/receptionist/appointments?today=true`),
-        fetch(`/api/tenant/${slug}/receptionist/queue`),
-        fetch(`/api/tenant/${slug}/receptionist/alerts`),
-      ]);
+  const metricsState = useDashboardData<DashboardMetrics>(base ? `${base}/metrics` : "", {
+    fallback: {},
+    enabled,
+  });
+  const appointmentsState = useDashboardData<AppointmentRow[]>(base ? `${base}/appointments?today=true` : "", {
+    fallback: [],
+    enabled,
+  });
+  const queueState = useDashboardData<QueueRow[]>(base ? `${base}/queue` : "", {
+    fallback: [],
+    enabled,
+  });
+  const alertsState = useDashboardData<AlertRow[]>(base ? `${base}/alerts` : "", {
+    fallback: [],
+    enabled,
+  });
 
-      if (metricsRes.ok) setMetrics(await metricsRes.json());
-      if (appointmentsRes.ok) setAppointments(await appointmentsRes.json());
-      if (queueRes.ok) setQueue(await queueRes.json());
-      if (alertsRes.ok) setAlerts(await alertsRes.json());
-    } catch (error) {
-      console.error("Failed to fetch receptionist dashboard:", error);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+  const reloadAll = async (refresh = false) => {
+    setNotice("");
+    await Promise.all([
+      metricsState.reload(refresh),
+      appointmentsState.reload(refresh),
+      queueState.reload(refresh),
+      alertsState.reload(refresh),
+    ]);
   };
 
   useEffect(() => {
+    const interval = window.setInterval(() => void reloadAll(false), 30000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const metrics = metricsState.data || {};
+  const appointments = appointmentsState.data || [];
+  const queue = queueState.data || [];
+  const alerts = alertsState.data || [];
+  const activeQueue = queue.filter((item) => item.status !== "completed" && item.status !== "cancelled");
+  const error = [metricsState.error, appointmentsState.error, queueState.error, alertsState.error]
+    .filter(Boolean)
+    .join(" ");
+  const isLoading = metricsState.isLoading || appointmentsState.isLoading || queueState.isLoading;
+
+  const runAction = async (url: string, body?: Record<string, string>) => {
     if (!slug) return;
-    fetchDashboardData();
-    const interval = setInterval(fetchDashboardData, 30000);
-    return () => clearInterval(interval);
-  }, [slug]);
-
-  const activeQueue = useMemo(() => queue.filter((item) => item.status !== "completed" && item.status !== "cancelled"), [queue]);
-  const topAlerts = alerts.slice(0, 3);
-
-  const markCheckedIn = async (appointmentId: string, patientId: string) => {
-    await fetch(`/api/tenant/${slug}/receptionist/check-in`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ patientId, appointmentId }),
-    }).catch(() => null);
-    fetchDashboardData();
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        credentials: "include",
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (!response.ok) throw new Error("Front desk action failed");
+      await reloadAll(true);
+    } catch {
+      setNotice("Front desk action failed. Please try again.");
+    }
   };
 
-  const callQueuePatient = async (queueId: string) => {
-    await fetch(`/api/tenant/${slug}/receptionist/queue/${queueId}/call`, {
-      method: "POST",
-    }).catch(() => null);
-    fetchDashboardData();
-  };
-
-  if (loading) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <div className="h-2 w-2 animate-pulse rounded-full bg-primary" />
-          Loading receptionist dashboard...
-        </div>
+  const tableRows: AppointmentTableRow[] = appointments.map((appointment) => ({
+    id: appointment.id,
+    slot: (
+      <div>
+        <p className="font-medium text-foreground">{appointment.time || "Time pending"}</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {appointment.scheduledAt ? new Date(appointment.scheduledAt).toLocaleDateString() : "Today"}
+        </p>
       </div>
-    );
-  }
+    ),
+    department: (
+      <div>
+        <p className="text-foreground">{appointment.department || "General practice"}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{appointment.type || "Consultation"}</p>
+      </div>
+    ),
+    status: <DashboardStatusBadge status={(appointment.status || "scheduled").replace(/_/g, " ")} />,
+    actions: (
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="outline" asChild>
+          <Link href={tenantPath("/appointments")}>View</Link>
+        </Button>
+        {appointment.status === "scheduled" ? (
+          <Button
+            size="sm"
+            disabled={!appointment.patientId}
+            onClick={() =>
+              void runAction(`/api/tenant/${encodeURIComponent(slug || "")}/receptionist/check-in`, {
+                patientId: appointment.patientId || "",
+                appointmentId: appointment.id,
+              })
+            }
+          >
+            <UserCheck className="h-3 w-3" /> Check In
+          </Button>
+        ) : null}
+      </div>
+    ),
+  }));
+
+  const alertItems = alerts.slice(0, 3).map((item) => ({
+    severity: item.priority === "high" || item.type === "emergency" ? ("critical" as const) : ("warning" as const),
+    title: item.type === "emergency" ? "Emergency Alert" : item.type === "delay" ? "Queue Delay" : "Front Desk Notice",
+    description:
+      item.type === "emergency"
+        ? "An emergency protocol is active. Open the emergency desk for details."
+        : item.type === "delay"
+          ? "Queue volume is elevated. Consider opening another front-desk lane."
+          : "A system notice is waiting for review.",
+    href: tenantPath(item.type === "emergency" ? "/emergency" : "/queue"),
+  }));
 
   return (
-    <div className="space-y-6">
-      <DashboardGreeting roleLabel="Receptionist" />
+    <RoleDashboardFrame
+      roleLabel="Receptionist"
+      eyebrow="Front Desk Operations"
+      title="Reception Dashboard"
+      description="Arrivals, check-ins, queue pressure and same-day throughput for this workspace."
+      meta={[
+        { label: "Scope", value: slug || "Workspace" },
+        { label: "Active queue", value: activeQueue.length },
+        { label: "Appointments today", value: appointments.length },
+      ]}
+      actions={
+        <RoleDashboardRefreshButton
+          onClick={() => void reloadAll(true)}
+          isRefreshing={metricsState.isRefreshing || appointmentsState.isRefreshing}
+        />
+      }
+      error={notice || error || (enabled ? null : "No workspace context is available for this front desk dashboard.")}
+    >
+      <RoleDashboardKpis
+        isLoading={isLoading}
+        items={[
+          {
+            title: "Patients Today",
+            value: metrics.totalPatientsToday || 0,
+            description: `${metrics.checkedInToday || 0} checked in`,
+            icon: Users,
+          },
+          {
+            title: "Queue Pressure",
+            value: metrics.waitingInQueue || 0,
+            description: `${metrics.averageWaitTime || 0} min average wait`,
+            icon: ClipboardList,
+          },
+          {
+            title: "Completed Visits",
+            value: metrics.completedAppointments || 0,
+            description: `${metrics.noShowsToday || 0} no-shows`,
+            icon: CheckCircle2,
+          },
+          {
+            title: "New Registrations",
+            value: metrics.newRegistrations || 0,
+            description: `${metrics.upcomingAppointments || 0} upcoming soon`,
+            icon: UserPlus,
+          },
+        ]}
+      />
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Front Desk Control</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Reception Dashboard</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage arrivals, check-ins, queue pressure, emergencies, and same-day throughput.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={toTenantPath("/patients/register")} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
-            <UserPlus className="h-4 w-4" />
-            Register Patient
-          </Link>
-          <Link href={toTenantPath("/check-in")} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground">
-            <UserCheck className="h-4 w-4" />
-            Check-in Desk
-          </Link>
-          <button onClick={fetchDashboardData} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground">
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-        </div>
-      </div>
+      <RoleDashboardMetricStrip
+        isLoading={isLoading}
+        items={[
+          { label: "Emergency alerts", value: metrics.emergencyAlerts || 0, hint: "Active protocols" },
+          { label: "Satisfaction", value: `${metrics.satisfactionScore || 0}%`, hint: "Reported front-desk score" },
+          { label: "Active queue", value: activeQueue.length, hint: "Entries not yet closed" },
+          { label: "Today's schedule", value: appointments.length, hint: "Visible appointments" },
+        ]}
+      />
 
-      {topAlerts.length > 0 ? (
-        <div className="grid gap-3 rounded-2xl border border-amber-300/50 bg-amber-500/10 p-4">
-          <div className="flex items-center gap-2 font-semibold text-foreground">
-            <AlertOctagon className="h-5 w-5 text-amber-500" />
-            Live Alerts
-          </div>
-          {topAlerts.map((alert) => (
-            <div key={alert.id} className="rounded-xl border border-border bg-card px-4 py-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-medium text-foreground">{alert.title}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">{alert.message}</p>
-                </div>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${priorityTone(alert.priority)}`}>
-                  {alert.priority}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      <RoleDashboardAlertPanel
+        alerts={alertItems}
+        isLoading={alertsState.isLoading}
+        title="Live Alerts"
+        description="Front-desk signals without patient identifiers or message content."
+        emptyLabel="No active front-desk alerts. Queue conditions are stable."
+      />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <KPICard title="Patients Today" value={metrics?.totalPatientsToday ?? 0} subtitle={`${metrics?.checkedInToday ?? 0} checked in`} tone="info" icon={Users} />
-        <KPICard title="Queue Pressure" value={metrics?.waitingInQueue ?? 0} subtitle={`${metrics?.averageWaitTime ?? 0} min avg wait`} tone="warning" icon={ClipboardList} />
-        <KPICard title="Completed Visits" value={metrics?.completedAppointments ?? 0} subtitle={`${metrics?.noShowsToday ?? 0} no-shows`} tone="success" icon={CheckCircle2} />
-        <KPICard title="Emergencies" value={metrics?.emergencyAlerts ?? 0} subtitle="Require immediate attention" tone="danger" icon={AlertOctagon} />
-        <KPICard title="New Registrations" value={metrics?.newRegistrations ?? 0} subtitle={`${metrics?.upcomingAppointments ?? 0} upcoming in next hour`} tone="primary" icon={UserPlus} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.45fr_1fr]">
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">Today&apos;s Appointments</h2>
-              <p className="text-sm text-muted-foreground">Check in patients, confirm contact details, and spot delays early.</p>
-            </div>
-            <Link href={toTenantPath("/appointments")} className="text-sm font-medium text-primary">Open schedule</Link>
-          </div>
-          <div className="mt-4 overflow-hidden rounded-xl border border-border">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-border text-sm">
-                <thead className="bg-muted/40 text-left text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">Patient</th>
-                    <th className="px-4 py-3 font-medium">Time</th>
-                    <th className="px-4 py-3 font-medium">Doctor</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border bg-card">
-                  {appointments.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">No appointments scheduled for today.</td>
-                    </tr>
-                  ) : (
-                    appointments.slice(0, 8).map((appointment) => (
-                      <tr key={appointment.id}>
-                        <td className="px-4 py-3">
-                          <div>
-                            <p className="font-medium text-foreground">{appointment.patientName}</p>
-                            <p className="text-xs text-muted-foreground">{appointment.medicalRecordNumber || appointment.patientPhone || "No contact details"}</p>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-foreground">{appointment.time}</td>
-                        <td className="px-4 py-3 text-foreground">{appointment.doctorName}</td>
-                        <td className="px-4 py-3">
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusTone(appointment.status)}`}>
-                            {appointment.status}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-wrap gap-2">
-                            <Link href={toTenantPath(`/patients/${appointment.patientId}`)} className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground">
-                              View
-                            </Link>
-                            {appointment.patientPhone ? (
-                              <a href={`tel:${appointment.patientPhone}`} className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground">
-                                Call
-                              </a>
-                            ) : null}
-                            {appointment.status === "scheduled" ? (
-                              <button onClick={() => markCheckedIn(appointment.id, appointment.patientId)} className="rounded-lg bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground">
-                                Check In
-                              </button>
-                            ) : null}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">Active Queue</h2>
-              <p className="text-sm text-muted-foreground">Call next patients and watch wait-time pressure.</p>
-            </div>
-            <Link href={toTenantPath("/queue")} className="text-sm font-medium text-primary">Open queue</Link>
-          </div>
-          <div className="mt-4 space-y-3">
-            {activeQueue.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-                No active queue entries.
-              </div>
-            ) : (
-              activeQueue.slice(0, 6).map((item) => (
-                <div key={item.id} className="rounded-xl border border-border bg-background/70 px-4 py-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-medium text-foreground">{item.patientName}</p>
-                      <p className="text-xs text-muted-foreground">{item.queueNumber || `Position ${item.position}`}</p>
+      <RoleDashboardTabs
+        isLoading={isLoading}
+        tabs={[
+          {
+            value: "appointments",
+            label: "Appointments",
+            title: "Today's Appointments",
+            description: "Schedule slots and check-in actions without patient identifiers.",
+            content: (
+              <RoleDashboardTable
+                columns={[
+                  { key: "slot", label: "Slot" },
+                  { key: "department", label: "Department" },
+                  { key: "status", label: "Status" },
+                  { key: "actions", label: "Actions", align: "right" },
+                ]}
+                rows={tableRows}
+                isLoading={appointmentsState.isLoading}
+                emptyLabel="No appointments scheduled for today."
+              />
+            ),
+          },
+          {
+            value: "queue",
+            label: "Queue",
+            title: "Active Queue",
+            description: "Queue positions and wait-time pressure.",
+            content: (
+              <div className="space-y-3">
+                {activeQueue.length ? (
+                  activeQueue.slice(0, 8).map((item) => (
+                    <div key={item.id} className="rounded-2xl border bg-muted/20 p-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <p className="font-medium">
+                            {item.queueNumber ? `Queue ${item.queueNumber}` : `Position ${item.position || "pending"}`}
+                          </p>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {item.appointmentType || "Consultation"} · {item.department || "General practice"}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <DashboardStatusBadge status={(item.status || "waiting").replace(/_/g, " ")} />
+                          <p className="mt-2 text-xs text-muted-foreground">{item.priority || "normal"} priority</p>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock3 className="h-3.5 w-3.5" /> Actual {item.actualWaitTime || "—"} · Est. {item.estimatedWaitTime || "—"}
+                        </span>
+                        {item.status === "waiting" ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              void runAction(`/api/tenant/${encodeURIComponent(slug || "")}/receptionist/queue/${item.id}/call`)
+                            }
+                          >
+                            <Phone className="h-3 w-3" /> Call entry
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${priorityTone(item.priority)}`}>
-                      {item.priority}
-                    </span>
-                  </div>
-                  <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" /> {item.actualWaitTime}</span>
-                    <span className={`rounded-full px-2 py-1 font-medium capitalize ${statusTone(item.status)}`}>{item.status}</span>
-                  </div>
-                  {item.status === "waiting" ? (
-                    <button onClick={() => callQueuePatient(item.id)} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground">
-                      <Phone className="h-3.5 w-3.5" />
-                      Call patient
-                    </button>
-                  ) : null}
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-      </div>
+                  ))
+                ) : (
+                  <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+                    No active queue entries.
+                  </p>
+                )}
+              </div>
+            ),
+          },
+          {
+            value: "distribution",
+            label: "Distribution",
+            title: "Queue & Schedule Mix",
+            description: "Operational volume by status and priority.",
+            content: (
+              <RoleDashboardDistributionGrid
+                isLoading={isLoading}
+                cards={[
+                  { title: "Appointment Status", items: countBy(appointments, "status") },
+                  { title: "Queue Priority", items: countBy(queue, "priority") },
+                ]}
+              />
+            ),
+          },
+        ]}
+      />
 
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground">Front Desk Actions</h2>
-            <p className="text-sm text-muted-foreground">Fast access to the most common receptionist workflows.</p>
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          {[
-            { href: "/patients/register", label: "Register", icon: UserPlus },
-            { href: "/check-in", label: "Check In", icon: UserCheck },
-            { href: "/appointments", label: "Appointments", icon: Calendar },
-            { href: "/queue", label: "Queue", icon: ClipboardList },
-            { href: "/reception/waiting", label: "Waiting Room", icon: Clock3 },
-            { href: "/emergency", label: "Emergency", icon: AlertOctagon },
-          ].map((action) => (
-            <Link
-              key={action.href}
-              href={toTenantPath(action.href)}
-              className="flex flex-col items-center gap-2 rounded-xl border border-border bg-background/70 px-4 py-4 text-center text-sm font-medium text-foreground transition-colors hover:bg-muted/40"
-            >
-              <action.icon className="h-5 w-5 text-primary" />
-              {action.label}
-            </Link>
-          ))}
-        </div>
-      </div>
-    </div>
+      <RoleDashboardSection title="Quick Actions" description="Common front-desk workflows.">
+        <RoleDashboardQuickActions
+          actions={[
+            { label: "Register Patient", href: tenantPath("/patients/register"), description: "Open patient registration", icon: UserPlus },
+            { label: "Check-in Desk", href: tenantPath("/check-in"), description: "Open the check-in workflow", icon: UserCheck },
+            { label: "Schedule", href: tenantPath("/appointments"), description: "View today's appointments", icon: CalendarClock },
+            { label: "Queue", href: tenantPath("/queue"), description: "Open the live queue", icon: ClipboardList },
+            { label: "Emergency Desk", href: tenantPath("/emergency"), description: "Review active protocols", icon: AlertOctagon },
+          ]}
+        />
+      </RoleDashboardSection>
+
+      <RoleDashboardSection title="Schedule Snapshot" description="Upcoming appointment timing without patient details.">
+        <RoleDashboardTimeline
+          isLoading={appointmentsState.isLoading}
+          emptyLabel="No upcoming appointments."
+          items={appointments.slice(0, 6).map((item) => ({
+            id: item.id,
+            title: item.time || "Time pending",
+            subtitle: `${item.department || "General practice"} · ${item.type || "Consultation"}`,
+            status: (item.status || "scheduled").replace(/_/g, " "),
+            href: tenantPath("/appointments"),
+          }))}
+        />
+      </RoleDashboardSection>
+    </RoleDashboardFrame>
   );
 }
