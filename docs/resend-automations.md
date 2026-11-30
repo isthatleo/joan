@@ -77,6 +77,17 @@ Rules:
 
 Emission happens only after the corresponding verified transactional send succeeds. A missing key or a provider error is advisory and is never surfaced to the end user.
 
+## Live launch state
+
+The two launch workspaces were provisioned and activated in production:
+
+- `St. Mary’s General Hospital` (`st-marys-general-hospital`) produced the provisioning event from its verified provisioning report and the activation event from its verified `/api/auth/bootstrap` hospital-admin session.
+- `Lakeside Regional Medical Center` (`lakeside-regional-medical-center`) produced the same two events under the same conditions.
+- Both workspaces produced `joan.invoice.created` from their verified standalone billing statement. No `joan.invoice.paid` event has been emitted because no launch invoice has been paid.
+- The three automations remain enabled. Their check-in, activation-nudge and invoice-reminder delays are measured in days, so zero runs immediately after launch is expected and does not indicate a send failure.
+
+Every payload contains only the allowlisted operational fields. No temporary credentials, patient details, patient identifiers, message bodies, raw headers or attachments are sent to Resend Automations.
+
 ## Security notes
 
 - `billing@joanhealth.tech` receiving and webhook signature handling are documented in `docs/resend-receiving.md`. Inbound mail is never authority for workspace or billing actions.

@@ -61,6 +61,8 @@ Joan keeps the Zyraos delivery order:
 
 The subscription invoice is sent separately as its own billing document.
 
+When no platform webhook target is configured, the optional webhook channel is reported as `skipped` rather than as a failed handoff; all verified email channels remain authoritative. When a target is configured it must be HTTPS, domain-allowlisted and HMAC-signed. Tenant sign-in and contract-signature links are normalized to the portal root before paths are appended, so a caller that supplies a full `/login` URL cannot produce `/login/login` or `/login/billing/...`.
+
 Deliberate Joan-specific differences:
 
 - The access notice is credential-free. No password, one-time code, credential fact, PHI or patient identifier is sent in email.
@@ -113,24 +115,58 @@ The exact platform route `/api/tenants/[slug]` is now explicitly platform-scoped
 
 ## Result: production smoke checks
 
-Production deployment in this verification round: `FEU7DgHcjDx4j3NL2sAdQtb9sLat` (commit `46df71d`).
+Final launch deployment: commit `6deba64` (following `4d0fd94`, `ee56454`, `826be9d` and `ad6639a`).
 
 - `https://joanhealth.tech/login` → 404
 - `https://joanhealth.tech/master` → 200
-- `https://joan-e2e.joanhealth.tech/login` → 200
-- `https://joan-email-preview-hospital.joanhealth.tech/login` → 200
 - `https://joanhealth.tech/api/public/pricing` → 200
+- `https://joanhealth.tech/branding/st-marys-general.svg` → 200 `image/svg+xml`
+- `https://joanhealth.tech/branding/lakeside-regional.svg` → 200 `image/svg+xml`
+- `https://st-marys-general-hospital.joanhealth.tech/login` → 200
+- `https://lakeside-regional-medical-center.joanhealth.tech/login` → 200
 
-Authenticated `joan-e2e` checks:
+Authenticated checks with each workspace’s own hospital-admin session:
 
-- `/api/patients` → 200
-- `/api/appointments` → 200
-- `/api/pharmacy/settings` → 200
-- `/api/pharmacy/quality` → 200
-- `/api/permissions` → 200
-- `/api/roles` → 200
-- `/api/tenants/joan-e2e/invoices` → 200
-- `/api/tenant/joan-e2e/system/metrics` → 200
+| Check | St. Mary’s | Lakeside |
+| --- | --- | --- |
+| `/api/patients` | 200 | 200 |
+| `/api/appointments` | 200 | 200 |
+| `/api/pharmacy/settings` | 200 | 200 |
+| `/api/permissions` | 200 | 200 |
+| `/api/roles` | 200 | 200 |
+| `/api/hospital/settings` | 200 | 200 |
+| `/api/tenant/[slug]/billing/platform-invoices` | 200 | 200 |
+
+Cross-workspace checks all returned `403`: St. Mary’s session against Lakeside settings and invoices, and Lakeside session against St. Mary’s settings. `/api/lab/dashboard` returned `403` for both hospital admins, which is expected because that route requires a lab technician context rather than a hospital-admin context.
+
+## Result: launch workspaces
+
+All earlier tenants (`joan-email-preview-hospital`, `joan-e2e`, `amad`) were hard-purged before launch; the registry was confirmed empty. The two live workspaces are:
+
+| Workspace | Slug | Plan | Neon branch | Tenant database |
+| --- | --- | --- | --- | --- |
+| St. Mary’s General Hospital | `st-marys-general-hospital` | Regional Hospital, annual | `br-long-tooth-an5dv5dr` | `tenant_st_mary_s_general_hospital` |
+| Lakeside Regional Medical Center | `lakeside-regional-medical-center` | Enterprise Network, annual | `br-little-surf-anznfhkd` | `tenant_lakeside_regional_medical_center` |
+
+The generated St. Mary’s slug was normalized from `st-mary-s-general-hospital` to `st-marys-general-hospital` in the registry after provisioning; the Neon branch and dedicated database names retain their original provisioned identifiers.
+
+Branding was applied through `/api/hospital/settings` after each administrator activated their verified session:
+
+| Workspace | Primary | Accent | Logo |
+| --- | --- | --- | --- |
+| St. Mary’s | `#0F766E` | `#14B8A6` | `/branding/st-marys-general.svg` |
+| Lakeside | `#1D4ED8` | `#3B82F6` | `/branding/lakeside-regional.svg` |
+
+Authoritative `tenant_modules` rows were written for both workspaces. St. Mary’s has 12 enabled and 11 disabled module keys; Lakeside has 13 enabled and 11 disabled keys. The enabled sets include the coarse Joan keys and their Zyraos gate aliases. Disabled keys include `emergency`, `telemedicine`, `inpatient`, `inventory`, `queue`, `reports` and `vitals` where not purchased.
+
+Platform invoices are separate from the tenant-branch patient invoices:
+
+| Workspace | Setup invoice | Subscription invoice |
+| --- | --- | --- |
+| St. Mary’s | `SET-202611-C707C66B` — $7,500.00 | `SUB-202611-7D77441A` — $5,990.00/year |
+| Lakeside | `SET-202611-A2B4833B` — $10,000.00 | `SUB-202611-EE428D53` — $12,990.00/year |
+
+Both workspaces show all four invoices as `sent` through the tenant-scoped platform-invoice API.
 
 ## Verified account configuration
 
@@ -139,17 +175,20 @@ Authenticated `joan-e2e` checks:
 - Resend lifecycle events, three templates, and three automations are live; the temporary setup API keys were deleted.
 - `RESEND_RECEIVING_WEBHOOK_SECRET` is configured in Vercel Production only.
 - The old Vercel Protection Bypass secret was revoked.
+- No provisioning webhook target or signing secret is configured on the platform, so the advisory webhook channel is intentionally skipped.
 
 ## Result: live billing and inbound verification
 
 - Public contact send after deployment returned `201` with `emailDelivered: true`; Resend shows `Joan HealthCare <no-reply@joanhealth.tech>`.
 - A verified platform invoice send from the admin billing transition produced Resend message `01a229c3-89b8-796c-9175-430d8c0c1b7e`. Resend and the tenant email log both show `Joan HealthCare <billing@joanhealth.tech>`. The verification invoice and its notification/audit rows were removed afterwards.
-- The invoice automation template shows From `Joan HealthCare <billing@joanhealth.tech>` and Reply-To `billing@joanhealth.tech`; the three lifecycle automations are enabled with `0` runs, so advisory automation delivery has not yet been exercised.
+- Launch provisioning delivered three messages per workspace: provisioning report, credential-free access notice, and the standalone invoice statement. All six are `sent` in the tenant email logs.
+  - St. Mary’s: `01a229f4-abfe-7c1e-a8be-15adfcda5354`, `01a229f4-ac59-7bd3-959a-c7a6986069cd`, `01a229f4-ace3-769f-bd93-8fa0e6ee971e`.
+  - Lakeside: `01a229f5-f273-79d4-a02b-312ae216c95e`, `01a229f5-f2cc-780e-9c0d-ee0ddd2d5491`, `01a229f5-f34f-794c-9153-5ab5e9853b72`.
+- The invoice automation template shows From `Joan HealthCare <billing@joanhealth.tech>` and Reply-To `billing@joanhealth.tech`; the three lifecycle automations are enabled. Their delayed windows have not elapsed, so run counts may still be zero by design.
 - A signed `email.received` event addressed to `billing@joanhealth.tech` was POSTed to `/api/resend/email-received` with the live webhook signing secret. The first request returned `{"ok":true}`; the identical second request returned `{"ok":true,"deduped":true}`.
 - The resulting audit row contained only metadata: email id, short hashes of sender/message id, recipient count, attachment counts, subject length, and received timestamp. No body, headers, attachments, credentials, or PHI were stored. The test audit row was removed after verification.
+- Resend email content was reviewed for sender identity and PHI-free copy. Temporary administrator credentials were delivered only in the provisioning response and were never included in email, logs or documentation.
 
-## Still requires account access
+## Remaining limitations
 
-- Live Neon console verification of branch metadata; no `NEON_API_KEY` is available in the local shell.
-- A fresh provisioning run is needed before authoritative `tenant_modules` rows exist in production; the existing E2E tenant still uses registry metadata/defaults, and no reachable API path maps to the default-disabled `emergency` or `telemedicine` modules.
-- Live provisioning-report, onboarding-invoice, and subscription-invoice messages have not yet been triggered under this deployment; their templates and automation configuration were verified in Resend.
+- The local shell still lacks `RESEND_API_KEY`, `NEON_API_KEY` and `BETTER_AUTH_SECRET`; direct local provider calls are not available. All live provider verification was performed through production APIs and the verified provider consoles.
