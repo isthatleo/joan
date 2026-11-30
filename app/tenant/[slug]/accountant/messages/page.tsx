@@ -1,6 +1,7 @@
 "use client";
 
-import { PageHeader } from "@/components/ui";
+import { Card, PageHeader, SectionCard, StatCard } from "@/components/ui";
+import { DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
@@ -127,69 +128,78 @@ export default function AccountantEmailActivityPage() {
           </button>
         }
       />
-      <p className="text-xs text-muted-foreground">
-        Showing {items.length} of {pagination.total} matching email events.
-      </p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard title="Matching events" value={pagination.total} subtitle="Across all pages" icon={Mail} tone="primary" />
+        <StatCard title="On this page" value={items.length} subtitle={`Page ${pagination.page} of ${pagination.totalPages}`} tone="info" />
+        <StatCard
+          title="Failed on this page"
+          value={items.filter((item) => item.status === "failed").length}
+          subtitle="Awaiting retry"
+          tone="destructive"
+        />
+      </div>
 
-      <section className="grid gap-3 rounded-2xl border bg-card p-4 md:grid-cols-4">
-        <select
-          value={status}
-          onChange={(event) => setStatus(event.target.value)}
-          className="rounded-md border bg-background px-3 py-2 text-sm"
-        >
-          <option value="">All statuses</option>
-          {filters.statuses.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
+      <SectionCard title="Filters" description={`Showing ${items.length} of ${pagination.total} matching email events.`}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <select
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+          >
+            <option value="">All statuses</option>
+            {filters.statuses.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
 
-        <select
-          value={template}
-          onChange={(event) => setTemplate(event.target.value)}
-          className="rounded-md border bg-background px-3 py-2 text-sm"
-        >
-          <option value="">All templates</option>
-          {filters.templates.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
+          <select
+            value={template}
+            onChange={(event) => setTemplate(event.target.value)}
+            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+          >
+            <option value="">All templates</option>
+            {filters.templates.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
 
-        <select
-          value={tag}
-          onChange={(event) => setTag(event.target.value)}
-          className="rounded-md border bg-background px-3 py-2 text-sm"
-        >
-          <option value="">All tags</option>
-          {(filters.tags || []).map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
+          <select
+            value={tag}
+            onChange={(event) => setTag(event.target.value)}
+            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+          >
+            <option value="">All tags</option>
+            {(filters.tags || []).map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
 
-        <button
-          onClick={() => {
-            setStatus("");
-            setTemplate("");
-            setTag("");
-          }}
-          className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted"
-        >
-          Clear filters
-        </button>
-      </section>
+          <button
+            onClick={() => {
+              setStatus("");
+              setTemplate("");
+              setTag("");
+            }}
+            className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
+          >
+            Clear filters
+          </button>
+        </div>
+      </SectionCard>
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <Card className="border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
-        </div>
+        </Card>
       )}
 
-      <section className="overflow-hidden rounded-2xl border bg-card">
+      <SectionCard flush title="Email activity" description="Delivery status and retry controls for outbound messages.">
         {loading ? (
           <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
             <Loader2 className="mr-2 h-5 w-5 animate-spin" />
@@ -201,7 +211,7 @@ export default function AccountantEmailActivityPage() {
               <thead className="bg-muted/50">
                 <tr>
                   {["Sent", "To", "Subject", "Template", "Tags", "Status", "Actions"].map((heading) => (
-                    <th key={heading} className="px-4 py-3 text-left font-medium">
+                    <th key={heading} className="whitespace-nowrap px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                       {heading}
                     </th>
                   ))}
@@ -251,15 +261,13 @@ export default function AccountantEmailActivityPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-700">
-                          {item.status}
-                        </span>
+                        <DashboardStatusBadge status={item.status} />
                       </td>
                       <td className="px-4 py-3">
                         <button
                           onClick={() => resendEmail(item.id)}
                           disabled={resendingId === item.id}
-                          className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-60"
+                          className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-60"
                         >
                           {resendingId === item.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -276,9 +284,9 @@ export default function AccountantEmailActivityPage() {
             </table>
           </div>
         )}
-      </section>
+      </SectionCard>
 
-      <div className="flex items-center justify-between">
+      <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
           Page {pagination.page} of {pagination.totalPages}
         </p>
@@ -286,19 +294,19 @@ export default function AccountantEmailActivityPage() {
           <button
             onClick={() => setPage((current) => Math.max(1, current - 1))}
             disabled={pagination.page <= 1 || loading}
-            className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
+            className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
           >
             Previous
           </button>
           <button
             onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))}
             disabled={pagination.page >= pagination.totalPages || loading}
-            className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
+            className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
           >
             Next
           </button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

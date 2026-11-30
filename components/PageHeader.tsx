@@ -22,24 +22,24 @@ export function PageHeader({ title, subtitle, description, eyebrow, actions, cla
   return (
     <div
       className={cn(
-        "relative mb-6 overflow-hidden rounded-xl border border-border bg-card px-5 py-4 shadow-sm",
+        "relative mb-5 overflow-hidden rounded-2xl border border-border bg-card px-4 py-4 shadow-sm sm:mb-6 sm:px-6",
         className
       )}
     >
       <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-primary via-primary/50 to-transparent" />
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           {eyebrow && (
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-soft-foreground">
               {eyebrow}
             </p>
           )}
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{title}</h1>
           {supportingText && (
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{supportingText}</p>
           )}
         </div>
-        {actions && <div className="flex items-center gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div>}
       </div>
     </div>
   );

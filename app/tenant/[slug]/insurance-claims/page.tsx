@@ -19,6 +19,21 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  SectionCard,
+  StatCard,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui";
+import { DashboardDefinitionList, DashboardMasthead, DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
 type Claim = {
   id: string;
@@ -91,28 +106,6 @@ function formatDate(value?: string) {
   if (!value) return "Not set";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "Not set" : date.toLocaleDateString();
-}
-
-function statusClass(status: string) {
-  switch (status) {
-    case "paid":
-    case "approved":
-      return "border-green-200 bg-green-50 text-green-700";
-    case "denied":
-      return "border-red-200 bg-red-50 text-red-700";
-    case "appealed":
-    case "under_review":
-      return "border-blue-200 bg-blue-50 text-blue-700";
-    default:
-      return "border-orange-200 bg-orange-50 text-orange-700";
-  }
-}
-
-function statusIcon(status: string) {
-  if (["approved", "paid"].includes(status)) return <CheckCircle className="size-3" />;
-  if (status === "denied") return <XCircle className="size-3" />;
-  if (status === "appealed") return <AlertTriangle className="size-3" />;
-  return <Clock className="size-3" />;
 }
 
 function csvEscape(value: unknown) {
@@ -207,66 +200,51 @@ export default function InsuranceClaimsPage() {
     URL.revokeObjectURL(url);
   };
 
+  const controlClass = "inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted disabled:opacity-60";
+
   if (loading) {
-    return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="size-8 animate-spin text-orange-500" /></div>;
+    return <SectionCard className="flex min-h-[60vh] items-center justify-center"><Loader2 className="size-8 animate-spin text-primary" /></SectionCard>;
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Finance Analytics</p>
-          <h1 className="mt-1 text-3xl font-bold text-foreground">Insurance Claims</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Read-only claim oversight for reimbursements, payer performance, denials, aging, and reimbursement exposure.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => load(true)} disabled={refreshing} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-60">
-            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-          <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">
-            <Download className="size-4" />
-            Export CSV
-          </button>
-          <button onClick={resetFilters} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">
-            <Filter className="size-4" />
-            Reset filters
-          </button>
-        </div>
+    <div className="flex min-w-0 flex-col gap-6">
+      <DashboardMasthead
+        eyebrow="Finance Analytics"
+        title="Insurance Claims"
+        description="Read-only claim oversight for reimbursements, payer performance, denials, aging, and reimbursement exposure."
+        actions={
+          <>
+            <button onClick={() => load(true)} disabled={refreshing} className={controlClass}><RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />Refresh</button>
+            <button onClick={exportCsv} className={controlClass}><Download className="size-4" />Export CSV</button>
+            <button onClick={resetFilters} className={controlClass}><Filter className="size-4" />Reset filters</button>
+          </>
+        }
+      />
+
+      {error && <SectionCard className="border-destructive/30 bg-destructive/10 text-sm text-destructive">{error}</SectionCard>}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Total Claims" value={payload.stats.totalClaims} icon={ShieldCheck} tone="info" />
+        <StatCard title="Approval Rate" value={`${payload.stats.approvalRate}%`} icon={TrendingUp} tone="success" />
+        <StatCard title="Total Claimed" value={money(payload.stats.totalClaimed)} icon={FileText} tone="warning" />
+        <StatCard title="Approved" value={money(payload.stats.totalApproved)} icon={CheckCircle} tone="success" />
+        <StatCard title="Outstanding" value={money(payload.stats.outstandingAmount)} icon={Clock} tone="neutral" />
       </div>
 
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {[
-          { label: "Total Claims", value: payload.stats.totalClaims, icon: ShieldCheck, tone: "bg-blue-50 text-blue-700" },
-          { label: "Approval Rate", value: `${payload.stats.approvalRate}%`, icon: TrendingUp, tone: "bg-green-50 text-green-700" },
-          { label: "Total Claimed", value: money(payload.stats.totalClaimed), icon: FileText, tone: "bg-orange-50 text-orange-700" },
-          { label: "Approved", value: money(payload.stats.totalApproved), icon: CheckCircle, tone: "bg-emerald-50 text-emerald-700" },
-          { label: "Outstanding", value: money(payload.stats.outstandingAmount), icon: Clock, tone: "bg-slate-100 text-slate-700" },
-        ].map((card) => (
-          <div key={card.label} className="rounded-xl border border-border bg-card p-5">
-            <div className={`mb-3 flex size-11 items-center justify-center rounded-xl ${card.tone}`}><card.icon className="size-5" /></div>
-            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{card.label}</p>
-            <p className="mt-1 text-2xl font-semibold text-foreground">{card.value}</p>
-          </div>
-        ))}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SectionCard title="Pending Claims"><p className="text-3xl font-bold">{payload.stats.pendingClaims}</p></SectionCard>
+        <SectionCard title="Denied Claims"><p className="text-3xl font-bold">{payload.stats.deniedClaims}</p></SectionCard>
+        <SectionCard title="Denial Rate"><p className="text-3xl font-bold">{payload.stats.denialRate}%</p></SectionCard>
+        <SectionCard title="Avg Processing"><p className="text-3xl font-bold">{payload.stats.averageProcessingDays}d</p></SectionCard>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-4">
-        <div className="rounded-xl border border-border bg-card p-5"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Pending Claims</p><p className="mt-2 text-3xl font-bold">{payload.stats.pendingClaims}</p></div>
-        <div className="rounded-xl border border-border bg-card p-5"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Denied Claims</p><p className="mt-2 text-3xl font-bold">{payload.stats.deniedClaims}</p></div>
-        <div className="rounded-xl border border-border bg-card p-5"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Denial Rate</p><p className="mt-2 text-3xl font-bold">{payload.stats.denialRate}%</p></div>
-        <div className="rounded-xl border border-border bg-card p-5"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Avg Processing</p><p className="mt-2 text-3xl font-bold">{payload.stats.averageProcessingDays}d</p></div>
-      </div>
-
-      <div className="rounded-xl border border-border bg-card p-4">
-        <div className="grid gap-3 lg:grid-cols-[1fr_170px_220px_170px]">
-          <div className="relative">
+      <SectionCard title="Claims Filters" description="Narrow the worklist by claim status, payer, and submission date." leadIcon={<Filter className="size-4" />}>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_170px_220px_170px]">
+          <div className="relative min-w-0">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search claims, patients, providers, policies..." className="w-full rounded-lg border border-border bg-background py-2.5 pl-10 pr-4 text-sm outline-none focus:border-orange-300" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search claims, patients, providers, policies..." className="w-full rounded-lg border border-border bg-background py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary/50" />
           </div>
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm">
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="min-w-0 rounded-lg border border-border bg-background px-3 py-2.5 text-sm">
             <option value="all">All status</option>
             <option value="submitted">Submitted</option>
             <option value="under_review">Under review</option>
@@ -275,143 +253,147 @@ export default function InsuranceClaimsPage() {
             <option value="denied">Denied</option>
             <option value="appealed">Appealed</option>
           </select>
-          <select value={providerFilter} onChange={(event) => setProviderFilter(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm">
+          <select value={providerFilter} onChange={(event) => setProviderFilter(event.target.value)} className="min-w-0 rounded-lg border border-border bg-background px-3 py-2.5 text-sm">
             <option value="all">All providers</option>
             {payload.providers.map((provider) => <option key={provider.provider} value={provider.provider}>{provider.provider}</option>)}
           </select>
-          <select value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm">
+          <select value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="min-w-0 rounded-lg border border-border bg-background px-3 py-2.5 text-sm">
             <option value="all">Any date</option>
             <option value="week">Last 7 days</option>
             <option value="month">Last 30 days</option>
             <option value="quarter">Last 90 days</option>
           </select>
         </div>
-      </div>
+      </SectionCard>
 
-      <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <div className="border-b border-border px-5 py-4">
-            <h2 className="font-semibold text-foreground">Claims Worklist</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{filteredClaims.length} claims match the current filters.</p>
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[1.4fr_1fr]">
+        <SectionCard
+          title="Claims Worklist"
+          description={`${filteredClaims.length} claims match the current filters.`}
+          flush
+          className="min-w-0"
+        >
+          <div className="overflow-x-auto">
+          <Table className="min-w-[980px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="px-5 py-3">Claim</TableHead>
+                <TableHead className="px-5 py-3">Patient</TableHead>
+                <TableHead className="px-5 py-3">Provider</TableHead>
+                <TableHead className="px-5 py-3">Amount</TableHead>
+                <TableHead className="px-5 py-3">Status</TableHead>
+                <TableHead className="px-5 py-3">Aging</TableHead>
+                <TableHead className="px-5 py-3 text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredClaims.length === 0 ? (
+                <TableRow><TableCell colSpan={7} className="py-16 text-center text-muted-foreground">No insurance claims found for these filters.</TableCell></TableRow>
+              ) : filteredClaims.map((claim) => (
+                <TableRow key={claim.id} className="hover:bg-muted/30">
+                  <TableCell className="px-5 py-3"><p className="font-mono font-semibold">{claim.claimNumber}</p><p className="text-xs text-muted-foreground">{claim.invoiceNumber || "No invoice number"}</p></TableCell>
+                  <TableCell className="px-5 py-3"><p className="font-semibold">{claim.patient.name}</p><p className="text-xs text-muted-foreground">{claim.patient.mrn || claim.patient.email || "No patient identifier"}</p></TableCell>
+                  <TableCell className="px-5 py-3"><p className="font-semibold">{claim.provider}</p><p className="text-xs text-muted-foreground">{claim.policyNumber || "No policy number"}</p></TableCell>
+                  <TableCell className="px-5 py-3"><p className="font-semibold">{money(claim.claimAmount)}</p><p className="text-xs text-muted-foreground">Approved {money(claim.approvedAmount)}</p></TableCell>
+                  <TableCell className="px-5 py-3"><DashboardStatusBadge status={claim.status} /></TableCell>
+                  <TableCell className="px-5 py-3"><p className="font-medium">{claim.ageDays} days</p><p className="text-xs text-muted-foreground">{formatDate(claim.submittedAt)}</p></TableCell>
+                  <TableCell className="px-5 py-3 text-right"><button onClick={() => setSelectedClaim(claim)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-muted"><Eye className="size-3" />View</button></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
           </div>
-          <div className="overflow-visible">
-            <table className="w-full table-auto text-sm">
-              <thead className="bg-muted/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
-                <tr><th className="px-5 py-3">Claim</th><th className="px-5 py-3">Patient</th><th className="px-5 py-3">Provider</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Aging</th><th className="px-5 py-3 text-right">Actions</th></tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredClaims.length === 0 ? (
-                  <tr><td colSpan={7} className="py-16 text-center text-muted-foreground">No insurance claims found for these filters.</td></tr>
-                ) : filteredClaims.map((claim) => (
-                  <tr key={claim.id} className="hover:bg-muted/30">
-                    <td className="px-5 py-3"><p className="font-mono font-semibold">{claim.claimNumber}</p><p className="text-xs text-muted-foreground">{claim.invoiceNumber || "No invoice number"}</p></td>
-                    <td className="px-5 py-3"><p className="font-semibold">{claim.patient.name}</p><p className="text-xs text-muted-foreground">{claim.patient.mrn || claim.patient.email || "No patient identifier"}</p></td>
-                    <td className="px-5 py-3"><p className="font-semibold">{claim.provider}</p><p className="text-xs text-muted-foreground">{claim.policyNumber || "No policy number"}</p></td>
-                    <td className="px-5 py-3"><p className="font-semibold">{money(claim.claimAmount)}</p><p className="text-xs text-muted-foreground">Approved {money(claim.approvedAmount)}</p></td>
-                    <td className="px-5 py-3"><span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${statusClass(claim.status)}`}>{statusIcon(claim.status)}{claim.status.replace(/_/g, " ")}</span></td>
-                    <td className="px-5 py-3"><p className="font-medium">{claim.ageDays} days</p><p className="text-xs text-muted-foreground">{formatDate(claim.submittedAt)}</p></td>
-                    <td className="px-5 py-3 text-right">
-                      <button onClick={() => setSelectedClaim(claim)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-muted"><Eye className="size-3" />View</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        </SectionCard>
 
-        <div className="space-y-6">
-          <div className="rounded-xl border border-border bg-card p-5">
-            <div className="flex items-center justify-between"><h2 className="font-semibold">Payer Performance</h2><BarChart3 className="size-4 text-muted-foreground" /></div>
-            <div className="mt-4 space-y-3">
+        <div className="flex min-w-0 flex-col gap-6">
+          <SectionCard title="Payer Performance" description="Approval rates by insurance provider." leadIcon={<BarChart3 className="size-4" />}>
+            <div className="space-y-3">
               {payload.providers.length === 0 ? <p className="text-sm text-muted-foreground">No provider data available.</p> : payload.providers.slice(0, 6).map((provider) => (
-                <div key={provider.provider} className="rounded-lg border border-border bg-background p-3">
-                  <div className="flex items-center justify-between gap-3"><p className="font-semibold">{provider.provider}</p><p className="text-sm text-muted-foreground">{provider.approvalRate}% approved</p></div>
-                  <div className="mt-2 h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-orange-500" style={{ width: `${Math.min(100, provider.approvalRate)}%` }} /></div>
+                <div key={provider.provider} className="min-w-0 rounded-lg border border-border bg-background p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3"><p className="font-semibold">{provider.provider}</p><p className="text-sm text-muted-foreground">{provider.approvalRate}% approved</p></div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${Math.min(100, provider.approvalRate)}%` }} /></div>
                   <p className="mt-2 text-xs text-muted-foreground">{provider.claims} claims - {money(provider.claimed)} claimed</p>
                 </div>
               ))}
             </div>
-          </div>
+          </SectionCard>
 
-          <div className="rounded-xl border border-border bg-card p-5">
-            <h2 className="font-semibold">Claim Aging</h2>
-            <div className="mt-4 grid grid-cols-3 gap-3 text-center text-sm">
-              <div className="rounded-lg bg-background p-3"><p className="text-2xl font-bold">{payload.aging.under7}</p><p className="text-muted-foreground">&lt; 7 days</p></div>
-              <div className="rounded-lg bg-background p-3"><p className="text-2xl font-bold">{payload.aging.days7to30}</p><p className="text-muted-foreground">7-30 days</p></div>
-              <div className="rounded-lg bg-background p-3"><p className="text-2xl font-bold">{payload.aging.over30}</p><p className="text-muted-foreground">&gt; 30 days</p></div>
+          <SectionCard title="Claim Aging" description="Outstanding claims grouped by age.">
+            <div className="grid grid-cols-1 gap-3 text-center text-sm sm:grid-cols-3">
+              <div className="min-w-0 rounded-lg bg-background p-3"><p className="text-2xl font-bold">{payload.aging.under7}</p><p className="text-muted-foreground">&lt; 7 days</p></div>
+              <div className="min-w-0 rounded-lg bg-background p-3"><p className="text-2xl font-bold">{payload.aging.days7to30}</p><p className="text-muted-foreground">7-30 days</p></div>
+              <div className="min-w-0 rounded-lg bg-background p-3"><p className="text-2xl font-bold">{payload.aging.over30}</p><p className="text-muted-foreground">&gt; 30 days</p></div>
             </div>
-          </div>
+          </SectionCard>
 
-          <div className="rounded-xl border border-border bg-card p-5">
-            <h2 className="font-semibold">Six Month Trend</h2>
-            <div className="mt-4 space-y-3">
+          <SectionCard title="Six Month Trend" description="Submitted, approved, and claimed amounts by period.">
+            <div className="space-y-3">
               {payload.trends.map((item, index) => (
-                <div key={`${item.label}-${index}`} className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm">
+                <div key={`${item.label}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm">
                   <span className="font-semibold">{item.label}</span>
                   <span className="text-muted-foreground">{item.submitted} submitted / {item.approved} approved / {money(item.claimed)}</span>
                 </div>
               ))}
             </div>
-          </div>
+          </SectionCard>
         </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-5">
-        <h2 className="font-semibold">Attention Queue</h2>
-        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+      <SectionCard title="Attention Queue" description="High-risk claims that need admin attention.">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {payload.attention.length === 0 ? <p className="text-sm text-muted-foreground">No high-risk claims currently need admin attention.</p> : payload.attention.map((claim) => (
-            <button key={claim.id} onClick={() => setSelectedClaim(claim)} className="rounded-lg border border-border bg-background p-4 text-left hover:bg-muted/50">
-              <div className="flex items-center justify-between gap-3"><p className="font-semibold">{claim.claimNumber}</p><span className={`rounded-full border px-2 py-1 text-xs capitalize ${statusClass(claim.status)}`}>{claim.status.replace(/_/g, " ")}</span></div>
+            <button key={claim.id} onClick={() => setSelectedClaim(claim)} className="min-w-0 rounded-lg border border-border bg-background p-4 text-left hover:bg-muted/50">
+              <div className="flex flex-wrap items-center justify-between gap-3"><p className="font-semibold">{claim.claimNumber}</p><DashboardStatusBadge status={claim.status} /></div>
               <p className="mt-1 text-sm text-muted-foreground">{claim.patient.name} - {claim.provider} - {claim.ageDays} days old</p>
             </button>
           ))}
         </div>
-      </div>
+      </SectionCard>
 
       {selectedClaim && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-xl">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Claim detail</p>
-                <h2 className="mt-1 text-2xl font-bold">{selectedClaim.claimNumber}</h2>
+          <Card className="max-h-[90vh] w-full max-w-3xl overflow-y-auto p-4 sm:p-6">
+            <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Claim detail</p>
+                <CardTitle className="mt-1 text-xl font-semibold">{selectedClaim.claimNumber}</CardTitle>
                 <p className="mt-1 text-sm text-muted-foreground">{selectedClaim.patient.name} - {selectedClaim.provider}</p>
               </div>
               <button onClick={() => setSelectedClaim(null)} className="rounded-lg border border-border p-2 hover:bg-muted"><X className="size-4" /></button>
-            </div>
-            <div className="mt-6 grid gap-4 md:grid-cols-3">
-              <div className="rounded-xl bg-background p-4"><p className="text-xs uppercase text-muted-foreground">Claimed</p><p className="mt-2 text-xl font-semibold">{money(selectedClaim.claimAmount)}</p></div>
-              <div className="rounded-xl bg-background p-4"><p className="text-xs uppercase text-muted-foreground">Approved</p><p className="mt-2 text-xl font-semibold">{money(selectedClaim.approvedAmount)}</p></div>
-              <div className="rounded-xl bg-background p-4"><p className="text-xs uppercase text-muted-foreground">Status</p><span className={`mt-2 inline-flex rounded-full border px-2 py-1 text-xs capitalize ${statusClass(selectedClaim.status)}`}>{selectedClaim.status.replace(/_/g, " ")}</span></div>
-            </div>
-            <div className="mt-6 grid gap-4 lg:grid-cols-2">
-              <div className="rounded-xl border border-border bg-background p-4">
-                <p className="font-semibold">Patient and policy</p>
-                <div className="mt-3 space-y-2 text-sm text-muted-foreground">
-                  <p>MRN: {selectedClaim.patient.mrn || "Not set"}</p>
-                  <p>Email: {selectedClaim.patient.email || "Not set"}</p>
-                  <p>Phone: {selectedClaim.patient.phone || "Not set"}</p>
-                  <p>Policy: {selectedClaim.policyNumber || "Not set"}</p>
-                </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <Card className="min-w-0 p-4"><p className="text-xs uppercase text-muted-foreground">Claimed</p><p className="mt-2 text-xl font-semibold">{money(selectedClaim.claimAmount)}</p></Card>
+                <Card className="min-w-0 p-4"><p className="text-xs uppercase text-muted-foreground">Approved</p><p className="mt-2 text-xl font-semibold">{money(selectedClaim.approvedAmount)}</p></Card>
+                <Card className="min-w-0 p-4"><p className="text-xs uppercase text-muted-foreground">Status</p><div className="mt-2"><DashboardStatusBadge status={selectedClaim.status} /></div></Card>
               </div>
-              <div className="rounded-xl border border-border bg-background p-4">
-                <p className="font-semibold">Timeline</p>
-                <div className="mt-3 space-y-2 text-sm text-muted-foreground">
-                  <p>Submitted: {formatDate(selectedClaim.submittedAt)}</p>
-                  <p>Processed: {formatDate(selectedClaim.processedAt)}</p>
-                  <p>Appeal deadline: {formatDate(selectedClaim.appealDeadline)}</p>
-                  <p>Age: {selectedClaim.ageDays} days</p>
-                </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <SectionCard title="Patient and policy">
+                  <DashboardDefinitionList items={[
+                    { label: "MRN", value: selectedClaim.patient.mrn || "Not set", mono: true },
+                    { label: "Email", value: selectedClaim.patient.email || "Not set" },
+                    { label: "Phone", value: selectedClaim.patient.phone || "Not set", mono: true },
+                    { label: "Policy", value: selectedClaim.policyNumber || "Not set", mono: true },
+                  ]} />
+                </SectionCard>
+                <SectionCard title="Timeline">
+                  <DashboardDefinitionList items={[
+                    { label: "Submitted", value: formatDate(selectedClaim.submittedAt) },
+                    { label: "Processed", value: formatDate(selectedClaim.processedAt) },
+                    { label: "Appeal deadline", value: formatDate(selectedClaim.appealDeadline) },
+                    { label: "Age", value: `${selectedClaim.ageDays} days` },
+                  ]} />
+                </SectionCard>
               </div>
-            </div>
-            <div className="mt-6 rounded-xl border border-border bg-background p-4">
-              <p className="font-semibold">Service and payer notes</p>
-              <p className="mt-3 text-sm text-muted-foreground">{selectedClaim.service.description}</p>
-              {selectedClaim.denialReason && <p className="mt-3 text-sm text-red-700">Denial reason: {selectedClaim.denialReason}</p>}
-              {selectedClaim.notes && <p className="mt-3 text-sm text-muted-foreground">{selectedClaim.notes}</p>}
-            </div>
-          </div>
+              <SectionCard title="Service and payer notes">
+                <CardContent className="space-y-3 text-sm text-muted-foreground">
+                  <p>{selectedClaim.service.description}</p>
+                  {selectedClaim.denialReason && <p className="text-destructive">Denial reason: {selectedClaim.denialReason}</p>}
+                  {selectedClaim.notes && <p>{selectedClaim.notes}</p>}
+                </CardContent>
+              </SectionCard>
+            </CardContent>
+          </Card>
         </div>
       )}
     </div>

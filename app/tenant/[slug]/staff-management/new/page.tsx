@@ -6,6 +6,8 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Clipboard, Loader2, ShieldCheck, UserCog, UserPlus } from "lucide-react";
 import { isValidPhoneNumber } from "react-phone-number-input";
 import { PhoneNumberInput } from "@/components/forms/PhoneNumberInput";
+import { DashboardDefinitionList } from "@/components/zyraos-dashboard";
+import { Button, Input, PageHeader, SectionCard } from "@/components/ui";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
 const ROLES = [
@@ -17,6 +19,8 @@ const ROLES = [
   { value: "receptionist", label: "Receptionist", description: "Appointments, check-in, queue, front desk operations." },
   { value: "hospital_admin", label: "Hospital Admin", description: "Administrative dashboard and tenant management." },
 ];
+
+const STEP_LABELS = ["Identity", "Access", "Review", "Complete"];
 
 type StaffForm = {
   fullName: string;
@@ -237,73 +241,90 @@ export default function NewStaffMemberPage() {
     router.push(tenantPath("/staff-management"));
   };
 
-  return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Staff Registration</p>
-          <h1 className="mt-1 text-3xl font-bold text-foreground">Add Staff Member</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Create dashboard access, assign a tenant role, and generate a forced-change temporary password.</p>
-        </div>
-        <Link href={tenantPath("/staff-management")} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted">
-          <ArrowLeft className="size-4" />
-          Staff Management
-        </Link>
-      </div>
+  const stepMeta = [
+    { title: "Staff Identity", icon: UserPlus },
+    { title: "Role & Employment", icon: ShieldCheck },
+    { title: "Review Registration", icon: UserCog },
+    { title: "Staff Member Registered", icon: CheckCircle2 },
+  ][step] || { title: "Staff Identity", icon: UserPlus };
+  const StepIcon = stepMeta.icon;
 
-      <div className="grid gap-3 md:grid-cols-4">
-        {["Identity", "Access", "Review", "Complete"].map((label, index) => (
-          <div key={label} className={`rounded-xl border p-4 ${index <= step ? "border-primary/40 bg-primary/5" : "border-border bg-card"}`}>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Step {index + 1}</p>
-            <p className="mt-1 font-semibold text-foreground">{label}</p>
+  const reviewItems = Object.entries({
+    "Full name": form.fullName,
+    Email: form.email,
+    Phone: form.phone || "Not provided",
+    Role: ROLES.find((role) => role.value === form.role)?.label || form.role,
+    Department: form.department,
+    "Job title": form.title,
+    "Employee ID": (manualEmployeeId && form.employeeId) || (employeeIdSettings.enabled ? `Auto-generate next ID (${previewEmployeeId(employeeIdSettings)})` : "Not provided"),
+    "License number": form.licenseNumber || "Not provided",
+  }).map(([label, value]) => ({ label, value }));
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-4 sm:space-y-6">
+      <PageHeader
+        eyebrow="Staff Registration"
+        title="Add Staff Member"
+        description="Create dashboard access, assign a tenant role, and generate a forced-change temporary password."
+        actions={
+          <Button asChild variant="outline">
+            <Link href={tenantPath("/staff-management")}>
+              <ArrowLeft />
+              Staff Management
+            </Link>
+          </Button>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {STEP_LABELS.map((label, index) => (
+          <div key={label} className={`min-w-0 rounded-2xl border p-4 shadow-sm ${index <= step ? "border-primary/40 bg-primary-soft/60" : "border-border bg-card"}`}>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Step {index + 1}</p>
+            <p className="mt-1 truncate font-semibold text-foreground">{label}</p>
           </div>
         ))}
       </div>
 
-      {error ? <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">{error}</div> : null}
+      {error ? <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{error}</div> : null}
 
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+      <SectionCard title={stepMeta.title} leadIcon={<StepIcon className="size-4" />}>
         {step === 0 ? (
-          <div className="space-y-5">
-            <div className="flex items-center gap-2"><UserPlus className="size-5 text-primary" /><h2 className="text-lg font-semibold text-foreground">Staff Identity</h2></div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-1"><span className="text-sm font-medium text-foreground">Full name</span><input value={form.fullName} onChange={(e) => update("fullName", e.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label>
-              <label className="space-y-1"><span className="text-sm font-medium text-foreground">Email</span><input type="email" value={form.email} onChange={(e) => update("email", e.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label>
-              <label className="space-y-1"><span className="text-sm font-medium text-foreground">Phone</span><PhoneNumberInput value={form.phone} onChange={(value) => update("phone", value)} placeholder="Staff phone number" /></label>
-              <label className="space-y-1"><span className="text-sm font-medium text-foreground">Address</span><input value={form.address} onChange={(e) => update("address", e.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label>
-            </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <label className="min-w-0 space-y-1"><span className="text-sm font-medium text-foreground">Full name</span><Input value={form.fullName} onChange={(e) => update("fullName", e.target.value)} className="h-10" /></label>
+            <label className="min-w-0 space-y-1"><span className="text-sm font-medium text-foreground">Email</span><Input type="email" value={form.email} onChange={(e) => update("email", e.target.value)} className="h-10" /></label>
+            <label className="min-w-0 space-y-1"><span className="text-sm font-medium text-foreground">Phone</span><PhoneNumberInput value={form.phone} onChange={(value) => update("phone", value)} placeholder="Staff phone number" /></label>
+            <label className="min-w-0 space-y-1 sm:col-span-2 xl:col-span-3"><span className="text-sm font-medium text-foreground">Address</span><Input value={form.address} onChange={(e) => update("address", e.target.value)} className="h-10" /></label>
           </div>
         ) : null}
 
         {step === 1 ? (
           <div className="space-y-5">
-            <div className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" /><h2 className="text-lg font-semibold text-foreground">Role & Employment</h2></div>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {ROLES.map((role) => (
-                <button key={role.value} type="button" onClick={() => update("role", role.value)} className={`rounded-xl border p-4 text-left transition-colors ${form.role === role.value ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"}`}>
+                <button key={role.value} type="button" onClick={() => update("role", role.value)} className={`min-w-0 rounded-xl border p-4 text-left transition-colors ${form.role === role.value ? "border-primary/40 bg-primary-soft/60" : "border-border hover:bg-muted/40"}`}>
                   <p className="font-semibold text-foreground">{role.label}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{role.description}</p>
                 </button>
               ))}
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-1">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <label className="min-w-0 space-y-1">
                 <span className="text-sm font-medium text-foreground">Department</span>
-                <select value={form.departmentId} onChange={(e) => selectDepartment(e.target.value)} disabled={departmentsLoading} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-60">
+                <select value={form.departmentId} onChange={(e) => selectDepartment(e.target.value)} disabled={departmentsLoading} className="h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm outline-none disabled:opacity-60">
                   <option value="">{departmentsLoading ? "Loading departments..." : "Select a department"}</option>
                   {departments.map((department) => (
                     <option key={department.id} value={department.id}>{department.name}{department.category ? ` (${department.category})` : ""}</option>
                   ))}
                 </select>
-                {!departmentsLoading && departments.length === 0 ? <span className="text-xs text-amber-600">No departments found. Sync departments from the departments page first.</span> : null}
+                {!departmentsLoading && departments.length === 0 ? <span className="text-xs text-warning">No departments found. Sync departments from the departments page first.</span> : null}
               </label>
-              <label className="space-y-1"><span className="text-sm font-medium text-foreground">Job title</span><input value={form.title} onChange={(e) => update("title", e.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label>
-              <div className="space-y-1">
+              <label className="min-w-0 space-y-1"><span className="text-sm font-medium text-foreground">Job title</span><Input value={form.title} onChange={(e) => update("title", e.target.value)} className="h-10" /></label>
+              <div className="min-w-0 space-y-1">
                 <span className="text-sm font-medium text-foreground">Employee ID</span>
                 {employeeIdSettings.enabled ? (
-                  <div className="rounded-lg border border-border bg-muted/30 px-3 py-2">
+                  <div className="rounded-xl border border-border bg-muted/30 px-3 py-2">
                     <p className="text-xs text-muted-foreground">Auto-generated on registration</p>
-                    <p className="mt-1 font-mono text-sm font-semibold text-foreground">{previewEmployeeId(employeeIdSettings)}</p>
+                    <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground">{previewEmployeeId(employeeIdSettings)}</p>
                     <button
                       type="button"
                       onClick={() => {
@@ -317,64 +338,51 @@ export default function NewStaffMemberPage() {
                   </div>
                 ) : null}
                 {(!employeeIdSettings.enabled || manualEmployeeId) ? (
-                  <input
+                  <Input
                     value={form.employeeId}
                     onChange={(e) => update("employeeId", e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40))}
-                    className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm"
+                    className="h-10 font-mono"
                     placeholder="Manual employee ID"
                   />
                 ) : null}
               </div>
-              <label className="space-y-1"><span className="text-sm font-medium text-foreground">License number</span><input value={form.licenseNumber} onChange={(e) => update("licenseNumber", e.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label>
-              <label className="space-y-1"><span className="text-sm font-medium text-foreground">Start date</span><input type="date" value={form.startDate} onChange={(e) => update("startDate", e.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label>
-              <label className="space-y-1"><span className="text-sm font-medium text-foreground">Emergency contact phone</span><PhoneNumberInput value={form.emergencyContact} onChange={(value) => update("emergencyContact", value)} placeholder="Emergency contact phone" /></label>
+              <label className="min-w-0 space-y-1"><span className="text-sm font-medium text-foreground">License number</span><Input value={form.licenseNumber} onChange={(e) => update("licenseNumber", e.target.value)} className="h-10" /></label>
+              <label className="min-w-0 space-y-1"><span className="text-sm font-medium text-foreground">Start date</span><Input type="date" value={form.startDate} onChange={(e) => update("startDate", e.target.value)} className="h-10" /></label>
+              <label className="min-w-0 space-y-1"><span className="text-sm font-medium text-foreground">Emergency contact phone</span><PhoneNumberInput value={form.emergencyContact} onChange={(value) => update("emergencyContact", value)} placeholder="Emergency contact phone" /></label>
             </div>
           </div>
         ) : null}
 
         {step === 2 ? (
           <div className="space-y-5">
-            <div className="flex items-center gap-2"><UserCog className="size-5 text-primary" /><h2 className="text-lg font-semibold text-foreground">Review Registration</h2></div>
-            <div className="grid gap-3 md:grid-cols-2">
-              {Object.entries({
-                "Full name": form.fullName,
-                Email: form.email,
-                Phone: form.phone || "Not provided",
-                Role: ROLES.find((role) => role.value === form.role)?.label || form.role,
-                Department: form.department,
-                "Job title": form.title,
-                "Employee ID": (manualEmployeeId && form.employeeId) || (employeeIdSettings.enabled ? `Auto-generate next ID (${previewEmployeeId(employeeIdSettings)})` : "Not provided"),
-                "License number": form.licenseNumber || "Not provided",
-              }).map(([label, value]) => (
-                <div key={label} className="rounded-xl border border-border bg-background/70 p-4"><p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-1 text-sm font-medium text-foreground">{value}</p></div>
-              ))}
-            </div>
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">A temporary password will be generated. The staff member can log in to their assigned dashboard, but must immediately set a new password.</div>
+            <DashboardDefinitionList items={reviewItems} />
+            <div className="rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm text-warning-foreground">A temporary password will be generated. The staff member can log in to their assigned dashboard, but must immediately set a new password.</div>
           </div>
         ) : null}
 
         {step === 3 && result ? (
           <div className="space-y-5">
-            <div className="flex items-center gap-2"><CheckCircle2 className="size-5 text-green-600" /><h2 className="text-lg font-semibold text-foreground">Staff Member Registered</h2></div>
-            <div className="rounded-xl border border-border bg-background/70 p-4">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Login URL</p>
-              <p className="mt-1 break-all font-mono text-sm text-foreground">{result.loginUrl}</p>
-              <p className="mt-4 text-xs uppercase tracking-wide text-muted-foreground">Employee ID</p>
-              <p className="mt-1 font-mono text-lg font-semibold text-foreground">{result.employeeId || (manualEmployeeId ? form.employeeId : "") || "Not assigned"}</p>
-              <p className="mt-4 text-xs uppercase tracking-wide text-muted-foreground">Temporary password</p>
-              <p className="mt-1 font-mono text-lg font-semibold text-foreground">{result.temporaryPassword}</p>
-            </div>
-            <button type="button" onClick={copyCredentials} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted"><Clipboard className="size-4" /> Copy Credentials</button>
+            <DashboardDefinitionList
+              items={[
+                { label: "Login URL", value: <span className="break-all">{result.loginUrl}</span>, mono: true },
+                { label: "Employee ID", value: result.employeeId || (manualEmployeeId ? form.employeeId : "") || "Not assigned", mono: true },
+                { label: "Temporary password", value: result.temporaryPassword, mono: true },
+              ]}
+            />
+            <Button onClick={copyCredentials} variant="outline">
+              <Clipboard />
+              Copy Credentials
+            </Button>
           </div>
         ) : null}
 
-        <div className="mt-6 flex justify-between border-t border-border pt-5">
-          <button type="button" onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={step === 0 || step === 3} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-foreground disabled:opacity-50">Back</button>
-          {step < 2 ? <button type="button" onClick={next} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Continue</button> : null}
-          {step === 2 ? <button type="button" onClick={submit} disabled={submitting} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">{submitting ? <Loader2 className="size-4 animate-spin" /> : null} Register Staff</button> : null}
-          {step === 3 ? <button type="button" onClick={finish} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Return to Staff Management</button> : null}
+        <div className="flex flex-col gap-2 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <Button type="button" onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={step === 0 || step === 3} variant="outline">Back</Button>
+          {step < 2 ? <Button type="button" onClick={next}>Continue</Button> : null}
+          {step === 2 ? <Button type="button" onClick={submit} disabled={submitting}>{submitting ? <Loader2 className="size-4 animate-spin" /> : null}Register Staff</Button> : null}
+          {step === 3 ? <Button type="button" onClick={finish}>Return to Staff Management</Button> : null}
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }

@@ -1,11 +1,12 @@
 "use client";
 
-import { PageHeader } from "@/components/ui";
+import { PageHeader, SectionCard, StatCard } from "@/components/ui";
+import { DashboardDefinitionList, DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, CreditCard, FileText, Loader2, RefreshCcw } from "lucide-react";
+import { ArrowLeft, CreditCard, Loader2, RefreshCcw } from "lucide-react";
 import { toast } from "sonner";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
@@ -62,37 +63,45 @@ export default function PaymentDetailPage() {
         }
       />
 
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Amount" value={`$${Number(payment.amount || 0).toFixed(2)}`} subtitle="Captured value" icon={CreditCard} tone="primary" />
+        <StatCard title="Fee" value={`$${Number(payment.fee || 0).toFixed(2)}`} subtitle="Processing fee" tone="info" />
+        <StatCard title="Refunded" value={`$${Number(payment.refundAmount || 0).toFixed(2)}`} subtitle="Returned to payer" tone="warning" />
+        <StatCard title="Net captured" value={`$${Math.max(0, Number(payment.amount || 0) - Number(payment.refundAmount || 0)).toFixed(2)}`} subtitle="After refunds" tone="success" />
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-border bg-card p-6 lg:col-span-2 space-y-6">
-          <div>
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold"><CreditCard className="size-5" />Payment Summary</h2>
-            <div className="grid gap-4 md:grid-cols-2 text-sm">
-              <div><p className="text-muted-foreground">Patient</p><p className="font-medium">{payment.patientName}</p></div>
-              <div><p className="text-muted-foreground">Patient Email</p><p className="font-medium">{payment.patientEmail || "-"}</p></div>
-              <div><p className="text-muted-foreground">Invoice</p><p className="font-medium">{payment.invoiceNumber || payment.invoiceId || "-"}</p></div>
-              <div><p className="text-muted-foreground">Method</p><p className="font-medium capitalize">{String(payment.method || "").replace(/_/g, " ")}</p></div>
-              <div><p className="text-muted-foreground">Status</p><p className="font-medium capitalize">{payment.status}</p></div>
-              <div><p className="text-muted-foreground">Transaction ID</p><p className="font-medium">{payment.transactionId || "-"}</p></div>
-              <div><p className="text-muted-foreground">Created</p><p className="font-medium">{payment.createdAt ? new Date(payment.createdAt).toLocaleString() : "-"}</p></div>
-              <div><p className="text-muted-foreground">Processed</p><p className="font-medium">{payment.processedAt ? new Date(payment.processedAt).toLocaleString() : "-"}</p></div>
-            </div>
-          </div>
-
-          <div>
-            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold"><FileText className="size-5" />Notes</h2>
-            <div className="rounded-lg border border-border bg-background/50 p-4 text-sm text-muted-foreground">{payment.notes || "No notes recorded for this payment."}</div>
-          </div>
+        <div className="grid min-w-0 gap-6 lg:col-span-2">
+          <SectionCard title="Payment Summary" description="Transaction metadata and linked records.">
+            <DashboardDefinitionList
+              items={[
+                { label: "Patient", value: payment.patientName || "-" },
+                { label: "Patient Email", value: payment.patientEmail || "-", mono: true },
+                { label: "Invoice", value: payment.invoiceNumber || payment.invoiceId || "-", mono: true },
+                { label: "Method", value: String(payment.method || "").replace(/_/g, " ") },
+                { label: "Status", value: <DashboardStatusBadge status={String(payment.status || "pending")} /> },
+                { label: "Transaction ID", value: payment.transactionId || "-", mono: true },
+                { label: "Created", value: payment.createdAt ? new Date(payment.createdAt).toLocaleString() : "-", mono: true },
+                { label: "Processed", value: payment.processedAt ? new Date(payment.processedAt).toLocaleString() : "-", mono: true },
+              ]}
+              className="md:grid md:grid-cols-2 md:gap-x-8"
+            />
+          </SectionCard>
+          <SectionCard title="Notes" description="Additional context recorded with this payment.">
+            <p className="text-sm text-muted-foreground">{payment.notes || "No notes recorded for this payment."}</p>
+          </SectionCard>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-6">
-          <p className="text-sm font-semibold">Amounts</p>
-          <div className="mt-4 space-y-3 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span>${Number(payment.amount || 0).toFixed(2)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Fee</span><span>${Number(payment.fee || 0).toFixed(2)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Refunded</span><span>${Number(payment.refundAmount || 0).toFixed(2)}</span></div>
-            <div className="flex justify-between border-t border-border pt-3 font-semibold"><span>Net Captured</span><span>${Math.max(0, Number(payment.amount || 0) - Number(payment.refundAmount || 0)).toFixed(2)}</span></div>
-          </div>
-        </div>
+        <SectionCard title="Amounts" description="Settlement breakdown.">
+          <DashboardDefinitionList
+            items={[
+              { label: "Amount", value: `$${Number(payment.amount || 0).toFixed(2)}`, mono: true },
+              { label: "Fee", value: `$${Number(payment.fee || 0).toFixed(2)}`, mono: true },
+              { label: "Refunded", value: `$${Number(payment.refundAmount || 0).toFixed(2)}`, mono: true },
+              { label: "Net Captured", value: `$${Math.max(0, Number(payment.amount || 0) - Number(payment.refundAmount || 0)).toFixed(2)}`, mono: true },
+            ]}
+          />
+        </SectionCard>
       </div>
     </div>
   );

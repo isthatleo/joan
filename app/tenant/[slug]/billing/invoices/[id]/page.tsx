@@ -3,7 +3,23 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, CheckCircle, Download, Loader2, RefreshCw } from "lucide-react"; // Import Download icon
+import { ArrowLeft, Download, Loader2, RefreshCw } from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  PageHeader,
+  SectionCard,
+  StatCard,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui";
+import { DashboardDefinitionList, DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
 function money(value: number) {
   return `$${Number(value || 0).toFixed(2)}`;
@@ -13,17 +29,6 @@ function formatDate(value?: string) {
   if (!value) return "Not set";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "Not set" : date.toLocaleString();
-}
-
-function statusClass(status: string) {
-  switch (status) {
-    case "paid":
-      return "border-green-200 bg-green-50 text-green-700";
-    case "overdue":
-      return "border-red-200 bg-red-50 text-red-700";
-    default:
-      return "border-orange-200 bg-orange-50 text-orange-700";
-  }
 }
 
 export default function InvoiceDetailPage() {
@@ -57,79 +62,109 @@ export default function InvoiceDetailPage() {
     if (slug && id) load();
   }, [slug, id]);
 
-  if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="size-8 animate-spin text-orange-500" /></div>;
+  const controlClass = "inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted disabled:opacity-60";
+  const backLink = (
+    <Link href={`/tenant/${slug}/billing`} className={controlClass}>
+      <ArrowLeft className="size-4" />Back to billing
+    </Link>
+  );
+
+  if (loading) return <SectionCard className="flex min-h-[50vh] items-center justify-center"><Loader2 className="size-8 animate-spin text-primary" /></SectionCard>;
 
   if (!invoice) {
     return (
-      <div className="space-y-4">
-        <Link href={`/tenant/${slug}/billing`} className="inline-flex items-center gap-2 text-sm text-orange-600 hover:underline"><ArrowLeft className="size-4" />Back to billing</Link>
-        {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-        <p className="text-sm text-muted-foreground">Invoice not found.</p>
+      <div className="flex min-w-0 flex-col gap-4">
+        <PageHeader
+          eyebrow="Billing"
+          title="Invoice detail"
+          subtitle="Review the invoice record for this tenant."
+          className="mb-0"
+          actions={backLink}
+        />
+        {error && <SectionCard className="border-destructive/30 bg-destructive/10 text-sm text-destructive">{error}</SectionCard>}
+        <SectionCard className="text-sm text-muted-foreground">Invoice not found.</SectionCard>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/tenant/${slug}/billing`} className="inline-flex items-center gap-2 text-sm text-orange-600 hover:underline"><ArrowLeft className="size-4" />Back to billing</Link>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => load(true)} disabled={refreshing} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-60"><RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />Refresh</button>
-          <a href={`/api/tenant/${slug}/billing/invoices/${id}/download`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90">
-            <Download className="size-4" />
-            Download Invoice
-          </a>
+    <div className="flex min-w-0 flex-col gap-6">
+      <PageHeader
+        eyebrow="Billing"
+        title="Invoice detail"
+        subtitle="Review invoice totals, status, and payment history for this tenant billing record."
+        className="mb-0"
+        actions={
+          <>
+            {backLink}
+            <button onClick={() => load(true)} disabled={refreshing} className={controlClass}><RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />Refresh</button>
+            <a href={`/api/tenant/${slug}/billing/invoices/${id}/download`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90">
+              <Download className="size-4" />
+              Download Invoice
+            </a>
+          </>
+        }
+      />
+
+      {error && <SectionCard className="border-destructive/30 bg-destructive/10 text-sm text-destructive">{error}</SectionCard>}
+
+      <SectionCard title="Invoice summary" description="Amounts and current collection status.">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="Total" value={money(invoice.totalAmount)} tone="primary" />
+          <StatCard title="Paid" value={money(invoice.paidAmount)} tone="success" />
+          <StatCard title="Due" value={money(invoice.amountDue)} tone="warning" />
+          <Card className="min-w-0 p-4">
+            <CardHeader className="pb-2"><CardTitle className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Status</CardTitle></CardHeader>
+            <CardContent><DashboardStatusBadge status={invoice.status} /></CardContent>
+          </Card>
         </div>
+      </SectionCard>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <SectionCard title="Invoice metadata" description="Identifiers and billing timeline for this record.">
+          <DashboardDefinitionList
+            items={[
+              { label: "Invoice number", value: `#${invoice.invoiceNumber || ""}`, mono: true },
+              { label: "Patient", value: invoice.patientName || "Not set" },
+              { label: "Email", value: invoice.patientEmail || "No email" },
+              { label: "Created", value: formatDate(invoice.createdAt) },
+              { label: "Updated", value: formatDate(invoice.updatedAt) },
+              { label: "Due date", value: formatDate(invoice.dueDate) },
+              { label: "Terms", value: invoice.paymentTerms || "Not set" },
+            ]}
+          />
+        </SectionCard>
+
+        <SectionCard title="Description and notes" description="Free-text billing context recorded with the invoice.">
+          <div className="space-y-3 text-sm text-muted-foreground">
+            <p className="whitespace-pre-wrap">{invoice.description || "No description."}</p>
+            {invoice.notes && <p className="whitespace-pre-wrap">{invoice.notes}</p>}
+          </div>
+        </SectionCard>
       </div>
 
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-
-      <div className="rounded-2xl border border-border bg-card p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Invoice detail</p>
-            <h1 className="mt-1 text-3xl font-bold">#{invoice.invoiceNumber}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{invoice.patientName} - {invoice.patientEmail || "No email"}</p>
-          </div>
-          <span className={`inline-flex rounded-full border px-3 py-1 text-sm font-semibold capitalize ${statusClass(invoice.status)}`}>{invoice.status}</span>
-        </div>
-
-        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-xl bg-background p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Total</p><p className="mt-2 text-xl font-semibold">{money(invoice.totalAmount)}</p></div>
-          <div className="rounded-xl bg-background p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Paid</p><p className="mt-2 text-xl font-semibold">{money(invoice.paidAmount)}</p></div>
-          <div className="rounded-xl bg-background p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Due</p><p className="mt-2 text-xl font-semibold">{money(invoice.amountDue)}</p></div>
-          <div className="rounded-xl bg-background p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Status</p><span className={`mt-2 inline-flex rounded-full border px-2 py-1 text-xs font-semibold capitalize ${statusClass(invoice.status)}`}>{invoice.status === "paid" && <CheckCircle className="mr-1 size-3" />}{invoice.status}</span></div>
-        </div>
-
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-xl border border-border bg-background p-4">
-            <p className="font-semibold">Invoice metadata</p>
-            <div className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <p>Created: {formatDate(invoice.createdAt)}</p>
-              <p>Updated: {formatDate(invoice.updatedAt)}</p>
-              <p>Due date: {formatDate(invoice.dueDate)}</p>
-              <p>Terms: {invoice.paymentTerms || "Not set"}</p>
-            </div>
-          </div>
-          <div className="rounded-xl border border-border bg-background p-4">
-            <p className="font-semibold">Description and notes</p>
-            <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{invoice.description || "No description."}</p>
-            {invoice.notes && <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{invoice.notes}</p>}
-          </div>
-        </div>
-
-        <div className="mt-6 rounded-xl border border-border bg-background p-4">
-          <p className="font-semibold">Payment history</p>
-          <div className="mt-3 space-y-2">
+      <SectionCard title="Payment history" description="Payments recorded against this invoice." flush>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="px-5 py-3">Method</TableHead>
+              <TableHead className="px-5 py-3">Processed</TableHead>
+              <TableHead className="px-5 py-3">Status</TableHead>
+              <TableHead className="px-5 py-3 text-right">Amount</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {invoice.payments?.length ? invoice.payments.map((payment: any) => (
-              <div key={payment.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
-                <div><p className="font-medium">{payment.method}</p><p className="text-xs text-muted-foreground">{formatDate(payment.processedAt)} - {payment.status}</p></div>
-                <p className="font-semibold">{money(payment.amount)}</p>
-              </div>
-            )) : <p className="text-sm text-muted-foreground">No payments recorded.</p>}
-          </div>
-        </div>
-      </div>
+              <TableRow key={payment.id}>
+                <TableCell className="px-5 py-3"><p className="font-medium">{payment.method}</p><p className="text-xs text-muted-foreground">{payment.status}</p></TableCell>
+                <TableCell className="px-5 py-3">{formatDate(payment.processedAt)}</TableCell>
+                <TableCell className="px-5 py-3">{payment.status}</TableCell>
+                <TableCell className="px-5 py-3 text-right font-semibold tabular-nums">{money(payment.amount)}</TableCell>
+              </TableRow>
+            )) : <TableRow><TableCell colSpan={4} className="py-10 text-center text-muted-foreground">No payments recorded.</TableCell></TableRow>}
+          </TableBody>
+        </Table>
+      </SectionCard>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { PageHeader } from "@/components/ui";
+import { Card, PageHeader, SectionCard } from "@/components/ui";
+import { DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -70,21 +71,28 @@ export default function EditPaymentPage() {
         }
       />
 
-      <div className="grid gap-4 rounded-xl border border-border bg-card p-6 md:grid-cols-2">
-        <label className="space-y-2 text-sm"><span>Patient</span><input value={form.patientName || ""} readOnly className="h-10 w-full rounded-lg border border-border bg-muted px-3" /></label>
-        <label className="space-y-2 text-sm"><span>Invoice</span><input value={form.invoiceNumber || form.invoiceId || ""} readOnly className="h-10 w-full rounded-lg border border-border bg-muted px-3" /></label>
-        <label className="space-y-2 text-sm"><span>Amount</span><input type="number" step="0.01" value={form.amount || 0} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="h-10 w-full rounded-lg border border-border px-3" /></label>
-        <label className="space-y-2 text-sm"><span>Fee</span><input type="number" step="0.01" value={form.fee || 0} onChange={(e) => setForm({ ...form, fee: e.target.value })} className="h-10 w-full rounded-lg border border-border px-3" /></label>
-        <label className="space-y-2 text-sm"><span>Method</span><select value={form.method || "credit_card"} onChange={(e) => setForm({ ...form, method: e.target.value })} className="h-10 w-full rounded-lg border border-border px-3"><option value="credit_card">Credit Card</option><option value="bank_transfer">Bank Transfer</option><option value="cash">Cash</option><option value="insurance">Insurance</option><option value="check">Check</option><option value="mobile_money">Mobile Money</option><option value="other">Other</option></select></label>
-        <label className="space-y-2 text-sm"><span>Status</span><select value={form.status || "pending"} onChange={(e) => setForm({ ...form, status: e.target.value })} className="h-10 w-full rounded-lg border border-border px-3"><option value="pending">Pending</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="refunded">Refunded</option></select></label>
-        <label className="space-y-2 text-sm md:col-span-2"><span>Transaction ID</span><input value={form.transactionId || ""} onChange={(e) => setForm({ ...form, transactionId: e.target.value })} className="h-10 w-full rounded-lg border border-border px-3" /></label>
-        <label className="space-y-2 text-sm md:col-span-2"><span>Notes</span><textarea value={form.notes || ""} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="min-h-24 w-full rounded-lg border border-border px-3 py-2" /></label>
-      </div>
-
-      <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-        {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-        Save Changes
-      </button>
+      <SectionCard
+        title="Payment details"
+        description="Adjust the settlement fields that are safe to edit after capture."
+        actions={<DashboardStatusBadge status={String(form.status || "pending")} />}
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="min-w-0 space-y-2 text-sm"><span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Patient</span><input value={form.patientName || ""} readOnly className="h-10 w-full rounded-lg border border-border bg-muted px-3 font-mono text-xs" /></label>
+          <label className="min-w-0 space-y-2 text-sm"><span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Invoice</span><input value={form.invoiceNumber || form.invoiceId || ""} readOnly className="h-10 w-full rounded-lg border border-border bg-muted px-3 font-mono text-xs" /></label>
+          <label className="min-w-0 space-y-2 text-sm"><span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Amount</span><input type="number" step="0.01" value={form.amount || 0} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3" /></label>
+          <label className="min-w-0 space-y-2 text-sm"><span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Fee</span><input type="number" step="0.01" value={form.fee || 0} onChange={(e) => setForm({ ...form, fee: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3" /></label>
+          <label className="min-w-0 space-y-2 text-sm"><span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Method</span><select value={form.method || "credit_card"} onChange={(e) => setForm({ ...form, method: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3"><option value="credit_card">Credit Card</option><option value="bank_transfer">Bank Transfer</option><option value="cash">Cash</option><option value="insurance">Insurance</option><option value="check">Check</option><option value="mobile_money">Mobile Money</option><option value="other">Other</option></select></label>
+          <label className="min-w-0 space-y-2 text-sm"><span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Status</span><select value={form.status || "pending"} onChange={(e) => setForm({ ...form, status: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3"><option value="pending">Pending</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="refunded">Refunded</option></select></label>
+          <label className="min-w-0 space-y-2 text-sm sm:col-span-2"><span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Transaction ID</span><input value={form.transactionId || ""} onChange={(e) => setForm({ ...form, transactionId: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3" /></label>
+          <label className="min-w-0 space-y-2 text-sm sm:col-span-2"><span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Notes</span><textarea value={form.notes || ""} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="min-h-24 w-full rounded-lg border border-border bg-background px-3 py-2" /></label>
+        </div>
+      </SectionCard>
+      <Card className="flex justify-end p-3">
+        <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+          Save Changes
+        </button>
+      </Card>
     </div>
   );
 }

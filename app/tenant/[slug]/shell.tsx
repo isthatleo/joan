@@ -122,7 +122,6 @@ function AuthenticatedShell({
   const { user, isLoading } = useAuthStore();
   const pathname = usePathname();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const mobileNavEnabled = user?.role === "patient" || user?.role === "guardian";
   const dashboardHref = user
     ? `/${user.role === "hospital_admin" ? "admin" : user.role === "lab_technician" ? "lab" : user.role === "pharmacist" ? "pharmacy" : user.role === "receptionist" ? "reception" : user.role}`
     : null;
@@ -336,17 +335,17 @@ function AuthenticatedShell({
 
   return (
     <>
-      <div className="flex h-screen bg-subtle text-foreground">
+      <div className="flex h-dvh bg-subtle text-foreground">
         <Sidebar
-          mobileEnabled={mobileNavEnabled}
-          mobileOpen={mobileNavEnabled && mobileSidebarOpen}
+          mobileEnabled
+          mobileOpen={mobileSidebarOpen}
           onMobileClose={() => setMobileSidebarOpen(false)}
         />
         <div className="flex min-w-0 flex-1 flex-col">
-          <Topbar onMobileMenuClick={mobileNavEnabled ? () => setMobileSidebarOpen(true) : undefined} />
-          <main className={`flex-1 overflow-y-auto scrollbar-thin ${mobileNavEnabled ? "px-3 py-4 sm:px-4 lg:px-6 lg:py-6" : "px-6 py-6"}`}>
+          <Topbar onMobileMenuClick={() => setMobileSidebarOpen(true)} />
+          <main className="flex-1 overflow-y-auto px-3 py-4 scrollbar-thin sm:px-4 lg:px-6 lg:py-6">
             <PlanLimitBanner slug={tenant.slug} />
-            <div className={mobileNavEnabled ? "pt-3" : "pt-4"}>{children}</div>
+            <div className="pt-3">{children}</div>
           </main>
         </div>
       </div>

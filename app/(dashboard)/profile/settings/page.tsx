@@ -16,6 +16,19 @@ import { CurrencySelect } from "@/components/forms/CurrencySelect";
 import { batchUpdateHospitalSettings } from "@/lib/hospital-settings-sync";
 import { useRef } from "react";
 import { resolveTenantSlug } from "@/lib/tenant-routing";
+import {
+  Button,
+  Input,
+  PageHeader,
+  SectionCard,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui";
+import {
+  DashboardDefinitionList,
+  DashboardStatusBadge,
+} from "@/components/zyraos-dashboard";
 
 const orange = "#F97316";
 
@@ -281,73 +294,78 @@ export default function TenantSettingsPage() {
 
   if (loading || !settings) {
     return (
-        <div className="flex items-center justify-center py-24">
-          <Loader2 className="size-6 animate-spin text-orange-500" />
+      <SectionCard className="mx-auto max-w-3xl">
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="size-6 animate-spin text-primary" />
         </div>
+      </SectionCard>
     );
   }
 
   if (!slug) {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
+      <SectionCard title="Tenant Context" description="Workspace routing could not be resolved">
         <p className="text-sm font-medium text-foreground">Tenant context not found.</p>
         <p className="mt-1 text-sm text-muted-foreground">Open this page from a tenant subdomain or tenant-scoped route.</p>
-      </div>
+      </SectionCard>
     );
   }
 
   return (
-      <div className="space-y-6 max-w-6xl">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Tenant · {slug}</p>
-            <h1 className="text-3xl font-bold mt-1 flex items-center gap-3">
-              {settings.branding.logoUrl ? (
-                  <img src={settings.branding.logoUrl} alt="" className="size-9 rounded-lg object-cover border border-border" />
-              ) : (
-                  <div className="size-9 rounded-lg flex items-center justify-center text-white" style={{ backgroundColor: settings.branding.primaryColor || orange }}>
-                    <Building2 className="size-5" />
-                  </div>
+      <div className="flex flex-col gap-5 lg:gap-6">
+        <PageHeader
+          eyebrow={`TENANT · ${slug}`}
+          title={settings.branding.hospitalName || tenant?.name || slug}
+          subtitle="Hospital workspace configuration"
+          actions={
+            <>
+              <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground">
+                {settings.branding.logoUrl ? (
+                  <img src={settings.branding.logoUrl} alt="" className="size-full object-cover" />
+                ) : (
+                  <Building2 className="size-5" />
+                )}
+              </div>
+              {dirty && tab !== "audit" && tab !== "danger" && (
+                  <Button onClick={save} disabled={saving} size="lg" className="gap-2">
+                    {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                    Save changes
+                  </Button>
               )}
-              {settings.branding.hospitalName || tenant?.name || slug}
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1">Hospital workspace configuration</p>
-          </div>
-          {dirty && tab !== "audit" && tab !== "danger" && (
-              <button onClick={save} disabled={saving}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold shadow-sm hover:opacity-90 disabled:opacity-50"
-                      style={{ backgroundColor: orange }}>
-                {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-                Save changes
-              </button>
-          )}
-        </div>
+            </>
+          }
+        />
 
         {/* Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-6">
-          {/* Tabs */}
-          <nav className="bg-card border border-border rounded-xl p-2 h-fit lg:sticky lg:top-4">
-            {TABS.map(t => {
-              const Icon = t.icon;
-              const active = tab === t.key;
-              const danger = t.key === "danger";
-              return (
-                  <button key={t.key} onClick={() => setTab(t.key)}
-                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                              active
-                                  ? danger ? "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400" : "bg-orange-50 text-orange-700 dark:bg-orange-500/10 dark:text-orange-400"
-                                  : "text-muted-foreground hover:bg-muted/50"
-                          }`}>
+        <Tabs
+          orientation="vertical"
+          value={tab}
+          onValueChange={(value) => setTab(value as TabKey)}
+          className="grid grid-cols-1 gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6"
+        >
+          <SectionCard className="h-fit p-3 lg:sticky lg:top-4" contentClassName="p-0">
+            <TabsList variant="line" className="flex h-auto w-full flex-row gap-1 overflow-x-auto bg-transparent p-0 sm:flex-col sm:overflow-visible">
+              {TABS.map(t => {
+                const Icon = t.icon;
+                const danger = t.key === "danger";
+                return (
+                  <TabsTrigger
+                    key={t.key}
+                    value={t.key}
+                    className={`h-auto shrink-0 justify-start gap-2.5 px-3 py-2 text-sm sm:w-full ${
+                      danger ? "data-active:text-destructive" : "data-active:text-primary"
+                    }`}
+                  >
                     <Icon className="size-4" />
                     {t.label}
-                  </button>
-              );
-            })}
-          </nav>
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </SectionCard>
 
           {/* Content */}
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             {tab === "general" && tenant && (
                 <Card title="Hospital Information" desc="Read-only core profile (edit via super-admin)">
                   <Field label="Hospital name" value={tenant.name} />
@@ -498,10 +516,10 @@ export default function TenantSettingsPage() {
                                      toast.error(error instanceof Error ? error.message : "Upload failed");
                                    }
                                  }} />
-                          <button type="button" className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                          <Button type="button" className="gap-2"
                                   onClick={() => document.getElementById('logo-upload')?.click()}>
                             <Upload className="size-4" /> Upload Logo
-                          </button>
+                          </Button>
                           <button type="button" className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border hover:bg-muted text-sm"
                                   onClick={() => {
                                     update("branding.logoUrl", "");
@@ -537,7 +555,7 @@ export default function TenantSettingsPage() {
                           setShowBrandPreview(true);
                           toast.success("Brand preview opened");
                         }}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                        className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                       >
                         <Eye className="size-4" /> Preview Changes
                       </button>
@@ -673,7 +691,7 @@ export default function TenantSettingsPage() {
                       </div>
                       <div className="space-y-4">
                         <h4 className="text-sm font-semibold text-foreground">Quiet Hours</h4>
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
                             <label className="text-xs font-medium text-muted-foreground">Start</label>
                             <input type="time" defaultValue="22:00" className="mt-1 w-full h-9 px-2 rounded-lg border border-border bg-background text-sm" />
@@ -685,7 +703,7 @@ export default function TenantSettingsPage() {
                         </div>
                         <p className="text-xs text-muted-foreground">Notifications will be silenced during these hours</p>
                         <div className="flex items-center gap-2">
-                          <input type="checkbox" className="accent-orange-500" />
+                          <input type="checkbox" className="accent-primary" />
                           <span className="text-sm">Allow critical alerts during quiet hours</span>
                         </div>
                       </div>
@@ -708,7 +726,7 @@ export default function TenantSettingsPage() {
                     </div>
 
                     <div className="flex gap-2">
-                      <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold">
+                      <button className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
                         <Bell className="size-4" /> Test Notifications
                       </button>
                       <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border hover:bg-muted text-sm">
@@ -765,7 +783,7 @@ export default function TenantSettingsPage() {
                     </div>
 
                     <div className="flex gap-2">
-                      <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold">
+                      <button className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
                         <Globe className="size-4" /> Apply to All Users
                       </button>
                       <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border hover:bg-muted text-sm">
@@ -833,7 +851,7 @@ export default function TenantSettingsPage() {
                     </div>
 
                     <div className="flex gap-2">
-                      <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold">
+                      <button className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
                         <GitBranch className="size-4" /> Create Custom Workflow
                       </button>
                       <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border hover:bg-muted text-sm">
@@ -900,7 +918,7 @@ export default function TenantSettingsPage() {
                         </span>
                           </div>
                           <p className="text-xs text-muted-foreground">Completed on Dec 15, 2024</p>
-                          <button className="text-xs font-semibold text-orange-600 hover:underline mt-2">
+                          <button className="mt-2 text-xs font-semibold text-primary hover:underline">
                             View Report
                           </button>
                         </div>
@@ -912,7 +930,7 @@ export default function TenantSettingsPage() {
                         </span>
                           </div>
                           <p className="text-xs text-muted-foreground">Due on Jun 15, 2025</p>
-                          <button className="text-xs font-semibold text-orange-600 hover:underline mt-2">
+                          <button className="mt-2 text-xs font-semibold text-primary hover:underline">
                             Schedule Now
                           </button>
                         </div>
@@ -936,7 +954,7 @@ export default function TenantSettingsPage() {
                     </div>
 
                     <div className="flex gap-2">
-                      <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold">
+                      <button className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
                         <FileCheck className="size-4" /> Run Compliance Check
                       </button>
                       <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border hover:bg-muted text-sm">
@@ -1024,7 +1042,7 @@ export default function TenantSettingsPage() {
                         <div className="p-4 rounded-lg border border-border">
                           <div className="flex items-center justify-between mb-2">
                             <p className="text-sm font-medium">Outstanding Balance</p>
-                            <span className="text-lg font-bold text-orange-600">$23,180</span>
+                            <span className="text-lg font-bold text-primary">$23,180</span>
                           </div>
                           <p className="text-xs text-muted-foreground">5.2% of total billed</p>
                         </div>
@@ -1032,7 +1050,7 @@ export default function TenantSettingsPage() {
                     </div>
 
                     <div className="flex gap-2">
-                      <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold">
+                      <button className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
                         <CreditCard className="size-4" /> Configure Payment Gateway
                       </button>
                       <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border hover:bg-muted text-sm">
@@ -1051,7 +1069,7 @@ export default function TenantSettingsPage() {
                         placeholder="Search action, stage, error…"
                         value={auditQuery}
                         onChange={(e) => setAuditQuery(e.target.value)}
-                        className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+                        className="flex h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-w-[200px]"
                     />
                     <select
                         value={auditKind}
@@ -1084,7 +1102,7 @@ export default function TenantSettingsPage() {
                   </div>
 
                   {eventsLoading ? (
-                      <div className="py-10 text-center"><Loader2 className="size-5 animate-spin text-orange-500 mx-auto" /></div>
+                      <div className="py-10 text-center"><Loader2 className="size-5 animate-spin text-primary mx-auto" /></div>
                   ) : events.length === 0 ? (
                       <p className="text-sm text-muted-foreground py-6 text-center">No audit events match these filters.</p>
                   ) : (
@@ -1527,7 +1545,7 @@ export default function TenantSettingsPage() {
                     </div>
 
                     <div className="flex gap-2 pt-4 border-t border-border">
-                      <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold">
+                      <button className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
                         <RefreshCw className="size-4" /> Test All Integrations
                       </button>
                       <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border hover:bg-muted text-sm">
@@ -1574,23 +1592,23 @@ export default function TenantSettingsPage() {
                         <label className="text-sm font-medium">Password Requirements</label>
                         <div className="mt-2 space-y-2">
                           <div className="flex items-center gap-2">
-                            <input type="checkbox" defaultChecked className="accent-orange-500" />
+                            <input type="checkbox" defaultChecked className="accent-primary" />
                             <span className="text-sm">Minimum 8 characters</span>
                           </div>
                           <div className="flex items-center gap-2">
-                            <input type="checkbox" defaultChecked className="accent-orange-500" />
+                            <input type="checkbox" defaultChecked className="accent-primary" />
                             <span className="text-sm">Require uppercase letters</span>
                           </div>
                           <div className="flex items-center gap-2">
-                            <input type="checkbox" defaultChecked className="accent-orange-500" />
+                            <input type="checkbox" defaultChecked className="accent-primary" />
                             <span className="text-sm">Require lowercase letters</span>
                           </div>
                           <div className="flex items-center gap-2">
-                            <input type="checkbox" defaultChecked className="accent-orange-500" />
+                            <input type="checkbox" defaultChecked className="accent-primary" />
                             <span className="text-sm">Require numbers</span>
                           </div>
                           <div className="flex items-center gap-2">
-                            <input type="checkbox" defaultChecked className="accent-orange-500" />
+                            <input type="checkbox" defaultChecked className="accent-primary" />
                             <span className="text-sm">Require special characters</span>
                           </div>
                         </div>
@@ -1702,7 +1720,7 @@ export default function TenantSettingsPage() {
                           </span>
                             </div>
                             <p className="text-xs text-muted-foreground">Last reviewed: Dec 15, 2024</p>
-                            <button className="text-xs font-semibold text-orange-600 hover:underline mt-2">
+                            <button className="mt-2 text-xs font-semibold text-primary hover:underline">
                               View Plan
                             </button>
                           </div>
@@ -1735,7 +1753,7 @@ export default function TenantSettingsPage() {
                         </span>
                           </div>
                           <p className="text-xs text-muted-foreground">Completed on Oct 15, 2024</p>
-                          <button className="text-xs font-semibold text-orange-600 hover:underline mt-2">
+                          <button className="mt-2 text-xs font-semibold text-primary hover:underline">
                             View Report
                           </button>
                         </div>
@@ -1747,7 +1765,7 @@ export default function TenantSettingsPage() {
                         </span>
                           </div>
                           <p className="text-xs text-muted-foreground">Due on Apr 15, 2025</p>
-                          <button className="text-xs font-semibold text-orange-600 hover:underline mt-2">
+                          <button className="mt-2 text-xs font-semibold text-primary hover:underline">
                             Schedule Now
                           </button>
                         </div>
@@ -1759,61 +1777,54 @@ export default function TenantSettingsPage() {
                       </div>
                     </div>
 
-                    <div className="flex gap-2">
-                      <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold">
+                    <div className="flex flex-wrap gap-2">
+                      <Button className="gap-2">
                         <Shield className="size-4" /> Run Security Audit
-                      </button>
-                      <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border hover:bg-muted text-sm">
+                      </Button>
+                      <Button variant="outline" className="gap-2">
                         <Download className="size-4" /> Export Security Report
-                      </button>
-                      <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border hover:bg-muted text-sm">
+                      </Button>
+                      <Button variant="outline" className="gap-2">
                         <Key className="size-4" /> Generate Security Keys
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </Card>
             )}
           </div>
-        </div>
+        </Tabs>
       </div>
   );
 }
 
 function Card({ title, desc, children, onReset }: { title: string; desc?: string; children: React.ReactNode; onReset?: () => void; }) {
   return (
-      <div className="rounded-xl border border-border bg-card p-6">
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <h2 className="text-lg font-semibold">{title}</h2>
-            {desc && <p className="text-sm text-muted-foreground mt-1">{desc}</p>}
-          </div>
-          {onReset && (
-              <button onClick={onReset} className="text-sm font-semibold text-orange-600 hover:underline">
-                Reset to Default
-              </button>
-          )}
-        </div>
+      <SectionCard
+        title={title}
+        description={desc}
+        actions={onReset ? <Button variant="link" size="sm" onClick={onReset} className="h-auto px-0">Reset to Default</Button> : undefined}
+      >
         {children}
-      </div>
+      </SectionCard>
   );
 }
 
 function Field({ label, value, icon: Icon, mono }: { label: string; value: any; icon?: React.ElementType; mono?: boolean; }) {
   return (
-      <div className="flex items-center justify-between py-3 border-b border-border last:border-0">
-        <div className="flex items-center gap-3">
-          {Icon && <div className="size-8 rounded-lg flex items-center justify-center bg-muted"><Icon className="size-4" /></div>}
-          <div className="text-sm">
-            <p className="font-medium">{label}</p>
-            <p className="text-muted-foreground text-xs">{value}</p>
+      <div className="flex flex-col gap-2 py-3 border-b border-border last:border-0 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          {Icon && <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Icon className="size-4" /></div>}
+          <div className="min-w-0 text-sm">
+            <p className="font-medium text-foreground">{label}</p>
+            <p className="truncate text-xs text-muted-foreground">{value}</p>
           </div>
         </div>
         {mono ? (
-            <p className="text-sm font-mono text-right">{value}</p>
+            <p className="break-all text-sm font-mono text-foreground sm:text-right">{value}</p>
         ) : (
-            <button className="text-sm text-muted-foreground hover:text-foreground">
+            <span className="inline-flex size-8 items-center justify-center text-muted-foreground" aria-hidden="true">
               <Edit className="size-4" />
-            </button>
+            </span>
         )}
       </div>
   );
@@ -1823,27 +1834,21 @@ function AuditRow({ event }: { event: any }) {
   const date = new Date(event.createdAt);
   const isValidDate = !isNaN(date.getTime()); // Check if the date is valid
   return (
-      <li className="py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="size-8 rounded-lg flex items-center justify-center bg-muted">
+      <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
             <History className="size-4" />
           </div>
-          <div className="text-sm">
-            <p className="font-medium">{event.action}</p>
-            <p className="text-muted-foreground text-xs">
+          <div className="min-w-0 text-sm">
+            <p className="truncate font-medium text-foreground">{event.action}</p>
+            <p className="text-xs text-muted-foreground">
               {isValidDate
                   ? `${format(date, "PPP p")} · ${formatDistanceToNow(date, { addSuffix: true })}`
                   : "Invalid Date"}
             </p>
           </div>
         </div>
-        <div className="text-sm">
-          {event.success ? (
-              <span className="text-emerald-600 font-semibold">Succeeded</span>
-          ) : (
-              <span className="text-red-600 font-semibold">Failed</span>
-          )}
-        </div>
+        <DashboardStatusBadge status={event.success ? "success" : "failed"} />
       </li>
   );
 }
@@ -1888,29 +1893,30 @@ function IntegrationCard({ name, desc, icon: Icon, color, provider, configFields
   };
 
   return (
-      <div className={`p-4 rounded-lg border border-border transition-all ${enabled ? "bg-muted/30" : "bg-background"} hover:bg-muted`}>
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-3">
-            <div className={`size-8 rounded-full flex items-center justify-center text-white relative`}
-                 style={{ backgroundColor: `${color}-500` }}>
+      <div className={`rounded-xl border border-border p-4 shadow-sm transition-all ${enabled ? "bg-muted/20" : "bg-card"}`}>
+        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="relative flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-soft-foreground">
               <Icon className="size-4" />
               {isPreferred && (
-                  <div className="absolute -top-1 -right-1 size-3 rounded-full bg-emerald-500 border border-white flex items-center justify-center">
-                    <Check className="size-1.5 text-white" />
+                  <div className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-success text-white ring-2 ring-card">
+                    <Check className="size-2.5" />
                   </div>
               )}
             </div>
-            <div>
-              <p className="text-sm font-medium">{name}</p>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">{name}</p>
               <p className="text-xs text-muted-foreground">{desc}</p>
             </div>
           </div>
-          <Toggle
-              label={`${name} enabled`}
-              value={enabled}
-              onChange={setEnabled}
-              className="transition-all"
-          />
+          <div className="sm:min-w-[180px]">
+            <Toggle
+                label={`${name} enabled`}
+                value={enabled}
+                onChange={setEnabled}
+                className="p-3"
+            />
+          </div>
         </div>
         {enabled && (
             <div className="space-y-4">
@@ -1977,16 +1983,13 @@ function IntegrationCard({ name, desc, icon: Icon, color, provider, configFields
                 </div>
               </div>
 
-              <div className="flex gap-2">
-                <button
-                    onClick={testIntegration}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
-                >
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={testIntegration} className="gap-2">
                   <Zap className="size-4" /> {testAction}
-                </button>
-                <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border hover:bg-muted text-sm">
+                </Button>
+                <Button variant="outline" className="gap-2">
                   <Save className="size-4" /> Save Configuration
-                </button>
+                </Button>
               </div>
             </div>
         )}
@@ -1996,19 +1999,22 @@ function IntegrationCard({ name, desc, icon: Icon, color, provider, configFields
 
 function Toggle({ label, desc, value, onChange, className }: { label: string; desc?: string; value: boolean; onChange: (value: boolean) => void; className?: string; }) {
   return (
-      <div className={`flex items-start justify-between gap-4 p-4 rounded-lg border border-border ${className}`}>
-        <div className="flex-1">
-          <p className="text-sm font-medium">{label}</p>
-          {desc && <p className="text-xs text-muted-foreground mt-1">{desc}</p>}
+      <div className={`flex items-start justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-sm ${className || ""}`}>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-foreground">{label}</p>
+          {desc && <p className="mt-1 text-xs text-muted-foreground">{desc}</p>}
         </div>
         <button
+            type="button"
+            role="switch"
+            aria-checked={value}
             onClick={() => onChange(!value)}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                value ? "bg-orange-500" : "bg-muted"
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                value ? "bg-primary" : "bg-muted"
             }`}
         >
         <span
-            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+            className={`inline-block h-4 w-4 transform rounded-full bg-background shadow-sm transition-transform ${
                 value ? "translate-x-6" : "translate-x-1"
             }`}
         />
@@ -2020,9 +2026,9 @@ function Toggle({ label, desc, value, onChange, className }: { label: string; de
 function Select({ label, value, options, onChange }: { label: string; value: string; options: { v: string; l: string; }[]; onChange: (value: string) => void; }) {
   return (
       <div>
-        <label className="text-sm font-medium">{label}</label>
+        <label className="text-sm font-medium text-foreground">{label}</label>
         <select value={value} onChange={e => onChange(e.target.value)}
-                className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm">
+                className="mt-1.5 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {options.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
         </select>
       </div>

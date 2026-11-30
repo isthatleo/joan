@@ -3,8 +3,14 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Calendar, CheckCircle2, Clock3, Loader2, RefreshCw, Save, Search, UserRound } from "lucide-react";
+import { CheckCircle2, Loader2, RefreshCw, Save, Search, UserRound } from "lucide-react";
 import { useTenantPath } from "@/hooks/useTenantPath";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { PageHeader } from "@/components/PageHeader";
+import { SectionCard } from "@/components/SectionCard";
+import { DashboardDefinitionList } from "@/components/zyraos-dashboard";
 
 type BookingProvider = {
   id: string;
@@ -201,155 +207,160 @@ export default function ReceptionBookAppointmentPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Front Desk Scheduling</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">{isReschedule ? "Reschedule Appointment" : "Schedule Appointment"}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Create or update a patient booking using the tenant receptionist workflow.</p>
-        </div>
-        <div className="flex gap-2">
-          <Link href={tenantPath("/appointments")} className="rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground">
-            Back to Appointments
-          </Link>
-          <button onClick={() => window.location.reload()} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground">
-            <RefreshCw className="h-4 w-4" />
-            Reload
-          </button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Front Desk Scheduling"
+        title={isReschedule ? "Reschedule Appointment" : "Schedule Appointment"}
+        subtitle="Create or update a patient booking using the tenant receptionist workflow."
+        actions={
+          <>
+            <Button asChild variant="outline" size="sm">
+              <Link href={tenantPath("/appointments")}>Back to Appointments</Link>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+              <RefreshCw className="h-4 w-4" />
+              Reload
+            </Button>
+          </>
+        }
+      />
 
       <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-        <section className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-sm">
+        <div className="space-y-6">
           {!isReschedule ? (
-            <div className="space-y-4">
-              <div>
-                <h2 className="text-lg font-semibold text-foreground">Patient</h2>
-                <p className="text-sm text-muted-foreground">Search for the patient before scheduling the appointment.</p>
+            <SectionCard title="Patient selection" description="Search for the patient before scheduling the appointment.">
+              <div className="space-y-4">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={patientSearch}
+                    onChange={(event) => setPatientSearch(event.target.value)}
+                    placeholder="Search by patient name, MRN, or registered phone"
+                    className="h-11 pl-10"
+                  />
+                </div>
+                <div className="space-y-2">
+                  {selectedPatient ? (
+                    <div className="min-w-0 rounded-xl border border-primary/30 bg-primary/10 p-4">
+                      <p className="break-words font-medium text-foreground">{selectedPatient.fullName}</p>
+                      <p className="mt-1 break-words text-xs text-muted-foreground">{selectedPatient.medicalRecordNumber || selectedPatient.phone || selectedPatient.email || "No contact details"}</p>
+                    </div>
+                  ) : null}
+                  {patientResults.map((patient) => (
+                    <button
+                      key={patient.id}
+                      onClick={() => { setSelectedPatient(patient); setPatientResults([]); setPatientSearch(patient.fullName); }}
+                      className="w-full min-w-0 rounded-xl border border-border bg-background/70 p-4 text-left transition-colors hover:bg-muted/40"
+                    >
+                      <p className="break-words font-medium text-foreground">{patient.fullName}</p>
+                      <p className="mt-1 break-words text-xs text-muted-foreground">{patient.medicalRecordNumber || patient.phone || patient.email || "No contact details"}</p>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  value={patientSearch}
-                  onChange={(event) => setPatientSearch(event.target.value)}
-                  placeholder="Search by patient name, MRN, or registered phone"
-                  className="h-11 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm text-foreground"
-                />
-              </div>
-              <div className="space-y-2">
-                {selectedPatient ? (
-                  <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3">
-                    <p className="font-medium text-foreground">{selectedPatient.fullName}</p>
-                    <p className="text-xs text-muted-foreground">{selectedPatient.medicalRecordNumber || selectedPatient.phone || selectedPatient.email || "No contact details"}</p>
-                  </div>
-                ) : null}
-                {patientResults.map((patient) => (
-                  <button key={patient.id} onClick={() => { setSelectedPatient(patient); setPatientResults([]); setPatientSearch(patient.fullName); }} className="w-full rounded-xl border border-border bg-background/70 px-4 py-3 text-left hover:bg-muted/40">
-                    <p className="font-medium text-foreground">{patient.fullName}</p>
-                    <p className="text-xs text-muted-foreground">{patient.medicalRecordNumber || patient.phone || patient.email || "No contact details"}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
+            </SectionCard>
           ) : (
-            <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Existing booking</p>
-              <p className="mt-1 font-medium text-foreground">{selectedPatient?.fullName || existingAppointment?.patientName}</p>
-            </div>
+            <SectionCard title="Existing booking" description="The visit being rescheduled is already linked to this patient.">
+              <p className="min-w-0 break-words font-medium text-foreground">{selectedPatient?.fullName || existingAppointment?.patientName}</p>
+            </SectionCard>
           )}
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Appointment Type</label>
-              <select value={form.appointmentType} onChange={(event) => setForm((current) => ({ ...current, appointmentType: event.target.value }))} className="h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-                {appointmentTypes.map((type) => (
-                  <option key={type.id} value={type.name}>{type.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Doctor</label>
-              <select value={form.doctorId} onChange={(event) => setForm((current) => ({ ...current, doctorId: event.target.value }))} className="h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-                <option value="">Unassigned / front desk hold</option>
-                {providers.map((provider) => (
-                  <option key={provider.id} value={provider.id}>{provider.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Date</label>
-              <input type="date" value={form.date} onChange={(event) => setForm((current) => ({ ...current, date: event.target.value }))} className="h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
-            </div>
-            <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Time</label>
-              <input type="time" value={form.time} onChange={(event) => setForm((current) => ({ ...current, time: event.target.value }))} className="h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
-            </div>
-            <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-foreground">Reason</label>
-              <input value={form.reason} onChange={(event) => setForm((current) => ({ ...current, reason: event.target.value }))} placeholder="Reason for this appointment" className="h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
-            </div>
-            <div className="md:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-foreground">Notes</label>
-              <textarea value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Optional front desk notes" className="min-h-28 w-full rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground" />
-            </div>
-          </div>
+          <SectionCard title="Appointment details" description="Choose the type, clinician, and schedule for this visit.">
+            <div className="space-y-5">
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className="min-w-0 space-y-2">
+                  <label htmlFor="appointment-type" className="block text-sm font-medium text-foreground">Appointment Type</label>
+                  <select
+                    id="appointment-type"
+                    value={form.appointmentType}
+                    onChange={(event) => setForm((current) => ({ ...current, appointmentType: event.target.value }))}
+                    className="h-11 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+                  >
+                    {appointmentTypes.map((type) => (
+                      <option key={type.id} value={type.name}>{type.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="min-w-0 space-y-2">
+                  <label htmlFor="appointment-doctor" className="block text-sm font-medium text-foreground">Doctor</label>
+                  <select
+                    id="appointment-doctor"
+                    value={form.doctorId}
+                    onChange={(event) => setForm((current) => ({ ...current, doctorId: event.target.value }))}
+                    className="h-11 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+                  >
+                    <option value="">Unassigned / front desk hold</option>
+                    {providers.map((provider) => (
+                      <option key={provider.id} value={provider.id}>{provider.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="min-w-0 space-y-2">
+                  <label htmlFor="appointment-date" className="block text-sm font-medium text-foreground">Date</label>
+                  <Input id="appointment-date" type="date" value={form.date} onChange={(event) => setForm((current) => ({ ...current, date: event.target.value }))} className="h-11" />
+                </div>
+                <div className="min-w-0 space-y-2">
+                  <label htmlFor="appointment-time" className="block text-sm font-medium text-foreground">Time</label>
+                  <Input id="appointment-time" type="time" value={form.time} onChange={(event) => setForm((current) => ({ ...current, time: event.target.value }))} className="h-11" />
+                </div>
+                <div className="min-w-0 space-y-2 lg:col-span-2">
+                  <label htmlFor="appointment-reason" className="block text-sm font-medium text-foreground">Reason</label>
+                  <Input id="appointment-reason" value={form.reason} onChange={(event) => setForm((current) => ({ ...current, reason: event.target.value }))} placeholder="Reason for this appointment" className="h-11" />
+                </div>
+                <div className="min-w-0 space-y-2 lg:col-span-2">
+                  <label htmlFor="appointment-notes" className="block text-sm font-medium text-foreground">Notes</label>
+                  <Textarea id="appointment-notes" value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Optional front desk notes" className="min-h-28" />
+                </div>
+              </div>
 
-          <div className="flex flex-wrap gap-2">
-            <button onClick={submit} disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              {isReschedule ? "Save Reschedule" : "Schedule Appointment"}
-            </button>
-            {selectedPatient ? (
-              <Link href={tenantPath(`/patients/${selectedPatient.id}`)} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground">
-                <UserRound className="h-4 w-4" />
-                Open Patient
-              </Link>
-            ) : null}
-          </div>
-        </section>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={submit} disabled={saving}>
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  {isReschedule ? "Save Reschedule" : "Schedule Appointment"}
+                </Button>
+                {selectedPatient ? (
+                  <Button asChild variant="outline">
+                    <Link href={tenantPath(`/patients/${selectedPatient.id}`)}>
+                      <UserRound className="h-4 w-4" />
+                      Open Patient
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </SectionCard>
+        </div>
 
         <aside className="space-y-4">
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-foreground">Booking Summary</h2>
-            <div className="mt-4 space-y-3 text-sm">
-              <div className="rounded-xl border border-border bg-background/70 px-4 py-3">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Patient</p>
-                <p className="mt-1 font-medium text-foreground">{selectedPatient?.fullName || "Select patient"}</p>
-              </div>
-              <div className="rounded-xl border border-border bg-background/70 px-4 py-3">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Doctor</p>
-                <p className="mt-1 font-medium text-foreground">{selectedProvider?.name || "Unassigned"}</p>
-              </div>
-              <div className="rounded-xl border border-border bg-background/70 px-4 py-3">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Schedule</p>
-                <p className="mt-1 font-medium text-foreground">{form.date && form.time ? `${form.date} at ${form.time}` : "Pick a date and time"}</p>
-              </div>
-              <div className="rounded-xl border border-border bg-background/70 px-4 py-3">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Type</p>
-                <p className="mt-1 font-medium text-foreground">{form.appointmentType || "Select type"}</p>
-              </div>
-            </div>
-          </div>
+          <SectionCard title="Booking Summary" description="Current selections for this visit.">
+            <DashboardDefinitionList
+              items={[
+                { label: "Patient", value: selectedPatient?.fullName || "Select patient" },
+                { label: "Doctor", value: selectedProvider?.name || "Unassigned" },
+                { label: "Schedule", value: form.date && form.time ? `${form.date} at ${form.time}` : "Pick a date and time", mono: true },
+                { label: "Type", value: form.appointmentType || "Select type" },
+              ]}
+            />
+          </SectionCard>
 
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-foreground">Workflow Notes</h2>
-            <div className="mt-4 space-y-3 text-sm text-muted-foreground">
-              <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Use this page for both new bookings and reschedules from the receptionist worklist.</p>
-              <p className="rounded-lg border border-border bg-background/70 px-4 py-3">If a doctor is not chosen yet, save the booking as unassigned and route it later.</p>
-              <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Reason and notes are preserved for front-desk review and downstream handoff.</p>
-            </div>
-          </div>
+          <SectionCard title="Workflow Notes" description="Receptionist handoff reminders.">
+            <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+              <li>Use this page for both new bookings and reschedules from the receptionist worklist.</li>
+              <li>If a doctor is not chosen yet, save the booking as unassigned and route it later.</li>
+              <li>Reason and notes are preserved for front-desk review and downstream handoff.</li>
+            </ul>
+          </SectionCard>
 
           {isReschedule && existingAppointment ? (
-            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 shadow-sm">
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 text-amber-600" />
-                <div className="text-sm text-foreground">
+            <SectionCard className="border-amber-500/30 bg-amber-500/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                <div className="min-w-0 text-sm text-foreground">
                   <p className="font-medium">Rescheduling existing booking</p>
                   <p className="mt-1 text-muted-foreground">Current status: {existingAppointment.status}</p>
                 </div>
               </div>
-            </div>
+            </SectionCard>
           ) : null}
         </aside>
       </div>

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, Loader2, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { Card, PageHeader, SectionCard } from "@/components/ui";
+import { DashboardDefinitionList, DashboardStatusBadge } from "@/components/zyraos-dashboard";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
 type FinanceResource = "expenses" | "accounts-payable" | "budgets" | "journal" | "tax";
@@ -242,6 +244,7 @@ export function FinanceRecordPage({ resource, mode }: { resource: FinanceResourc
     };
   }, [config.endpoint, config.singular, id, mode, resource, slug]);
 
+  const summaryItems = record ? config.summary(record) : [];
   const title = mode === "new" ? `New ${config.singular}` : mode === "edit" ? `Edit ${config.singular}` : config.singular;
   const subtitle = mode === "new"
     ? `Create a new ${config.singular.toLowerCase()} record.`
@@ -307,38 +310,38 @@ export function FinanceRecordPage({ resource, mode }: { resource: FinanceResourc
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Finance Operations</p>
-          <h1 className="mt-1 text-3xl font-bold text-foreground">{title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={tenantPath(config.listPath)} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted">
-            <ArrowLeft className="size-4" />Back to {config.label}
-          </Link>
-          {mode === "detail" && id && (
-            <>
-              <Link href={tenantPath(`/accountant/finance/${resource}/${id}/edit`)} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted">
-                <Pencil className="size-4" />Edit
-              </Link>
-              <button onClick={handleDelete} disabled={deleting} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60">
-                {deleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}Delete
-              </button>
-            </>
-          )}
-          {mode === "detail" && (
-            <Link href={tenantPath(`/accountant/finance/${resource}/new`)} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90">
-              <Plus className="size-4" />New {config.singular}
+      <PageHeader
+        eyebrow="Finance Operations"
+        title={title}
+        subtitle={subtitle}
+        actions={
+          <>
+            <Link href={tenantPath(config.listPath)} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted">
+              <ArrowLeft className="size-4" />Back to {config.label}
             </Link>
-          )}
-        </div>
-      </div>
+            {mode === "detail" && id && (
+              <>
+                <Link href={tenantPath(`/accountant/finance/${resource}/${id}/edit`)} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted">
+                  <Pencil className="size-4" />Edit
+                </Link>
+                <button onClick={handleDelete} disabled={deleting} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60">
+                  {deleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}Delete
+                </button>
+              </>
+            )}
+            {mode === "detail" && (
+              <Link href={tenantPath(`/accountant/finance/${resource}/new`)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
+                <Plus className="size-4" />New {config.singular}
+              </Link>
+            )}
+          </>
+        }
+      />
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <Card className="border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
-        </div>
+        </Card>
       )}
 
       {loading ? (
@@ -347,53 +350,68 @@ export function FinanceRecordPage({ resource, mode }: { resource: FinanceResourc
         </div>
       ) : mode === "detail" ? (
         !record ? (
-          <div className="rounded-2xl border border-dashed border-border bg-card/40 px-6 py-16 text-center">
+          <Card className="border-dashed px-6 py-16 text-center">
             <p className="font-medium text-foreground">{config.singular} not found.</p>
             <p className="mt-1 text-sm text-muted-foreground">The record may have been deleted or is no longer available.</p>
-            <Link href={tenantPath(config.listPath)} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted">
+            <Link href={tenantPath(config.listPath)} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted">
               <ArrowLeft className="size-4" />
               Back to {config.label}
             </Link>
-          </div>
+          </Card>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {config.summary(record).map((item) => (
-              <div key={item.label} className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">{item.label}</p>
-                <p className="mt-2 text-sm font-medium text-foreground break-words">{item.value}</p>
-              </div>
-            ))}
-          </div>
+          <SectionCard title={config.singular} description="Record details and associated values.">
+            <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
+              <DashboardDefinitionList
+                items={summaryItems.slice(0, Math.ceil(summaryItems.length / 2)).map((item) => ({
+                  label: item.label,
+                  value: item.label === "Status" ? <DashboardStatusBadge status={item.value} /> : item.value,
+                  mono: item.label === "Reference" || item.label === "Invoice Number",
+                }))}
+              />
+              <DashboardDefinitionList
+                items={summaryItems.slice(Math.ceil(summaryItems.length / 2)).map((item) => ({
+                  label: item.label,
+                  value: item.label === "Status" ? <DashboardStatusBadge status={item.value} /> : item.value,
+                  mono: item.label === "Reference" || item.label === "Invoice Number",
+                }))}
+              />
+            </div>
+          </SectionCard>
         )
       ) : (
-        <form onSubmit={handleSave} className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {config.fields.map((field) => (
-              <label key={field.name} className={field.full ? "space-y-2 md:col-span-2" : "space-y-2"}>
-                <span className="block text-sm font-medium text-foreground">{field.label}</span>
-                {field.options ? (
-                  <select name={field.name} value={formState[field.name] || ""} onChange={handleChange} className={inputClass()} required={field.required}>
-                    {field.options.map((option) => (
-                      <option key={option} value={option}>{option}</option>
-                    ))}
-                  </select>
-                ) : field.full ? (
-                  <textarea name={field.name} value={formState[field.name] || ""} onChange={handleChange} className={`${inputClass()} min-h-28 py-3`} required={field.required} />
-                ) : (
-                  <input name={field.name} type={field.type || "text"} value={formState[field.name] || ""} onChange={handleChange} className={inputClass()} required={field.required} step={field.type === "number" ? "0.01" : undefined} />
-                )}
-              </label>
-            ))}
-          </div>
-          <div className="mt-6 flex flex-wrap justify-end gap-2">
-            <Link href={tenantPath(mode === "new" ? config.listPath : `/accountant/finance/${resource}/${id}`)} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted">
-              Cancel
-            </Link>
-            <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60">
-              {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-              {mode === "new" ? "Create record" : "Save changes"}
-            </button>
-          </div>
+        <form onSubmit={handleSave}>
+          <SectionCard
+            title={mode === "new" ? `New ${config.singular}` : `Edit ${config.singular}`}
+            description="Complete the fields below and save to update this record."
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {config.fields.map((field) => (
+                <label key={field.name} className={`min-w-0 space-y-2 ${field.full ? "sm:col-span-2 xl:col-span-3" : ""}`}>
+                  <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{field.label}</span>
+                  {field.options ? (
+                    <select name={field.name} value={formState[field.name] || ""} onChange={handleChange} className={inputClass()} required={field.required}>
+                      {field.options.map((option) => (
+                        <option key={option} value={option}>{option}</option>
+                      ))}
+                    </select>
+                  ) : field.full ? (
+                    <textarea name={field.name} value={formState[field.name] || ""} onChange={handleChange} className={`${inputClass()} min-h-28 py-3`} required={field.required} />
+                  ) : (
+                    <input name={field.name} type={field.type || "text"} value={formState[field.name] || ""} onChange={handleChange} className={inputClass()} required={field.required} step={field.type === "number" ? "0.01" : undefined} />
+                  )}
+                </label>
+              ))}
+            </div>
+            <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+              <Link href={tenantPath(mode === "new" ? config.listPath : `/accountant/finance/${resource}/${id}`)} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted">
+                Cancel
+              </Link>
+              <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60">
+                {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                {mode === "new" ? "Create record" : "Save changes"}
+              </button>
+            </div>
+          </SectionCard>
         </form>
       )}
     </div>

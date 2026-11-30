@@ -3,8 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  AlertCircle,
-  CheckCircle2,
   ExternalLink,
   Loader2,
   Plus,
@@ -25,6 +23,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { SectionCard, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui";
+import { DashboardDefinitionList, DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
 type ProviderField = {
   key: string;
@@ -225,124 +225,164 @@ export function IntegrationManager({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap gap-2">
-          {categories.map((category) => (
-            <Button
-              key={category}
-              type="button"
-              size="sm"
-              variant={selectedCategory === category ? "default" : "outline"}
-              onClick={() => setSelectedCategory(category)}
-            >
-              {category}
-            </Button>
-          ))}
-        </div>
+    <div className="space-y-4">
+      <SectionCard
+        title={title}
+        description={description}
+        actions={
+          <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+            {integrations.filter((integration) => integration.isActive).length} active
+          </Badge>
+        }
+      >
+        <Tabs value={selectedCategory} onValueChange={setSelectedCategory} className="gap-4">
+          <TabsList
+            variant="line"
+            className="h-auto w-full flex-wrap justify-start gap-1 rounded-none border-b border-border bg-transparent p-0"
+          >
+            {categories.map((category) => (
+              <TabsTrigger key={category} value={category} className="rounded-full px-3 py-1.5 capitalize">
+                {category}
+              </TabsTrigger>
+            ))}
+          </TabsList>
 
+          <TabsContent value={selectedCategory} forceMount className="mt-0">
+            {loading ? (
+              <div className="max-w-xl space-y-3">
+                {[1, 2, 3, 4].map((entry) => (
+                  <Skeleton key={entry} className="h-20 w-full rounded-2xl" />
+                ))}
+              </div>
+            ) : visibleProviders.length === 0 ? (
+              <Card className="items-center border border-dashed px-4 py-10 text-center shadow-none">
+                <CardContent className="px-2">
+                  <p className="font-medium text-foreground">No providers in this category</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Choose another category to review available providers.</p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                {visibleProviders.map((provider) => {
+                  const integration = configuredMap.get(provider.id);
+                  return (
+                    <Card key={provider.id} className="min-w-0 gap-0 rounded-2xl border border-border bg-card py-0 shadow-sm">
+                      <CardHeader className="border-b border-border bg-muted/20 px-4 py-3">
+                        <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <CardTitle className="truncate text-sm font-semibold">{provider.name}</CardTitle>
+                              {integration ? (
+                                <DashboardStatusBadge status={integration.status || "inactive"} />
+                              ) : null}
+                            </div>
+                            <CardDescription className="mt-1 text-xs">{provider.description}</CardDescription>
+                          </div>
+                          <Badge variant="outline" className="shrink-0 capitalize">
+                            {provider.category}
+                          </Badge>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="space-y-3 px-4 py-4">
+                        {integration ? (
+                          <DashboardDefinitionList
+                            items={[
+                              ...(integration.accountName
+                                ? [{ label: "Account", value: integration.accountName }]
+                                : []),
+                              ...(integration.apiKeyMasked
+                                ? [{ label: "Key", value: integration.apiKeyMasked, mono: true }]
+                                : []),
+                              ...(integration.testError
+                                ? [{ label: "Last test", value: integration.testError }]
+                                : []),
+                            ]}
+                          />
+                        ) : (
+                          <p className="text-xs text-muted-foreground">Not connected</p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button type="button" size="sm" variant="outline" onClick={() => openProvider(provider)}>
+                            {integration ? "Edit" : <><Plus className="mr-1 h-3 w-3" />Connect</>}
+                          </Button>
+                          {integration ? (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => testConnection(integration.id)}
+                                disabled={testing === integration.id}
+                              >
+                                {testing === integration.id ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <TestTube2 className="h-3 w-3" />
+                                )}
+                              </Button>
+                              <Switch
+                                checked={integration.isActive}
+                                onCheckedChange={(checked) => toggleIntegration(integration.id, checked)}
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => removeIntegration(integration.id, provider.name)}
+                              >
+                                <Trash2 className="h-3 w-3 text-destructive" />
+                              </Button>
+                            </>
+                          ) : null}
+                          <a
+                            href={provider.docsUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:underline"
+                          >
+                            docs
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+      </SectionCard>
+
+      <SectionCard title="Connection overview" description="Configured providers and their current status">
         {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-5 w-5 animate-spin" />
-          </div>
+          <Skeleton className="h-16 w-full rounded-xl" />
+        ) : integrations.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No integrations have been configured for this workspace.</p>
         ) : (
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            {visibleProviders.map((provider) => {
-              const integration = configuredMap.get(provider.id);
-              return (
-                <div key={provider.id} className="rounded-xl border border-border p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <p className="font-semibold">{provider.name}</p>
-                        {integration?.status === "active" ? (
-                          <Badge className="bg-green-600">
-                            <CheckCircle2 className="mr-1 h-3 w-3" />
-                            active
-                          </Badge>
-                        ) : integration?.status === "error" ? (
-                          <Badge variant="destructive">
-                            <AlertCircle className="mr-1 h-3 w-3" />
-                            error
-                          </Badge>
-                        ) : integration ? (
-                          <Badge variant="secondary">{integration.status}</Badge>
-                        ) : null}
-                      </div>
-                      <p className="text-sm text-muted-foreground">{provider.description}</p>
-                      {integration?.accountName ? (
-                        <p className="text-xs text-muted-foreground">Account: {integration.accountName}</p>
-                      ) : null}
-                      {integration?.apiKeyMasked ? (
-                        <p className="font-mono text-xs text-muted-foreground">{integration.apiKeyMasked}</p>
-                      ) : null}
-                      {integration?.testError ? (
-                        <p className="text-xs text-destructive">{integration.testError}</p>
-                      ) : null}
-                    </div>
-                    <Badge variant="outline" className="capitalize">
-                      {provider.category}
-                    </Badge>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {integrations.map((integration) => (
+              <Card key={integration.id} className="min-w-0 gap-1 rounded-xl border border-border py-3 shadow-none">
+                <CardContent className="px-4">
+                  <div className="flex min-w-0 items-center justify-between gap-2">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {providers.find((provider) => provider.id === integration.provider)?.name || integration.provider}
+                    </p>
+                    <DashboardStatusBadge status={integration.status || "inactive"} />
                   </div>
-
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <Button type="button" size="sm" variant="outline" onClick={() => openProvider(provider)}>
-                      {integration ? "Edit" : <><Plus className="mr-1 h-3 w-3" />Connect</>}
-                    </Button>
-                    {integration ? (
-                      <>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => testConnection(integration.id)}
-                          disabled={testing === integration.id}
-                        >
-                          {testing === integration.id ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : (
-                            <TestTube2 className="h-3 w-3" />
-                          )}
-                        </Button>
-                        <Switch
-                          checked={integration.isActive}
-                          onCheckedChange={(checked) => toggleIntegration(integration.id, checked)}
-                        />
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => removeIntegration(integration.id, provider.name)}
-                        >
-                          <Trash2 className="h-3 w-3 text-destructive" />
-                        </Button>
-                      </>
-                    ) : null}
-                    <a
-                      href={provider.docsUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:underline"
-                    >
-                      docs
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
-                </div>
-              );
-            })}
+                  <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">{integration.provider}</p>
+                </CardContent>
+              </Card>
+            ))}
           </div>
         )}
-      </CardContent>
+      </SectionCard>
 
       <Dialog open={!!activeProvider} onOpenChange={(open) => !open && setActiveProvider(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="rounded-2xl border border-border bg-card sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Connect {activeProvider?.name}</DialogTitle>
+            <DialogTitle className="text-base font-semibold">Connect {activeProvider?.name}</DialogTitle>
             <DialogDescription>
               Credentials are encrypted before storage and reused by the tenant-wide communication and automation flows.
             </DialogDescription>
@@ -379,7 +419,7 @@ export function IntegrationManager({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </div>
   );
 }
 

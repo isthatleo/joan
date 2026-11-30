@@ -4,6 +4,26 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { AlertCircle, CheckCircle, Clock, CreditCard, Download, Eye, Loader2, Receipt, RefreshCw, Search, Wallet } from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  SectionCard,
+  StatCard,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui";
+import { DashboardMasthead, DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
 type Invoice = {
   id: string;
@@ -57,6 +77,8 @@ type PlatformInvoice = {
   lineItems?: Array<{ description?: string; quantity?: number; unitPrice?: number; amount?: number }>;
 };
 
+type BillingTab = "invoices" | "platform" | "wages";
+
 const EMPTY_STATS = {
   totalInvoices: 0,
   paidInvoices: 0,
@@ -83,20 +105,6 @@ function formatDate(value?: string) {
   return Number.isNaN(date.getTime()) ? "Not set" : date.toLocaleDateString();
 }
 
-function statusClass(status: string) {
-  switch (status) {
-    case "paid":
-      return "border-green-200 bg-green-50 text-green-700";
-    case "overdue":
-    case "rejected":
-      return "border-red-200 bg-red-50 text-red-700";
-    case "approved":
-      return "border-blue-200 bg-blue-50 text-blue-700";
-    default:
-      return "border-orange-200 bg-orange-50 text-orange-700";
-  }
-}
-
 function csvEscape(value: unknown) {
   const text = value == null ? "" : String(value);
   return text.includes(",") || text.includes('"') || text.includes("\n") ? `"${text.replace(/"/g, '""')}"` : text;
@@ -115,7 +123,7 @@ export default function BillingPage() {
   const [busyId, setBusyId] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [activeTab, setActiveTab] = useState<"invoices" | "platform" | "wages">("invoices");
+  const [activeTab, setActiveTab] = useState<BillingTab>("invoices");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [planUsage, setPlanUsage] = useState<PlanUsage | null>(null);
@@ -239,203 +247,235 @@ export default function BillingPage() {
     URL.revokeObjectURL(url);
   };
 
+  const controlClass = "inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted disabled:opacity-60";
+
   if (loading) {
-    return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="size-8 animate-spin text-orange-500" /></div>;
+    return <SectionCard className="flex min-h-[60vh] items-center justify-center"><Loader2 className="size-8 animate-spin text-primary" /></SectionCard>;
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Financial Management</p>
-          <h1 className="mt-1 text-3xl font-bold text-foreground">Billing & Finance Oversight</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Track invoices, payments, outstanding balances, and wage approvals. Admins can review and update status but cannot create patient invoices.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => load(true)} disabled={refreshing} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-60">
-            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-          <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">
-            <Download className="size-4" />
-            Export CSV
-          </button>
-        </div>
-      </div>
+    <div className="flex min-w-0 flex-col gap-6">
+      <DashboardMasthead
+        eyebrow="Financial Management"
+        title="Billing & Finance Oversight"
+        description="Track invoices, payments, outstanding balances, and wage approvals. Admins can review and update status but cannot create patient invoices."
+        actions={
+          <>
+            <button onClick={() => load(true)} disabled={refreshing} className={controlClass}>
+              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+            <button onClick={exportCsv} className={controlClass}>
+              <Download className="size-4" />
+              Export CSV
+            </button>
+          </>
+        }
+      />
 
-      {(error || notice) && <div className={`rounded-xl border px-4 py-3 text-sm ${error ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-700"}`}>{error || notice}</div>}
+      {(error || notice) && (
+        <SectionCard className={error ? "border-destructive/30 bg-destructive/10 text-sm text-destructive" : "border-success/30 bg-success/10 text-sm text-success-soft-foreground"}>
+          {error || notice}
+        </SectionCard>
+      )}
 
       {planUsage && (
-        <section id="plan" className="rounded-xl border border-border bg-card p-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Subscription Plan</p>
-              <h2 className="mt-1 text-xl font-semibold text-foreground">{planUsage.plan.name}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Current usage versus plan limits. Creation is never blocked; when a limit is reached, request an upgrade.</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button onClick={requestUpgrade} disabled={upgradeBusy} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60">
+        <div id="plan" className="min-w-0">
+          <SectionCard
+            title="Subscription Plan"
+          description="Current usage versus plan limits. Creation is never blocked; when a limit is reached, request an upgrade."
+          actions={
+            <>
+              <button onClick={requestUpgrade} disabled={upgradeBusy} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60">
                 {upgradeBusy ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
                 Request upgrade
               </button>
-              <Link href="/contact" className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">Contact</Link>
+              <Link href="/contact" className={controlClass}>Contact</Link>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-4">
+            <h2 className="text-xl font-semibold text-foreground">{planUsage.plan.name}</h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {([
+                { key: "staff", label: "Staff / Users", used: planUsage.usage.staff, limit: planUsage.limits.staff, unit: "" },
+                { key: "clients", label: "Patients / Clients", used: planUsage.usage.clients, limit: planUsage.limits.clients, unit: "" },
+                { key: "storage", label: "Storage", used: planUsage.usage.storageGb, limit: planUsage.limits.storageGb, unit: " GB" },
+              ] as const).map((item) => {
+                const pct = item.limit > 0 ? Math.min(100, Math.round((item.used / item.limit) * 100)) : 0;
+                const over = (planUsage.overLimit as any)[item.key === "storage" ? "storage" : item.key];
+                return (
+                  <div key={item.key} className="min-w-0 rounded-xl border border-border bg-background p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                      <p className="font-medium text-foreground">{item.label}</p>
+                      <p className={`text-xs font-semibold ${over ? "text-warning-soft-foreground" : "text-muted-foreground"}`}>{item.used}{item.unit} / {item.limit}{item.unit}</p>
+                    </div>
+                    <div className="mt-3 h-2 rounded-full bg-muted"><div className={`h-2 rounded-full ${over ? "bg-warning" : "bg-primary"}`} style={{ width: `${pct}%` }} /></div>
+                    <p className="mt-2 text-xs text-muted-foreground">{over ? "Limit reached — creation still allowed." : `${Math.max(0, 100 - pct)}% capacity remaining.`}</p>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning-soft-foreground">
+              <p className="font-medium">Recommended next plan: {planUsage.upgrade.plan?.name || "Contact support for a custom plan"}</p>
+              <p className="mt-1">You can continue creating staff, clients, and uploads even when limits are exceeded. Requesting an upgrade notifies the platform team; it does not change your plan automatically.</p>
             </div>
           </div>
-          <div className="mt-5 grid gap-4 md:grid-cols-3">
-            {([
-              { key: "staff", label: "Staff / Users", used: planUsage.usage.staff, limit: planUsage.limits.staff, unit: "" },
-              { key: "clients", label: "Patients / Clients", used: planUsage.usage.clients, limit: planUsage.limits.clients, unit: "" },
-              { key: "storage", label: "Storage", used: planUsage.usage.storageGb, limit: planUsage.limits.storageGb, unit: " GB" },
-            ] as const).map((item) => {
-              const pct = item.limit > 0 ? Math.min(100, Math.round((item.used / item.limit) * 100)) : 0;
-              const over = (planUsage.overLimit as any)[item.key === "storage" ? "storage" : item.key];
-              return (
-                <div key={item.key} className="rounded-lg border border-border bg-background p-4">
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <p className="font-medium text-foreground">{item.label}</p>
-                    <p className={`text-xs font-semibold ${over ? "text-amber-700" : "text-muted-foreground"}`}>{item.used}{item.unit} / {item.limit}{item.unit}</p>
-                  </div>
-                  <div className="mt-3 h-2 rounded-full bg-muted"><div className={`h-2 rounded-full ${over ? "bg-amber-500" : "bg-orange-500"}`} style={{ width: `${pct}%` }} /></div>
-                  <p className="mt-2 text-xs text-muted-foreground">{over ? "Limit reached — creation still allowed." : `${Math.max(0, 100 - pct)}% capacity remaining.`}</p>
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <p className="font-medium">Recommended next plan: {planUsage.upgrade.plan?.name || "Contact support for a custom plan"}</p>
-            <p className="mt-1 text-amber-800">You can continue creating staff, clients, and uploads even when limits are exceeded. Requesting an upgrade notifies the platform team; it does not change your plan automatically.</p>
-          </div>
-        </section>
+          </SectionCard>
+        </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {[
-          { label: "Paid Revenue", value: money(stats.paidRevenue), icon: Wallet, tone: "bg-green-50 text-green-700" },
-          { label: "Outstanding", value: money(stats.outstanding), icon: Clock, tone: "bg-orange-50 text-orange-700" },
-          { label: "Overdue", value: money(stats.overdueAmount), icon: AlertCircle, tone: "bg-red-50 text-red-700" },
-          { label: "Invoices", value: stats.totalInvoices, icon: Receipt, tone: "bg-blue-50 text-blue-700" },
-          { label: "Platform Due", value: money(platformStats.totalDue), icon: CreditCard, tone: "bg-slate-100 text-slate-700" },
-        ].map((card) => (
-          <div key={card.label} className="rounded-xl border border-border bg-card p-5">
-            <div className={`mb-3 flex size-11 items-center justify-center rounded-xl ${card.tone}`}><card.icon className="size-5" /></div>
-            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{card.label}</p>
-            <p className="mt-1 text-2xl font-semibold text-foreground">{card.value}</p>
-          </div>
-        ))}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Paid Revenue" value={money(stats.paidRevenue)} icon={Wallet} tone="success" />
+        <StatCard title="Outstanding" value={money(stats.outstanding)} icon={Clock} tone="warning" />
+        <StatCard title="Overdue" value={money(stats.overdueAmount)} icon={AlertCircle} tone="destructive" />
+        <StatCard title="Invoices" value={stats.totalInvoices} icon={Receipt} tone="info" />
+        <StatCard title="Platform Due" value={money(platformStats.totalDue)} icon={CreditCard} tone="neutral" />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-4">
-        <div className="rounded-xl border border-border bg-card p-5"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Collection Rate</p><p className="mt-2 text-3xl font-bold">{stats.totalBilled ? Math.round((stats.paidRevenue / stats.totalBilled) * 100) : 0}%</p></div>
-        <div className="rounded-xl border border-border bg-card p-5"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Paid Invoices</p><p className="mt-2 text-3xl font-bold">{stats.paidInvoices}</p></div>
-        <div className="rounded-xl border border-border bg-card p-5"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Super Admin Invoices</p><p className="mt-2 text-3xl font-bold">{platformStats.totalInvoices}</p></div>
-        <div className="rounded-xl border border-border bg-card p-5"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Wage Liability</p><p className="mt-2 text-3xl font-bold">{money(stats.wageLiability)}</p></div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Collection Rate" value={`${stats.totalBilled ? Math.round((stats.paidRevenue / stats.totalBilled) * 100) : 0}%`} tone="primary" />
+        <StatCard title="Paid Invoices" value={stats.paidInvoices} tone="success" />
+        <StatCard title="Super Admin Invoices" value={platformStats.totalInvoices} tone="info" />
+        <StatCard title="Wage Liability" value={money(stats.wageLiability)} tone="warning" />
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-4">
+      <SectionCard title="Filters" description="Search across invoices, plans, and wage requests." leadIcon={<Search className="size-4" />}>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_180px]">
-          <div className="relative">
+          <div className="relative min-w-0">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search invoices, patients, wage requests..." className="w-full rounded-lg border border-border bg-background py-2.5 pl-10 pr-4 text-sm outline-none focus:border-orange-300" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search invoices, patients, wage requests..." className="w-full rounded-lg border border-border bg-background py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary/50" />
           </div>
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm">
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="min-w-0 rounded-lg border border-border bg-background px-3 py-2.5 text-sm">
             <option value="all">All invoice status</option>
             <option value="paid">Paid</option>
             <option value="pending">Pending</option>
             <option value="overdue">Overdue</option>
           </select>
         </div>
-      </div>
+      </SectionCard>
 
-      <div className="border-b border-border">
-        <nav className="flex gap-8">
-          <button onClick={() => setActiveTab("invoices")} className={`border-b-2 px-1 py-4 text-sm font-semibold ${activeTab === "invoices" ? "border-orange-500 text-orange-600" : "border-transparent text-muted-foreground"}`}>Invoice Tracking <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs">{filteredInvoices.length}</span></button>
-          <button onClick={() => setActiveTab("platform")} className={`border-b-2 px-1 py-4 text-sm font-semibold ${activeTab === "platform" ? "border-orange-500 text-orange-600" : "border-transparent text-muted-foreground"}`}>Hospital Invoices <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs">{filteredPlatformInvoices.length}</span></button>
-          <button onClick={() => setActiveTab("wages")} className={`border-b-2 px-1 py-4 text-sm font-semibold ${activeTab === "wages" ? "border-orange-500 text-orange-600" : "border-transparent text-muted-foreground"}`}>Wage Approvals <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs">{filteredWages.length}</span></button>
-        </nav>
-      </div>
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as BillingTab)} className="gap-6">
+        <SectionCard title="Billing Sections" description="Invoices, platform charges, and wage approvals.">
+          <TabsList className="flex h-auto max-w-full flex-wrap justify-start gap-1 rounded-xl bg-muted/70 p-1">
+            <TabsTrigger value="invoices" className="rounded-lg px-4 py-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Invoice Tracking <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs">{filteredInvoices.length}</span></TabsTrigger>
+            <TabsTrigger value="platform" className="rounded-lg px-4 py-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Hospital Invoices <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs">{filteredPlatformInvoices.length}</span></TabsTrigger>
+            <TabsTrigger value="wages" className="rounded-lg px-4 py-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Wage Approvals <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs">{filteredWages.length}</span></TabsTrigger>
+          </TabsList>
+        </SectionCard>
 
-      {activeTab === "invoices" ? (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-sm">
-              <thead className="bg-muted/50 text-left text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="px-5 py-3">Invoice</th><th className="px-5 py-3">Patient</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Due</th><th className="px-5 py-3 text-right">Actions</th></tr></thead>
-              <tbody className="divide-y divide-border">
-                {filteredInvoices.length === 0 ? <tr><td colSpan={6} className="py-16 text-center text-muted-foreground">No invoices found.</td></tr> : filteredInvoices.map((invoice) => (
-                  <tr key={invoice.id} className="hover:bg-muted/30">
-                    <td className="px-5 py-3"><p className="font-mono font-semibold">#{invoice.invoiceNumber}</p><p className="text-xs text-muted-foreground">{formatDate(invoice.createdAt)}</p></td>
-                    <td className="px-5 py-3"><p className="font-semibold">{invoice.patientName}</p><p className="text-xs text-muted-foreground">{invoice.patientEmail || "No email"}</p></td>
-                    <td className="px-5 py-3"><p className="font-semibold">{money(invoice.totalAmount)}</p><p className="text-xs text-muted-foreground">Due {money(invoice.amountDue)}</p></td>
-                    <td className="px-5 py-3"><span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${statusClass(invoice.status)}`}>{invoice.status === "paid" && <CheckCircle className="size-3" />}{invoice.status}</span></td>
-                    <td className="px-5 py-3">{formatDate(invoice.dueDate)}</td>
-                    <td className="px-5 py-3">
-                      <div className="flex justify-end gap-2">
-                        <Link href={`/tenant/${slug}/billing/invoices/${invoice.id}`} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-muted"><Eye className="size-3" />View</Link>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : activeTab === "platform" ? (
-        <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-xl border border-border bg-card p-5"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Billed By Platform</p><p className="mt-2 text-2xl font-bold">{money(platformStats.totalBilled)}</p></div>
-            <div className="rounded-xl border border-border bg-card p-5"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Paid To Platform</p><p className="mt-2 text-2xl font-bold">{money(platformStats.totalPaid)}</p></div>
-            <div className="rounded-xl border border-border bg-card p-5"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Outstanding</p><p className="mt-2 text-2xl font-bold">{money(platformStats.totalDue)}</p></div>
-          </div>
-          <div className="rounded-xl border border-border bg-card">
-            <div className="border-b border-border px-5 py-4">
-              <h2 className="font-semibold text-foreground">Invoices From Super Admin</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Includes provisioning invoices, subscriptions, prepaid invoices, monthly fees, maintenance, and manual platform charges.</p>
-            </div>
+        <TabsContent value="invoices" className="mt-0">
+          <SectionCard title="Patient Invoices" description="Invoice-level billing status and balances." flush>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[920px] text-sm">
-                <thead className="bg-muted/50 text-left text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="px-5 py-3">Invoice</th><th className="px-5 py-3">Plan / Period</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Due</th><th className="px-5 py-3">Items</th><th className="px-5 py-3 text-right">Actions</th></tr></thead>
-                <tbody className="divide-y divide-border">
-                  {filteredPlatformInvoices.length === 0 ? <tr><td colSpan={7} className="py-16 text-center text-muted-foreground">No hospital invoices found.</td></tr> : filteredPlatformInvoices.map((invoice) => (
-                    <tr key={invoice.id} className="hover:bg-muted/30">
-                      <td className="px-5 py-3"><p className="font-mono font-semibold">#{invoice.invoiceNumber}</p><p className="text-xs text-muted-foreground">Issued {formatDate(invoice.issuedAt)}</p></td>
-                      <td className="px-5 py-3"><p className="font-semibold">{invoice.planName || "Platform invoice"}</p><p className="text-xs text-muted-foreground">{invoice.periodStart ? `${formatDate(invoice.periodStart)} - ${formatDate(invoice.periodEnd)}` : invoice.planCode || "Manual charge"}</p></td>
-                      <td className="px-5 py-3"><p className="font-semibold">{invoice.currency} {invoice.total.toFixed(2)}</p><p className="text-xs text-muted-foreground">Due {invoice.currency} {invoice.amountDue.toFixed(2)}</p></td>
-                      <td className="px-5 py-3"><span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${statusClass(invoice.status)}`}>{invoice.status}</span></td>
-                      <td className="px-5 py-3">{formatDate(invoice.dueAt)}</td>
-                      <td className="px-5 py-3"><p className="text-sm">{invoice.lineItems?.length || 0} line items</p><p className="text-xs text-muted-foreground">{invoice.notes || "No notes"}</p></td>
-                      <td className="px-5 py-3">
-                        <div className="flex justify-end">
-                          <Link href={`/tenant/${slug}/billing/platform-invoices/${invoice.id}`} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-muted"><Eye className="size-3" />View</Link>
+            <Table className="min-w-[980px]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-5 py-3">Invoice</TableHead>
+                  <TableHead className="px-5 py-3">Patient</TableHead>
+                  <TableHead className="px-5 py-3">Amount</TableHead>
+                  <TableHead className="px-5 py-3">Status</TableHead>
+                  <TableHead className="px-5 py-3">Due</TableHead>
+                  <TableHead className="px-5 py-3 text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredInvoices.length === 0 ? <TableRow><TableCell colSpan={6} className="py-16 text-center text-muted-foreground">No invoices found.</TableCell></TableRow> : filteredInvoices.map((invoice) => (
+                  <TableRow key={invoice.id}>
+                    <TableCell className="px-5 py-3"><p className="font-mono font-semibold">#{invoice.invoiceNumber}</p><p className="text-xs text-muted-foreground">{formatDate(invoice.createdAt)}</p></TableCell>
+                    <TableCell className="px-5 py-3"><p className="font-semibold">{invoice.patientName}</p><p className="text-xs text-muted-foreground">{invoice.patientEmail || "No email"}</p></TableCell>
+                    <TableCell className="px-5 py-3"><p className="font-semibold">{money(invoice.totalAmount)}</p><p className="text-xs text-muted-foreground">Due {money(invoice.amountDue)}</p></TableCell>
+                    <TableCell className="px-5 py-3"><DashboardStatusBadge status={invoice.status} /></TableCell>
+                    <TableCell className="px-5 py-3">{formatDate(invoice.dueDate)}</TableCell>
+                    <TableCell className="px-5 py-3">
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Link href={`/tenant/${slug}/billing/invoices/${invoice.id}`} className={controlClass}><Eye className="size-4" />View</Link>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            </div>
+          </SectionCard>
+        </TabsContent>
+
+        <TabsContent value="platform" className="mt-0">
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <StatCard title="Billed By Platform" value={money(platformStats.totalBilled)} tone="primary" />
+              <StatCard title="Paid To Platform" value={money(platformStats.totalPaid)} tone="success" />
+              <StatCard title="Outstanding" value={money(platformStats.totalDue)} tone="warning" />
+            </div>
+
+            <SectionCard
+              title="Invoices From Super Admin"
+              description="Includes provisioning invoices, subscriptions, prepaid invoices, monthly fees, maintenance, and manual platform charges."
+              flush
+            >
+              <div className="overflow-x-auto">
+              <Table className="min-w-[920px]">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="px-5 py-3">Invoice</TableHead>
+                    <TableHead className="px-5 py-3">Plan / Period</TableHead>
+                    <TableHead className="px-5 py-3">Amount</TableHead>
+                    <TableHead className="px-5 py-3">Status</TableHead>
+                    <TableHead className="px-5 py-3">Due</TableHead>
+                    <TableHead className="px-5 py-3">Items</TableHead>
+                    <TableHead className="px-5 py-3 text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredPlatformInvoices.length === 0 ? <TableRow><TableCell colSpan={7} className="py-16 text-center text-muted-foreground">No hospital invoices found.</TableCell></TableRow> : filteredPlatformInvoices.map((invoice) => (
+                    <TableRow key={invoice.id}>
+                      <TableCell className="px-5 py-3"><p className="font-mono font-semibold">#{invoice.invoiceNumber}</p><p className="text-xs text-muted-foreground">Issued {formatDate(invoice.issuedAt)}</p></TableCell>
+                      <TableCell className="px-5 py-3"><p className="font-semibold">{invoice.planName || "Platform invoice"}</p><p className="text-xs text-muted-foreground">{invoice.periodStart ? `${formatDate(invoice.periodStart)} - ${formatDate(invoice.periodEnd)}` : invoice.planCode || "Manual charge"}</p></TableCell>
+                      <TableCell className="px-5 py-3"><p className="font-semibold">{invoice.currency} {invoice.total.toFixed(2)}</p><p className="text-xs text-muted-foreground">Due {invoice.currency} {invoice.amountDue.toFixed(2)}</p></TableCell>
+                      <TableCell className="px-5 py-3"><DashboardStatusBadge status={invoice.status} /></TableCell>
+                      <TableCell className="px-5 py-3">{formatDate(invoice.dueAt)}</TableCell>
+                      <TableCell className="px-5 py-3"><p className="text-sm">{invoice.lineItems?.length || 0} line items</p><p className="text-xs text-muted-foreground">{invoice.notes || "No notes"}</p></TableCell>
+                      <TableCell className="px-5 py-3">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Link href={`/tenant/${slug}/billing/platform-invoices/${invoice.id}`} className={controlClass}><Eye className="size-4" />View</Link>
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </TableBody>
+              </Table>
+              </div>
+            </SectionCard>
           </div>
-        </div>
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {filteredWages.length === 0 ? <div className="rounded-xl border border-dashed border-border p-10 text-center text-muted-foreground lg:col-span-2">No wage approval requests found.</div> : filteredWages.map((wage) => (
-            <div key={wage.id} className="rounded-xl border border-border bg-card p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div><p className="font-semibold">{wage.staffName}</p><p className="mt-1 text-sm text-muted-foreground">{wage.description}</p></div>
-                <span className={`rounded-full border px-2 py-1 text-xs font-semibold capitalize ${statusClass(wage.status)}`}>{wage.status}</span>
-              </div>
-              <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
-                <div className="rounded-lg bg-background p-3"><p className="text-muted-foreground">Amount</p><p className="font-semibold">{wage.currency} {wage.amount.toFixed(2)}</p></div>
-                <div className="rounded-lg bg-background p-3"><p className="text-muted-foreground">Date</p><p className="font-semibold">{formatDate(wage.expenseDate)}</p></div>
-                <div className="rounded-lg bg-background p-3"><p className="text-muted-foreground">Reference</p><p className="font-semibold">{wage.reference || "-"}</p></div>
-              </div>
-              <div className="mt-4 flex flex-wrap justify-end gap-2">
-                {["pending", "open"].includes(wage.status) && <button disabled={busyId === wage.id} onClick={() => runWageAction(wage, "approve_wage")} className="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-60">Approve</button>}
-                {wage.status === "approved" && <button disabled={busyId === wage.id} onClick={() => runWageAction(wage, "mark_wage_paid")} className="rounded-lg border border-green-200 px-3 py-2 text-xs font-semibold text-green-700 hover:bg-green-50 disabled:opacity-60">Mark paid</button>}
-                {!["paid", "rejected"].includes(wage.status) && <button disabled={busyId === wage.id} onClick={() => runWageAction(wage, "reject_wage")} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60">Reject</button>}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+        </TabsContent>
+
+        <TabsContent value="wages" className="mt-0">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {filteredWages.length === 0 ? <SectionCard className="min-w-0 text-center text-muted-foreground sm:col-span-2 xl:col-span-4">No wage approval requests found.</SectionCard> : filteredWages.map((wage) => (
+              <Card key={wage.id} className="min-w-0 p-4">
+                <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
+                  <div className="min-w-0">
+                    <CardTitle className="text-base font-semibold">{wage.staffName}</CardTitle>
+                    <p className="mt-1 text-sm text-muted-foreground">{wage.description}</p>
+                  </div>
+                  <DashboardStatusBadge status={wage.status} />
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+                    <div className="min-w-0 rounded-lg bg-background p-3"><p className="text-muted-foreground">Amount</p><p className="font-semibold">{wage.currency} {wage.amount.toFixed(2)}</p></div>
+                    <div className="min-w-0 rounded-lg bg-background p-3"><p className="text-muted-foreground">Date</p><p className="font-semibold">{formatDate(wage.expenseDate)}</p></div>
+                    <div className="min-w-0 rounded-lg bg-background p-3"><p className="text-muted-foreground">Reference</p><p className="font-semibold">{wage.reference || "-"}</p></div>
+                  </div>
+                </CardContent>
+                <CardFooter className="flex flex-wrap justify-end gap-2 px-0 pb-0">
+                  {["pending", "open"].includes(wage.status) && <button disabled={busyId === wage.id} onClick={() => runWageAction(wage, "approve_wage")} className="rounded-lg border border-info/30 bg-info-soft px-3 py-2 text-xs font-medium text-info-soft-foreground hover:bg-info-soft/70 disabled:opacity-60">Approve</button>}
+                  {wage.status === "approved" && <button disabled={busyId === wage.id} onClick={() => runWageAction(wage, "mark_wage_paid")} className="rounded-lg border border-success/30 bg-success-soft px-3 py-2 text-xs font-medium text-success-soft-foreground hover:bg-success-soft/70 disabled:opacity-60">Mark paid</button>}
+                  {!["paid", "rejected"].includes(wage.status) && <button disabled={busyId === wage.id} onClick={() => runWageAction(wage, "reject_wage")} className="rounded-lg border border-destructive/30 bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive hover:bg-destructive-soft/70 disabled:opacity-60">Reject</button>}
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

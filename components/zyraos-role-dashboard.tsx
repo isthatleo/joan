@@ -57,7 +57,7 @@ export function RoleDashboardFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <DashboardGreeting roleLabel={roleLabel} />
       <DashboardMasthead
         eyebrow={eyebrow}
@@ -138,8 +138,8 @@ export function RoleDashboardSection({
   return (
     <Card className={cn("bg-card/85 backdrop-blur", className)}>
       <CardHeader className={cn("pb-3", !description && "pb-2")}>
-        <div className="flex items-start justify-between gap-4">
-          <div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="min-w-0">
             <CardTitle className="text-base">{title}</CardTitle>
             {description ? <CardDescription>{description}</CardDescription> : null}
           </div>
@@ -178,7 +178,7 @@ export function RoleDashboardTabs({
 
   return (
     <Tabs defaultValue={tabs[0].value} className="space-y-4">
-      <TabsList className="rounded-full bg-muted/70 p-1">
+      <TabsList className="flex h-auto max-w-full flex-wrap justify-start gap-1 rounded-2xl bg-muted/70 p-1 sm:rounded-full">
         {tabs.map((tab) => (
           <TabsTrigger
             key={tab.value}

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Activity, ArrowLeft, Bed, Building2, Loader2, RefreshCw, Settings, Users, Wrench } from "lucide-react";
+import { DashboardDefinitionList, DashboardStatusBadge } from "@/components/zyraos-dashboard";
+import { Button, PageHeader, SectionCard, StatCard } from "@/components/ui";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
 type Department = {
@@ -60,94 +62,109 @@ export default function DepartmentDetailsPage() {
   }, [slug, departmentId]);
 
   if (loading) {
-    return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="size-7 animate-spin text-primary" /></div>;
+    return (
+      <SectionCard className="min-h-[50vh]">
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="size-7 animate-spin text-primary" />
+        </div>
+      </SectionCard>
+    );
   }
 
   if (!department) {
     return (
       <div className="space-y-4">
-        <Link href={tenantPath("/departments")} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"><ArrowLeft className="size-4" /> Departments</Link>
-        <div className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">{error || "Department not found."}</div>
+        <Button asChild variant="outline">
+          <Link href={tenantPath("/departments")}>
+            <ArrowLeft />
+            Departments
+          </Link>
+        </Button>
+        <SectionCard>
+          <div className="py-12 text-center text-sm text-muted-foreground">{error || "Department not found."}</div>
+        </SectionCard>
       </div>
     );
   }
 
+  const status = String(department.status || "inactive").toLowerCase();
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Link href={tenantPath("/departments")} className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Departments</Link>
-          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">{department.category} / {department.level}</p>
-          <h1 className="mt-1 text-3xl font-bold text-foreground">{department.name}</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{department.description}</p>
+    <div className="space-y-4 sm:space-y-6">
+      <PageHeader
+        eyebrow={`${department.category} / ${department.level}`}
+        title={department.name}
+        description={department.description}
+        actions={
+          <>
+            <Button asChild variant="ghost">
+              <Link href={tenantPath("/departments")}>
+                <ArrowLeft />
+                Departments
+              </Link>
+            </Button>
+            <Button onClick={() => fetchDepartment()} disabled={refreshing} variant="outline">
+              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+          </>
+        }
+      />
+
+      {error ? <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{error}</div> : null}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Active Staff" value={`${department.activeStaff}/${department.totalStaff}`} subtitle="Assigned staff coverage" icon={Users} tone="primary" />
+        <StatCard title="Beds" value={`${department.occupiedBeds}/${department.beds}`} subtitle={`${department.utilization}% utilization`} icon={Bed} tone="info" />
+        <StatCard title="Equipment" value={department.equipmentCount.toLocaleString()} subtitle="Tracked equipment count" icon={Wrench} tone="warning" />
+        <StatCard title="Patients" value={department.patients.toLocaleString()} subtitle="Linked patient activity" icon={Activity} tone="success" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-3">
+        <SectionCard
+          title="Operational Profile"
+          leadIcon={<Building2 className="size-4" />}
+          className="min-w-0 xl:col-span-2"
+        >
+          <DashboardDefinitionList
+            items={[
+              { label: "Head of department", value: department.headOfDepartment },
+              { label: "Status", value: <DashboardStatusBadge status={status} /> },
+              { label: "Monthly budget", value: `$${department.budget.toLocaleString()}`, mono: true },
+              { label: "Last maintenance", value: department.lastMaintenance || "Not recorded", mono: true },
+              { label: "Created", value: department.createdAt ? new Date(department.createdAt).toLocaleDateString() : "Not recorded" },
+              { label: "Last updated", value: department.updatedAt ? new Date(department.updatedAt).toLocaleDateString() : "Not recorded" },
+            ]}
+          />
+        </SectionCard>
+
+        <SectionCard title="Admin Actions" leadIcon={<Settings className="size-4" />} className="min-w-0">
+          <div className="flex flex-col gap-2">
+            <Button asChild variant="outline" className="w-full justify-start">
+              <Link href={tenantPath("/staff-management/new")}>Assign new staff member</Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-start">
+              <Link href={tenantPath("/staff-management")}>Review staff allocation</Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-start">
+              <Link href={tenantPath("/departments")}>Return to department grid</Link>
+            </Button>
+          </div>
+        </SectionCard>
+      </div>
+
+      <SectionCard title="Bed Utilization">
+        <div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <span className="font-medium text-foreground">Bed utilization</span>
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">{department.utilization}%</span>
         </div>
-        <button onClick={() => fetchDepartment()} disabled={refreshing} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-60">
-          <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </div>
-
-      {error ? <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">{error}</div> : null}
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Metric title="Active Staff" value={`${department.activeStaff}/${department.totalStaff}`} subtitle="Assigned staff coverage" icon={<Users className="size-5" />} />
-        <Metric title="Beds" value={`${department.occupiedBeds}/${department.beds}`} subtitle={`${department.utilization}% utilization`} icon={<Bed className="size-5" />} />
-        <Metric title="Equipment" value={department.equipmentCount.toLocaleString()} subtitle="Tracked equipment count" icon={<Wrench className="size-5" />} />
-        <Metric title="Patients" value={department.patients.toLocaleString()} subtitle="Linked patient activity" icon={<Activity className="size-5" />} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-border bg-card p-6 lg:col-span-2">
-          <div className="mb-4 flex items-center gap-2">
-            <Building2 className="size-5 text-primary" />
-            <h2 className="text-lg font-semibold text-foreground">Operational Profile</h2>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            <Info label="Head of department" value={department.headOfDepartment} />
-            <Info label="Status" value={department.status.toUpperCase()} />
-            <Info label="Monthly budget" value={`$${department.budget.toLocaleString()}`} />
-            <Info label="Last maintenance" value={department.lastMaintenance || "Not recorded"} />
-            <Info label="Created" value={department.createdAt ? new Date(department.createdAt).toLocaleDateString() : "Not recorded"} />
-            <Info label="Last updated" value={department.updatedAt ? new Date(department.updatedAt).toLocaleDateString() : "Not recorded"} />
-          </div>
+        <div className="mt-3 h-3 overflow-hidden rounded-full bg-muted">
+          <div
+            className={`h-3 rounded-full ${department.utilization >= 90 ? "bg-red-500" : department.utilization >= 75 ? "bg-yellow-500" : "bg-green-500"}`}
+            style={{ width: `${Math.min(100, department.utilization)}%` }}
+          />
         </div>
-
-        <div className="rounded-xl border border-border bg-card p-6">
-          <div className="mb-4 flex items-center gap-2">
-            <Settings className="size-5 text-primary" />
-            <h2 className="text-lg font-semibold text-foreground">Admin Actions</h2>
-          </div>
-          <div className="space-y-3">
-            <Link href={tenantPath("/staff-management/new")} className="block rounded-lg border border-border px-4 py-3 text-sm font-semibold hover:bg-muted">Assign new staff member</Link>
-            <Link href={tenantPath("/staff-management")} className="block rounded-lg border border-border px-4 py-3 text-sm font-semibold hover:bg-muted">Review staff allocation</Link>
-            <Link href={tenantPath("/departments")} className="block rounded-lg border border-border px-4 py-3 text-sm font-semibold hover:bg-muted">Return to department grid</Link>
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-border bg-card p-6">
-        <div className="mb-2 flex justify-between text-sm"><span className="font-medium text-foreground">Bed utilization</span><span className="text-muted-foreground">{department.utilization}%</span></div>
-        <div className="h-3 rounded-full bg-muted"><div className={`h-3 rounded-full ${department.utilization >= 90 ? "bg-red-500" : department.utilization >= 75 ? "bg-yellow-500" : "bg-green-500"}`} style={{ width: `${Math.min(100, department.utilization)}%` }} /></div>
-      </div>
+      </SectionCard>
     </div>
   );
-}
-
-function Metric({ title, value, subtitle, icon }: { title: string; value: string | number; subtitle: string; icon: React.ReactNode }) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <div className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">{icon}</div>
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</p>
-          <p className="text-2xl font-semibold text-foreground">{value}</p>
-          <p className="text-xs text-muted-foreground">{subtitle}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Info({ label, value }: { label: string; value: string | number }) {
-  return <div className="rounded-xl border border-border bg-background/70 p-4"><p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-1 text-sm font-medium text-foreground">{value}</p></div>;
 }

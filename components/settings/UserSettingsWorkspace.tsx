@@ -18,6 +18,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Card, PageHeader, SectionCard, StatCard } from "@/components/ui";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import { applyUserPreferences } from "@/lib/user-preferences";
 import { defaultUserSettings, mergeUserSettings, type UserSettingsShape } from "@/lib/user-settings";
@@ -307,43 +308,40 @@ export function UserSettingsWorkspace({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">{scopeLabel}</p>
-          <h1 className="mt-1 text-3xl font-bold text-foreground">{heading}</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{subtitle}</p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={resetCurrentState}
-            className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold hover:bg-muted"
-          >
-            Reset
-          </button>
-          <button
-            onClick={saveSettings}
-            disabled={saving || !dirty}
-            className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 disabled:opacity-50"
-            style={{ backgroundColor: orange }}
-          >
-            {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-            Save Settings
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow={scopeLabel}
+        title={heading}
+        subtitle={subtitle}
+        actions={
+          <>
+            <button
+              onClick={resetCurrentState}
+              className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
+            >
+              Reset
+            </button>
+            <button
+              onClick={saveSettings}
+              disabled={saving || !dirty}
+              className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 disabled:opacity-50"
+              style={{ backgroundColor: orange }}
+            >
+              {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+              Save Settings
+            </button>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         {summaryCards.map((card) => (
-          <div key={card.label} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">{card.label}</p>
-            <p className="mt-2 text-lg font-semibold text-foreground">{card.value}</p>
-          </div>
+          <StatCard key={card.label} title={card.label} value={card.value} tone="neutral" />
         ))}
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[280px_minmax(0,1fr)]">
         <aside className="xl:sticky xl:top-4 xl:self-start">
-          <div className="rounded-2xl border border-border bg-card p-3 shadow-sm">
+          <Card className="p-3 shadow-sm">
             <nav className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-1">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
@@ -352,9 +350,9 @@ export function UserSettingsWorkspace({
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${
+                    className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition ${
                       active
-                        ? "bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
+                        ? "bg-primary-soft text-primary-soft-foreground"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`}
                   >
@@ -364,10 +362,10 @@ export function UserSettingsWorkspace({
                 );
               })}
             </nav>
-          </div>
+          </Card>
         </aside>
 
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <SectionCard className="min-w-0" contentClassName="p-5 sm:p-6">
           {activeTab === "appearance" && (
             <div className="space-y-6">
               <SectionIntro
@@ -486,16 +484,16 @@ export function UserSettingsWorkspace({
                 <input ref={notificationUploadRef} type="file" accept="audio/*" className="hidden" onChange={(event) => void handleAudioUpload(event.target.files?.[0], "notification")} />
                 <input ref={ringtoneUploadRef} type="file" accept="audio/*" className="hidden" onChange={(event) => void handleAudioUpload(event.target.files?.[0], "ringtone")} />
               </div>
-              <p className="rounded-xl border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+              <Card className="border-border/70 bg-muted/20 p-3 text-xs text-muted-foreground">
                 Custom audio is stored in your user settings as a small browser-compatible audio file. Use short MP3, WAV, OGG, or M4A clips under 1.5 MB for reliable sync across dashboards.
-              </p>
-              <div className="rounded-2xl border border-border bg-muted/30 p-4">
+              </Card>
+              <Card className="border-border/70 bg-muted/30 p-4">
                 <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-medium text-foreground">Browser notification permission</p>
                     <p className="text-sm text-muted-foreground">
                       Current status:{" "}
-                      <span className="font-medium text-foreground">
+                      <span className="font-mono text-xs font-medium uppercase tracking-wide text-foreground">
                         {desktopPermission === "unsupported" ? "Unsupported" : desktopPermission}
                       </span>
                     </p>
@@ -504,7 +502,7 @@ export function UserSettingsWorkspace({
                     type="button"
                     onClick={enableDesktopNotifications}
                     disabled={requestingDesktopPermission || desktopPermission === "granted"}
-                    className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
                   >
                     {requestingDesktopPermission ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -514,7 +512,7 @@ export function UserSettingsWorkspace({
                     Enable Browser Alerts
                   </button>
                 </div>
-              </div>
+              </Card>
               <ToggleRow title="Email notifications" description="Receive direct email updates for important activity." checked={settings.notifications.email} onChange={(value) => updateSection("notifications", { email: value })} />
               <ToggleRow title="Push notifications" description="Show browser or in-app prompts for live events." checked={settings.notifications.push} onChange={(value) => updateSection("notifications", { push: value })} />
               <ToggleRow title="SMS notifications" description="Send urgent alerts to your mobile number." checked={settings.notifications.sms} onChange={(value) => updateSection("notifications", { sms: value })} />
@@ -689,25 +687,27 @@ export function UserSettingsWorkspace({
               <ToggleRow title="Compact tables" description="Tighten row spacing in list-heavy modules such as reports, billing, and inbox views." checked={settings.workflow.compactTables} onChange={(value) => updateSection("workflow", { compactTables: value })} />
             </div>
           )}
-        </section>
+        </SectionCard>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground shadow-sm">
+      <Card className="border-border/70 bg-muted/25 p-4 text-sm text-muted-foreground">
         <div className="flex items-start gap-3">
-          <Sparkles className="mt-0.5 size-4 text-orange-600" />
+          <Sparkles className="mt-0.5 size-4 shrink-0 text-orange-600" />
           <p>
             These settings apply to your personal workspace experience inside {slug || "this tenant"} and do not modify hospital-wide administration, branding, or module configuration.
           </p>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
 
 function SectionIntro({ title, description }: { title: string; description: string }) {
   return (
-    <div>
-      <h2 className="text-xl font-semibold text-foreground">{title}</h2>
+    <div className="border-b border-border pb-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-soft-foreground">
+        {title}
+      </p>
       <p className="mt-1 text-sm text-muted-foreground">{description}</p>
     </div>
   );
@@ -791,10 +791,10 @@ function SoundCard({
   onUploadClick: () => void;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-muted/20 p-4">
+    <Card className="h-full border-border/70 bg-muted/20 p-4">
       <div className="mb-4">
-        <p className="font-semibold text-foreground">{title}</p>
-        <p className="text-sm text-muted-foreground">{description}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground">{title}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       </div>
       <div className="space-y-4">
         <SelectField label="Sound" value={sound} onChange={onSoundChange} options={soundOptions} />
@@ -813,13 +813,13 @@ function SoundCard({
             <Volume2 className="size-4" />
             Preview
           </button>
-          <button type="button" onClick={onUploadClick} className="inline-flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-semibold hover:bg-muted">
+          <button type="button" onClick={onUploadClick} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted">
             <Upload className="size-4" />
             Upload audio
           </button>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -835,16 +835,16 @@ function ToggleRow({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <Card className="flex flex-col gap-4 border-border/70 bg-card/60 p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="font-medium text-foreground">{title}</p>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
-      <label className="relative inline-flex cursor-pointer items-center self-start sm:self-center">
+      <label className="relative inline-flex shrink-0 cursor-pointer items-center self-start sm:self-center">
         <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="peer sr-only" />
         <div className="h-6 w-11 rounded-full bg-muted transition peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-orange-200/50 peer-checked:bg-orange-500 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-background after:transition-all peer-checked:after:translate-x-full" />
       </label>
-    </div>
+    </Card>
   );
 }
 

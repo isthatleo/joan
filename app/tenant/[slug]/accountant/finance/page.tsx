@@ -1,8 +1,9 @@
 "use client";
 
-import { PageHeader } from "@/components/ui";
+import { Card, PageHeader, SectionCard, StatCard } from "@/components/ui";
+import { DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { DollarSign, FileText, Loader2, Pencil, Plus, Receipt, Trash2, TrendingDown, Wallet } from "lucide-react";
 import { CurrencySelect } from "@/components/forms/CurrencySelect";
@@ -259,52 +260,68 @@ export default function AccountantFinancePage() {
         }
       />
 
-      <nav className="flex flex-wrap gap-2 border-b">
-        {tabs.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              onClick={() => setTab(item.id)}
-              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium ${
-                tab === item.id
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {item.label}
-            </button>
-          );
-        })}
-      </nav>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Expenses" value={`$${expensesTotal.toLocaleString()}`} subtitle="Recorded expenses" icon={Receipt} tone="primary" />
+        <StatCard title="Outstanding payables" value={`$${payablesOutstanding.toLocaleString()}`} subtitle="Open payables" icon={Wallet} tone="warning" />
+        <StatCard title="Active budgets" value={budgets.filter((item) => item.status === "active").length} subtitle={`${budgets.length} total budgets`} icon={TrendingDown} tone="info" />
+        <StatCard title="Tax due" value={`$${taxDue.toLocaleString()}`} subtitle="Current filings" icon={DollarSign} tone="destructive" />
+      </div>
+
+      <div className="overflow-x-auto rounded-2xl border border-border bg-card p-1 shadow-sm">
+        <nav className="flex min-w-max gap-1">
+          {tabs.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setTab(item.id)}
+                className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                  tab === item.id
+                    ? "bg-primary-soft text-primary-soft-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <Card className="border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
-        </div>
+        </Card>
       )}
 
       {showForm && (
-        <form onSubmit={submitForm} className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-3">
-          <FinanceFormFields tab={tab} formState={formState} onChange={onFormChange} setFormState={setFormState} />
-          <div className="flex justify-end gap-2 sm:col-span-3">
-            <button
-              type="button"
-              onClick={() => resetForm()}
-              className="rounded border px-3 py-1.5 text-sm"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded bg-primary px-4 py-1.5 text-sm text-primary-foreground disabled:opacity-60"
-            >
-              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {editingId ? "Save changes" : "Create record"}
-            </button>
-          </div>
+        <form onSubmit={submitForm}>
+          <SectionCard
+            title={editingId ? `Edit ${tabs.find((item) => item.id === tab)?.label}` : `New ${tabs.find((item) => item.id === tab)?.label}`}
+            description="Fields marked as required must be completed before saving."
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <FinanceFormFields tab={tab} formState={formState} onChange={onFormChange} setFormState={setFormState} />
+            </div>
+            <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+              <button
+                type="button"
+                onClick={() => resetForm()}
+                className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+              >
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                {editingId ? "Save changes" : "Create record"}
+              </button>
+            </div>
+          </SectionCard>
         </form>
       )}
 
@@ -313,101 +330,120 @@ export default function AccountantFinancePage() {
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ) : (
-        <div className="rounded-lg border bg-card">
+        <>
           {tab === "expenses" && (
-            <DataTable
-              summary={`Total expenses: $${expensesTotal.toLocaleString()}`}
-              headers={["Date", "Category", "Vendor", "Description", "Status", "Amount", "Actions"]}
-              rows={expenses.map((item) => ({
-                id: item.id,
-                values: [
-                  item.expenseDate,
-                  item.category,
-                  item.vendor || "-",
-                  item.description || "-",
-                  item.status,
-                  `${item.currency} ${Number(item.amount).toLocaleString()}`,
-                ],
-                onEdit: () => startEdit(item),
-                onDelete: () => deleteRecord(item.id),
-              }))}
-            />
+            <SectionCard
+              flush
+              title="Expenses"
+              description={`Total expenses: $${expensesTotal.toLocaleString()}`}
+            >
+              <DataTable
+                headers={["Date", "Category", "Vendor", "Description", "Status", "Amount", "Actions"]}
+                rows={expenses.map((item) => ({
+                  id: item.id,
+                  values: [
+                    item.expenseDate,
+                    item.category,
+                    item.vendor || "-",
+                    item.description || "-",
+                    <DashboardStatusBadge status={item.status} />,
+                    `${item.currency} ${Number(item.amount).toLocaleString()}`,
+                  ],
+                  onEdit: () => startEdit(item),
+                  onDelete: () => deleteRecord(item.id),
+                }))}
+              />
+            </SectionCard>
           )}
           {tab === "payable" && (
-            <DataTable
-              summary={`Outstanding: $${payablesOutstanding.toLocaleString()}`}
-              headers={["Vendor", "Invoice #", "Amount", "Paid", "Due", "Status", "Actions"]}
-              rows={payables.map((item) => ({
-                id: item.id,
-                values: [
-                  item.vendor,
-                  item.invoiceNumber || "-",
-                  `${item.currency} ${Number(item.amount).toLocaleString()}`,
-                  `${item.currency} ${Number(item.amountPaid).toLocaleString()}`,
-                  item.dueDate || "-",
-                  item.status,
-                ],
-                onEdit: () => startEdit(item),
-                onDelete: () => deleteRecord(item.id),
-              }))}
-            />
+            <SectionCard
+              flush
+              title="Accounts Payable"
+              description={`Outstanding: $${payablesOutstanding.toLocaleString()}`}
+            >
+              <DataTable
+                headers={["Vendor", "Invoice #", "Amount", "Paid", "Due", "Status", "Actions"]}
+                rows={payables.map((item) => ({
+                  id: item.id,
+                  values: [
+                    item.vendor,
+                    item.invoiceNumber || "-",
+                    `${item.currency} ${Number(item.amount).toLocaleString()}`,
+                    `${item.currency} ${Number(item.amountPaid).toLocaleString()}`,
+                    item.dueDate || "-",
+                    <DashboardStatusBadge status={item.status} />,
+                  ],
+                  onEdit: () => startEdit(item),
+                  onDelete: () => deleteRecord(item.id),
+                }))}
+              />
+            </SectionCard>
           )}
           {tab === "budgets" && (
-            <DataTable
-              headers={["Name", "Category", "Budget", "Spent", "Remaining", "Utilization", "Actions"]}
-              rows={budgets.map((item) => ({
-                id: item.id,
-                values: [
-                  item.name,
-                  item.category || "-",
-                  `${item.currency} ${Number(item.amount).toLocaleString()}`,
-                  `${item.currency} ${item.spent.toLocaleString()}`,
-                  `${item.currency} ${item.remaining.toLocaleString()}`,
-                  `${item.utilization}%`,
-                ],
-                onEdit: () => startEdit(item),
-                onDelete: () => deleteRecord(item.id),
-              }))}
-            />
+            <SectionCard flush title="Budgets" description="Budget utilization by period.">
+              <DataTable
+                headers={["Name", "Category", "Budget", "Spent", "Remaining", "Utilization", "Actions"]}
+                rows={budgets.map((item) => ({
+                  id: item.id,
+                  values: [
+                    item.name,
+                    item.category || "-",
+                    `${item.currency} ${Number(item.amount).toLocaleString()}`,
+                    `${item.currency} ${item.spent.toLocaleString()}`,
+                    `${item.currency} ${item.remaining.toLocaleString()}`,
+                    `${item.utilization}%`,
+                  ],
+                  onEdit: () => startEdit(item),
+                  onDelete: () => deleteRecord(item.id),
+                }))}
+              />
+            </SectionCard>
           )}
           {tab === "journal" && (
-            <DataTable
-              headers={["Date", "Ref", "Debit", "Credit", "Amount", "Status", "Actions"]}
-              rows={journal.map((item) => ({
-                id: item.id,
-                values: [
-                  item.entryDate,
-                  item.reference || "-",
-                  item.debitAccount,
-                  item.creditAccount,
-                  `${item.currency} ${Number(item.amount).toLocaleString()}`,
-                  item.status,
-                ],
-                onEdit: () => startEdit(item),
-                onDelete: () => deleteRecord(item.id),
-              }))}
-            />
+            <SectionCard flush title="Journal Entries" description="Recorded ledger activity.">
+              <DataTable
+                headers={["Date", "Ref", "Debit", "Credit", "Amount", "Status", "Actions"]}
+                rows={journal.map((item) => ({
+                  id: item.id,
+                  values: [
+                    item.entryDate,
+                    item.reference || "-",
+                    item.debitAccount,
+                    item.creditAccount,
+                    `${item.currency} ${Number(item.amount).toLocaleString()}`,
+                    <DashboardStatusBadge status={item.status} />,
+                  ],
+                  onEdit: () => startEdit(item),
+                  onDelete: () => deleteRecord(item.id),
+                }))}
+              />
+            </SectionCard>
           )}
           {tab === "tax" && (
-            <DataTable
-              summary={`Total due: $${taxDue.toLocaleString()}`}
-              headers={["Period", "Type", "Jurisdiction", "Due Date", "Amount", "Status", "Actions"]}
-              rows={taxes.map((item) => ({
-                id: item.id,
-                values: [
-                  item.period,
-                  item.taxType,
-                  item.jurisdiction || "-",
-                  item.dueDate || "-",
-                  `${item.currency} ${Number(item.taxAmount).toLocaleString()}`,
-                  item.status,
-                ],
-                onEdit: () => startEdit(item),
-                onDelete: () => deleteRecord(item.id),
-              }))}
-            />
+            <SectionCard
+              flush
+              title="Tax Records"
+              description={`Total due: $${taxDue.toLocaleString()}`}
+            >
+              <DataTable
+                headers={["Period", "Type", "Jurisdiction", "Due Date", "Amount", "Status", "Actions"]}
+                rows={taxes.map((item) => ({
+                  id: item.id,
+                  values: [
+                    item.period,
+                    item.taxType,
+                    item.jurisdiction || "-",
+                    item.dueDate || "-",
+                    `${item.currency} ${Number(item.taxAmount).toLocaleString()}`,
+                    <DashboardStatusBadge status={item.status} />,
+                  ],
+                  onEdit: () => startEdit(item),
+                  onDelete: () => deleteRecord(item.id),
+                }))}
+              />
+            </SectionCard>
           )}
-        </div>
+        </>
       )}
     </div>
   );
@@ -427,22 +463,22 @@ function FinanceFormFields({
   if (tab === "expenses") {
     return (
       <>
-        <input name="category" required value={formState.category || ""} onChange={onChange} placeholder="Category" className="rounded border px-3 py-2 text-sm" />
-        <input name="vendor" value={formState.vendor || ""} onChange={onChange} placeholder="Vendor" className="rounded border px-3 py-2 text-sm" />
-        <input name="amount" required value={formState.amount || ""} onChange={onChange} type="number" step="0.01" placeholder="Amount" className="rounded border px-3 py-2 text-sm" />
-        <input name="expenseDate" value={formState.expenseDate || ""} onChange={onChange} type="date" className="rounded border px-3 py-2 text-sm" />
-        <input name="paymentMethod" value={formState.paymentMethod || ""} onChange={onChange} placeholder="Payment method" className="rounded border px-3 py-2 text-sm" />
-        <select name="status" value={formState.status || "pending"} onChange={onChange} className="rounded border px-3 py-2 text-sm">
+        <input name="category" required value={formState.category || ""} onChange={onChange} placeholder="Category" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="vendor" value={formState.vendor || ""} onChange={onChange} placeholder="Vendor" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="amount" required value={formState.amount || ""} onChange={onChange} type="number" step="0.01" placeholder="Amount" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="expenseDate" value={formState.expenseDate || ""} onChange={onChange} type="date" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="paymentMethod" value={formState.paymentMethod || ""} onChange={onChange} placeholder="Payment method" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <select name="status" value={formState.status || "pending"} onChange={onChange} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15">
           {["pending", "approved", "rejected", "paid", "reimbursed"].map((status) => (
             <option key={status} value={status}>
               {status}
             </option>
           ))}
         </select>
-        <input name="reference" value={formState.reference || ""} onChange={onChange} placeholder="Reference" className="rounded border px-3 py-2 text-sm" />
-        <input name="receiptUrl" value={formState.receiptUrl || ""} onChange={onChange} placeholder="Receipt URL" className="rounded border px-3 py-2 text-sm" />
+        <input name="reference" value={formState.reference || ""} onChange={onChange} placeholder="Reference" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="receiptUrl" value={formState.receiptUrl || ""} onChange={onChange} placeholder="Receipt URL" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
         <CurrencySelect value={formState.currency || ""} onChange={(value) => setFormState((current) => ({ ...current, currency: value }))} />
-        <input name="description" value={formState.description || ""} onChange={onChange} placeholder="Description" className="rounded border px-3 py-2 text-sm sm:col-span-3" />
+        <input name="description" value={formState.description || ""} onChange={onChange} placeholder="Description" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15 xl:col-span-3" />
       </>
     );
   }
@@ -450,22 +486,22 @@ function FinanceFormFields({
   if (tab === "payable") {
     return (
       <>
-        <input name="vendor" required value={formState.vendor || ""} onChange={onChange} placeholder="Vendor" className="rounded border px-3 py-2 text-sm" />
-        <input name="vendorEmail" value={formState.vendorEmail || ""} onChange={onChange} type="email" placeholder="Vendor email" className="rounded border px-3 py-2 text-sm" />
-        <input name="invoiceNumber" value={formState.invoiceNumber || ""} onChange={onChange} placeholder="Invoice number" className="rounded border px-3 py-2 text-sm" />
-        <input name="amount" required value={formState.amount || ""} onChange={onChange} type="number" step="0.01" placeholder="Amount" className="rounded border px-3 py-2 text-sm" />
-        <input name="amountPaid" value={formState.amountPaid || ""} onChange={onChange} type="number" step="0.01" placeholder="Amount paid" className="rounded border px-3 py-2 text-sm" />
+        <input name="vendor" required value={formState.vendor || ""} onChange={onChange} placeholder="Vendor" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="vendorEmail" value={formState.vendorEmail || ""} onChange={onChange} type="email" placeholder="Vendor email" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="invoiceNumber" value={formState.invoiceNumber || ""} onChange={onChange} placeholder="Invoice number" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="amount" required value={formState.amount || ""} onChange={onChange} type="number" step="0.01" placeholder="Amount" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="amountPaid" value={formState.amountPaid || ""} onChange={onChange} type="number" step="0.01" placeholder="Amount paid" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
         <CurrencySelect value={formState.currency || ""} onChange={(value) => setFormState((current) => ({ ...current, currency: value }))} />
-        <input name="issueDate" value={formState.issueDate || ""} onChange={onChange} type="date" className="rounded border px-3 py-2 text-sm" />
-        <input name="dueDate" value={formState.dueDate || ""} onChange={onChange} type="date" className="rounded border px-3 py-2 text-sm" />
-        <select name="status" value={formState.status || "open"} onChange={onChange} className="rounded border px-3 py-2 text-sm">
+        <input name="issueDate" value={formState.issueDate || ""} onChange={onChange} type="date" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="dueDate" value={formState.dueDate || ""} onChange={onChange} type="date" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <select name="status" value={formState.status || "open"} onChange={onChange} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15">
           {["open", "partial", "paid", "overdue", "cancelled"].map((status) => (
             <option key={status} value={status}>
               {status}
             </option>
           ))}
         </select>
-        <input name="notes" value={formState.notes || ""} onChange={onChange} placeholder="Notes" className="rounded border px-3 py-2 text-sm sm:col-span-3" />
+        <input name="notes" value={formState.notes || ""} onChange={onChange} placeholder="Notes" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15 xl:col-span-3" />
       </>
     );
   }
@@ -473,21 +509,21 @@ function FinanceFormFields({
   if (tab === "budgets") {
     return (
       <>
-        <input name="name" required value={formState.name || ""} onChange={onChange} placeholder="Budget name" className="rounded border px-3 py-2 text-sm" />
-        <input name="category" value={formState.category || ""} onChange={onChange} placeholder="Category" className="rounded border px-3 py-2 text-sm" />
-        <input name="amount" required value={formState.amount || ""} onChange={onChange} type="number" step="0.01" placeholder="Amount" className="rounded border px-3 py-2 text-sm" />
-        <input name="spent" value={formState.spent || ""} onChange={onChange} type="number" step="0.01" placeholder="Spent" className="rounded border px-3 py-2 text-sm" />
+        <input name="name" required value={formState.name || ""} onChange={onChange} placeholder="Budget name" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="category" value={formState.category || ""} onChange={onChange} placeholder="Category" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="amount" required value={formState.amount || ""} onChange={onChange} type="number" step="0.01" placeholder="Amount" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="spent" value={formState.spent || ""} onChange={onChange} type="number" step="0.01" placeholder="Spent" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
         <CurrencySelect value={formState.currency || ""} onChange={(value) => setFormState((current) => ({ ...current, currency: value }))} />
-        <select name="period" value={formState.period || "monthly"} onChange={onChange} className="rounded border px-3 py-2 text-sm">
+        <select name="period" value={formState.period || "monthly"} onChange={onChange} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15">
           {["monthly", "quarterly", "yearly"].map((period) => (
             <option key={period} value={period}>
               {period}
             </option>
           ))}
         </select>
-        <input name="startDate" value={formState.startDate || ""} onChange={onChange} type="date" className="rounded border px-3 py-2 text-sm" />
-        <input name="endDate" value={formState.endDate || ""} onChange={onChange} type="date" className="rounded border px-3 py-2 text-sm" />
-        <select name="status" value={formState.status || "active"} onChange={onChange} className="rounded border px-3 py-2 text-sm">
+        <input name="startDate" value={formState.startDate || ""} onChange={onChange} type="date" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="endDate" value={formState.endDate || ""} onChange={onChange} type="date" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <select name="status" value={formState.status || "active"} onChange={onChange} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15">
           {["active", "inactive", "closed"].map((status) => (
             <option key={status} value={status}>
               {status}
@@ -501,42 +537,42 @@ function FinanceFormFields({
   if (tab === "journal") {
     return (
       <>
-        <input name="entryDate" value={formState.entryDate || ""} onChange={onChange} type="date" className="rounded border px-3 py-2 text-sm" />
-        <input name="reference" value={formState.reference || ""} onChange={onChange} placeholder="Reference" className="rounded border px-3 py-2 text-sm" />
-        <input name="amount" required value={formState.amount || ""} onChange={onChange} type="number" step="0.01" placeholder="Amount" className="rounded border px-3 py-2 text-sm" />
-        <input name="debitAccount" required value={formState.debitAccount || ""} onChange={onChange} placeholder="Debit account" className="rounded border px-3 py-2 text-sm" />
-        <input name="creditAccount" required value={formState.creditAccount || ""} onChange={onChange} placeholder="Credit account" className="rounded border px-3 py-2 text-sm" />
+        <input name="entryDate" value={formState.entryDate || ""} onChange={onChange} type="date" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="reference" value={formState.reference || ""} onChange={onChange} placeholder="Reference" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="amount" required value={formState.amount || ""} onChange={onChange} type="number" step="0.01" placeholder="Amount" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="debitAccount" required value={formState.debitAccount || ""} onChange={onChange} placeholder="Debit account" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+        <input name="creditAccount" required value={formState.creditAccount || ""} onChange={onChange} placeholder="Credit account" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
         <CurrencySelect value={formState.currency || ""} onChange={(value) => setFormState((current) => ({ ...current, currency: value }))} />
-        <select name="status" value={formState.status || "posted"} onChange={onChange} className="rounded border px-3 py-2 text-sm">
+        <select name="status" value={formState.status || "posted"} onChange={onChange} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15">
           {["draft", "posted", "reversed"].map((status) => (
             <option key={status} value={status}>
               {status}
             </option>
           ))}
         </select>
-        <input name="description" value={formState.description || ""} onChange={onChange} placeholder="Description" className="rounded border px-3 py-2 text-sm sm:col-span-2" />
+        <input name="description" value={formState.description || ""} onChange={onChange} placeholder="Description" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15 xl:col-span-2" />
       </>
     );
   }
 
   return (
     <>
-      <input name="period" required value={formState.period || ""} onChange={onChange} placeholder="Period" className="rounded border px-3 py-2 text-sm" />
-      <input name="taxType" required value={formState.taxType || ""} onChange={onChange} placeholder="Tax type" className="rounded border px-3 py-2 text-sm" />
-      <input name="jurisdiction" value={formState.jurisdiction || ""} onChange={onChange} placeholder="Jurisdiction" className="rounded border px-3 py-2 text-sm" />
-      <input name="taxableAmount" value={formState.taxableAmount || ""} onChange={onChange} type="number" step="0.01" placeholder="Taxable amount" className="rounded border px-3 py-2 text-sm" />
-      <input name="taxAmount" value={formState.taxAmount || ""} onChange={onChange} type="number" step="0.01" placeholder="Tax amount" className="rounded border px-3 py-2 text-sm" />
-      <input name="rate" value={formState.rate || ""} onChange={onChange} type="number" step="0.0001" placeholder="Rate" className="rounded border px-3 py-2 text-sm" />
+      <input name="period" required value={formState.period || ""} onChange={onChange} placeholder="Period" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+      <input name="taxType" required value={formState.taxType || ""} onChange={onChange} placeholder="Tax type" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+      <input name="jurisdiction" value={formState.jurisdiction || ""} onChange={onChange} placeholder="Jurisdiction" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+      <input name="taxableAmount" value={formState.taxableAmount || ""} onChange={onChange} type="number" step="0.01" placeholder="Taxable amount" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+      <input name="taxAmount" value={formState.taxAmount || ""} onChange={onChange} type="number" step="0.01" placeholder="Tax amount" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+      <input name="rate" value={formState.rate || ""} onChange={onChange} type="number" step="0.0001" placeholder="Rate" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
       <CurrencySelect value={formState.currency || ""} onChange={(value) => setFormState((current) => ({ ...current, currency: value }))} />
-      <input name="dueDate" value={formState.dueDate || ""} onChange={onChange} type="date" className="rounded border px-3 py-2 text-sm" />
-      <select name="status" value={formState.status || "draft"} onChange={onChange} className="rounded border px-3 py-2 text-sm">
+      <input name="dueDate" value={formState.dueDate || ""} onChange={onChange} type="date" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15" />
+      <select name="status" value={formState.status || "draft"} onChange={onChange} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15">
         {["draft", "filed", "paid", "overdue"].map((status) => (
           <option key={status} value={status}>
             {status}
           </option>
         ))}
       </select>
-      <input name="reference" value={formState.reference || ""} onChange={onChange} placeholder="Reference" className="rounded border px-3 py-2 text-sm sm:col-span-3" />
+      <input name="reference" value={formState.reference || ""} onChange={onChange} placeholder="Reference" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/15 xl:col-span-3" />
     </>
   );
 }
@@ -544,64 +580,59 @@ function FinanceFormFields({
 function DataTable({
   headers,
   rows,
-  summary,
 }: {
   headers: string[];
   rows: Array<{
     id: string;
-    values: Array<string | number>;
+    values: Array<ReactNode>;
     onEdit: () => void;
     onDelete: () => void;
   }>;
-  summary?: string;
 }) {
   return (
-    <div>
-      {summary && <div className="border-b px-4 py-3 text-sm font-medium">{summary}</div>}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50">
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[860px] text-sm">
+        <thead className="bg-muted/40">
+          <tr>
+            {headers.map((header) => (
+              <th key={header} className="whitespace-nowrap px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                {header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 ? (
             <tr>
-              {headers.map((header) => (
-                <th key={header} className="px-4 py-2 text-left font-medium">
-                  {header}
-                </th>
-              ))}
+              <td colSpan={headers.length} className="px-4 py-12 text-center text-sm text-muted-foreground">
+                No records yet
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={headers.length} className="px-4 py-8 text-center text-muted-foreground">
-                  No records yet
+          ) : (
+            rows.map((row) => (
+              <tr key={row.id} className="border-t border-border align-middle transition hover:bg-muted/30">
+                {row.values.map((value, index) => (
+                  <td key={`${row.id}-${index}`} className="px-4 py-3 text-foreground">
+                    {value}
+                  </td>
+                ))}
+                <td className="px-4 py-3">
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={row.onEdit} className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs font-medium hover:bg-muted">
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </button>
+                    <button onClick={row.onDelete} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50">
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </button>
+                  </div>
                 </td>
               </tr>
-            ) : (
-              rows.map((row) => (
-                <tr key={row.id} className="border-t">
-                  {row.values.map((value, index) => (
-                    <td key={`${row.id}-${index}`} className="px-4 py-2">
-                      {value}
-                    </td>
-                  ))}
-                  <td className="px-4 py-2">
-                    <div className="flex gap-2">
-                      <button onClick={row.onEdit} className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-medium hover:bg-muted">
-                        <Pencil className="h-3.5 w-3.5" />
-                        Edit
-                      </button>
-                      <button onClick={row.onDelete} className="inline-flex items-center gap-1 rounded border border-red-200 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50">
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+            ))
+          )}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -13,11 +13,16 @@ import {
   Badge,
   Skeleton,
   Textarea,
+  PageHeader,
+  SectionCard,
+  Card,
+  CardContent,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui";
+import { DashboardDefinitionList } from "@/components/zyraos-dashboard";
 import {
   MessageSquare,
   Send,
@@ -1408,50 +1413,59 @@ export default function MessagesPage() {
 
   if (!user) {
     return (
-      <div className="flex items-center justify-center h-96">
-        <p>Please log in to access messages</p>
-      </div>
+      <Card className="min-h-96 items-center justify-center rounded-2xl border border-dashed bg-card p-8 text-center shadow-sm">
+        <CardContent className="px-4">
+          <p className="text-sm text-muted-foreground">Please log in to access messages</p>
+        </CardContent>
+      </Card>
     );
   }
 
   return (
-    <div className="h-[calc(100vh-10rem)] flex gap-4">
-      {/* Conversations Sidebar - Styled as a Vertical Card */}
-      <div className="w-80 flex flex-col bg-card border border-border shadow-sm rounded-[2rem] overflow-hidden">
-        <div className="p-6 border-b border-border">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-bold">Messages</h2>
-            <div className="flex gap-2">
-              <Button
-                size="icon"
-                variant="outline"
-                onClick={() => setNewChatDialogOpen(true)}
-                title="Start New Chat"
-                className="rounded-full"
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
+    <div className="space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="Workspace communication"
+        title="Messages"
+        subtitle="Team conversations, presence and calls in one place."
+        actions={
+          <Button size="sm" onClick={() => setNewChatDialogOpen(true)} className="gap-2">
+            <Plus className="h-4 w-4" />
+            New conversation
+          </Button>
+        }
+      />
+
+      <div className="flex min-w-0 flex-col gap-4 lg:h-[calc(100dvh-13rem)] lg:flex-row lg:gap-5">
+        <SectionCard
+          title="Conversations"
+          description="Recent and active threads"
+          className="flex min-h-0 min-w-0 flex-col lg:w-80 lg:shrink-0"
+          contentClassName="flex min-h-0 flex-1 flex-col p-0"
+          actions={
+            <Badge variant="secondary" className="font-mono tabular-nums">
+              {filteredConversations.length}
+            </Badge>
+          }
+        >
+          <div className="border-b border-border bg-muted/20 p-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search conversations..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-9 rounded-lg border-border bg-background pl-9"
+              />
             </div>
           </div>
 
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search conversations..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 rounded-full bg-muted/50 border-none focus-visible:ring-1"
-            />
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto custom-scrollbar">
+          <div className="custom-scrollbar max-h-[22rem] min-h-0 flex-1 overflow-y-auto lg:max-h-none">
           {conversationsLoading ? (
-            <div className="p-4 space-y-3">
-              {[1, 2, 3, 4, 5].map(i => (
+            <div className="space-y-3 p-4">
+              {[1, 2, 3, 4, 5].map((i) => (
                 <div key={i} className="flex items-center gap-3">
                   <Skeleton className="h-10 w-10 rounded-full" />
-                  <div className="flex-1 space-y-2">
+                  <div className="min-w-0 flex-1 space-y-2">
                     <Skeleton className="h-4 w-24" />
                     <Skeleton className="h-3 w-32" />
                   </div>
@@ -1459,20 +1473,26 @@ export default function MessagesPage() {
               ))}
             </div>
           ) : conversationsError ? (
-            <div className="flex h-64 flex-col items-center justify-center px-6 text-center text-muted-foreground">
-              <MessageSquare className="mb-4 h-12 w-12" />
-              <p className="font-medium text-foreground">Could not load conversations</p>
-              <p className="mt-1 text-sm">{conversationsError instanceof Error ? conversationsError.message : "Refresh and try again."}</p>
-              <Button variant="outline" size="sm" className="mt-4" onClick={() => refetchConversations()}>
-                Retry
-              </Button>
-            </div>
+            <Card className="m-4 items-center border border-dashed border-destructive/30 bg-destructive/5 px-4 py-8 text-center shadow-none">
+              <CardContent className="flex flex-col items-center px-2">
+                <MessageSquare className="mb-3 h-10 w-10 text-muted-foreground" />
+                <p className="font-medium text-foreground">Could not load conversations</p>
+                <p className="mt-1 break-words text-sm text-muted-foreground">
+                  {conversationsError instanceof Error ? conversationsError.message : "Refresh and try again."}
+                </p>
+                <Button variant="outline" size="sm" className="mt-4" onClick={() => refetchConversations()}>
+                  Retry
+                </Button>
+              </CardContent>
+            </Card>
           ) : filteredConversations.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
-              <MessageSquare className="h-12 w-12 mb-4" />
-              <p>No conversations yet</p>
-              <p className="text-sm">Start a conversation to get started</p>
-            </div>
+            <Card className="m-4 items-center border border-dashed px-4 py-10 text-center shadow-none">
+              <CardContent className="flex flex-col items-center px-2">
+                <MessageSquare className="mb-3 h-10 w-10 text-muted-foreground" />
+                <p className="font-medium text-foreground">No conversations yet</p>
+                <p className="mt-1 text-sm text-muted-foreground">Start a conversation to get started</p>
+              </CardContent>
+            </Card>
           ) : (
             <div className="divide-y divide-border">
               {filteredConversations.map((conversation: Conversation) => (
@@ -1480,87 +1500,90 @@ export default function MessagesPage() {
                   key={conversation.user.id}
                   onClick={() => setSelectedChat(conversation.user.id)}
                   className={cn(
-                    "w-full px-4 py-3 text-left transition-all duration-200",
+                    "flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors",
                     selectedChat === conversation.user.id
-                      ? "bg-primary/10 border-r-4 border-primary"
-                      : "hover:bg-muted/50 border-r-4 border-transparent"
+                      ? "border-l-4 border-primary bg-primary/5"
+                      : "border-l-4 border-transparent hover:bg-muted/50"
                   )}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="relative">
-                      <Avatar className="h-10 w-10">
-                        <AvatarImage src={conversation.user.avatar || undefined} />
-                        <AvatarFallback>{getInitial(conversation.user)}</AvatarFallback>
-                      </Avatar>
-                      {onlineUsers.has(conversation.user.id) && (
-                        <div className="absolute -bottom-1 -right-1 h-3 w-3 bg-green-500 border-2 border-background rounded-full" />
-                      )}
+                  <div className="relative shrink-0">
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={conversation.user.avatar || undefined} />
+                      <AvatarFallback>{getInitial(conversation.user)}</AvatarFallback>
+                    </Avatar>
+                    {onlineUsers.has(conversation.user.id) && (
+                      <span className="absolute -bottom-1 -right-1 h-3 w-3 rounded-full border-2 border-background bg-emerald-500" />
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center justify-between gap-2">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {conversation.user.fullName || conversation.user.email}
+                      </p>
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                        {formatMessageTime(conversation.lastMessage.createdAt)}
+                      </span>
                     </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <p className="font-medium truncate">
-                          {conversation.user.fullName || conversation.user.email}
-                        </p>
-                        <span className="text-xs text-muted-foreground">
-                          {formatMessageTime(conversation.lastMessage.createdAt)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm text-muted-foreground truncate">
-                          {conversation.lastMessage.type === "call_event"
-                            ? renderCallLabel(conversation.lastMessage as unknown as Message)
-                            : conversation.lastMessage.message}
-                        </p>
-                        {conversation.unreadCount > 0 && (
-                          <Badge variant="destructive" className="h-5 w-5 rounded-full p-0 flex items-center justify-center text-xs">
-                            {conversation.unreadCount}
-                          </Badge>
-                        )}
-                      </div>
+                    <div className="mt-1 flex min-w-0 items-center justify-between gap-2">
+                      <p className="truncate text-xs text-muted-foreground">
+                        {conversation.lastMessage.type === "call_event"
+                          ? renderCallLabel(conversation.lastMessage as unknown as Message)
+                          : conversation.lastMessage.message}
+                      </p>
+                      {conversation.unreadCount > 0 && (
+                        <Badge variant="destructive" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0 text-[10px]">
+                          {conversation.unreadCount}
+                        </Badge>
+                      )}
                     </div>
                   </div>
                 </button>
               ))}
             </div>
           )}
-        </div>
-      </div>
+          </div>
+        </SectionCard>
 
-      {/* Chat Area - Styled as a Card */}
-      <div className="flex-1 flex flex-col bg-card border border-border shadow-sm rounded-[2rem] overflow-hidden">
+        <SectionCard
+          title="Conversation"
+          description="Read and reply in the selected thread"
+          className="flex min-h-0 min-w-0 flex-1 flex-col"
+          contentClassName="flex min-h-0 flex-1 flex-col p-0"
+        >
         {selectedChat ? (
-          <>
-            {/* Chat Header */}
-            <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-muted/30">
-              <div className="flex items-center gap-3">
-                <Avatar className="h-10 w-10">
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-4 py-3 sm:px-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <Avatar className="h-10 w-10 shrink-0">
                   <AvatarImage src={activeRemoteUser?.avatar || undefined} />
                   <AvatarFallback>{getInitial(activeRemoteUser)}</AvatarFallback>
                 </Avatar>
-                <div>
-                  <p className="font-medium">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">
                     {getDisplayName(activeRemoteUser)}
                   </p>
-                  <div className="flex items-center gap-2">
-                    {onlineUsers.has(selectedChat) ? (
-                      <span className="text-xs text-green-500 font-medium">Online</span>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">Offline</span>
-                    )}
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <Badge
+                      variant={onlineUsers.has(selectedChat) ? "success" : "outline"}
+                      className="rounded-full"
+                    >
+                      {onlineUsers.has(selectedChat) ? "Online" : "Offline"}
+                    </Badge>
                     {typingUsers.has(selectedChat) && (
-                      <span className="text-xs text-primary animate-pulse italic">typing...</span>
+                      <Badge variant="secondary" className="rounded-full border-primary/20 bg-primary/5 text-primary">
+                        Typing…
+                      </Badge>
                     )}
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="icon"
-                  className="rounded-full"
+                  className="h-9 w-9 rounded-full bg-background"
                   onClick={() => startCall("audio")}
                   disabled={!!activeCall || !!incomingCall}
                   title="Start voice call"
@@ -1568,9 +1591,9 @@ export default function MessagesPage() {
                   <Phone className="h-4 w-4" />
                 </Button>
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="icon"
-                  className="rounded-full"
+                  className="h-9 w-9 rounded-full bg-background"
                   onClick={() => startCall("video")}
                   disabled={!!activeCall || !!incomingCall}
                   title="Start video call"
@@ -1578,9 +1601,9 @@ export default function MessagesPage() {
                   <Video className="h-4 w-4" />
                 </Button>
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="icon"
-                  className="rounded-full"
+                  className="h-9 w-9 rounded-full bg-background"
                   onClick={() => setProfileDialogOpen(true)}
                   title="Open chat profile"
                 >
@@ -1589,31 +1612,36 @@ export default function MessagesPage() {
               </div>
             </div>
 
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar">
+            <div className="custom-scrollbar min-h-[18rem] flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
               {chatLoading ? (
                 <div className="space-y-4">
-                  {[1, 2, 3].map(i => (
+                  {[1, 2, 3].map((i) => (
                     <div key={i} className={cn("flex", i % 2 === 0 ? "justify-end" : "justify-start")}>
-                      <Skeleton className="h-12 w-48" />
+                      <Skeleton className="h-12 w-48 rounded-2xl" />
                     </div>
                   ))}
                 </div>
               ) : chatError ? (
-                <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
-                  <MessageSquare className="mb-4 h-12 w-12" />
-                  <p className="font-medium text-foreground">Could not load this chat</p>
-                  <p className="mt-1 max-w-md text-sm">{chatError instanceof Error ? chatError.message : "Refresh and try again."}</p>
-                  <Button variant="outline" size="sm" className="mt-4" onClick={() => refetchChat()}>
-                    Retry
-                  </Button>
-                </div>
+                <Card className="mx-auto max-w-md items-center border border-dashed border-destructive/30 bg-destructive/5 px-4 py-8 text-center shadow-none">
+                  <CardContent className="flex flex-col items-center px-2">
+                    <MessageSquare className="mb-3 h-10 w-10 text-muted-foreground" />
+                    <p className="font-medium text-foreground">Could not load this chat</p>
+                    <p className="mt-1 max-w-md break-words text-sm text-muted-foreground">
+                      {chatError instanceof Error ? chatError.message : "Refresh and try again."}
+                    </p>
+                    <Button variant="outline" size="sm" className="mt-4" onClick={() => refetchChat()}>
+                      Retry
+                    </Button>
+                  </CardContent>
+                </Card>
               ) : messages.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-                  <MessageSquare className="h-12 w-12 mb-4" />
-                  <p>No messages yet</p>
-                  <p className="text-sm">Send a message to start the conversation</p>
-                </div>
+                <Card className="mx-auto max-w-md items-center border border-dashed px-4 py-10 text-center shadow-none">
+                  <CardContent className="flex flex-col items-center px-2">
+                    <MessageSquare className="mb-3 h-10 w-10 text-muted-foreground" />
+                    <p className="font-medium text-foreground">No messages yet</p>
+                    <p className="mt-1 text-sm text-muted-foreground">Send a message to start the conversation</p>
+                  </CardContent>
+                </Card>
               ) : (
                 messages.map((message: Message) => {
                   const isOwnMessage = message.sender.id === messagingUserId;
@@ -1628,40 +1656,42 @@ export default function MessagesPage() {
                           <AvatarFallback>{getInitial(message.sender)}</AvatarFallback>
                         </Avatar>
                       )}
-                      <div
+                      <Card
                         className={cn(
-                          "max-w-xs lg:max-w-md px-6 py-3 rounded-[2rem]",
+                          "max-w-[min(85%,28rem)] min-w-0 gap-0 overflow-hidden rounded-2xl py-0 shadow-sm ring-1 ring-border/50",
                           isOwnMessage
-                            ? "bg-primary text-primary-foreground rounded-tr-none"
-                            : "bg-muted rounded-tl-none"
+                            ? "rounded-tr-sm border-primary/20 bg-primary text-primary-foreground"
+                            : "rounded-tl-sm border-border bg-muted/60"
                         )}
                       >
-                        {message.type === "call_event" ? (
-                          <div className="flex items-center gap-2">
-                            {message.callType === "video" ? <Video className="h-3.5 w-3.5" /> : <Phone className="h-3.5 w-3.5" />}
-                            <p className="text-sm font-medium">{renderCallLabel(message)}</p>
-                          </div>
-                        ) : (
-                          <p className="text-sm">{message.message}</p>
-                        )}
-                        <div className="flex items-center justify-end gap-1 mt-1">
-                          <span className="text-xs opacity-70">
-                            {formatMessageTime(message.createdAt)}
-                          </span>
-                          {isOwnMessage && (
-                            message.read ? (
-                              <CheckCheck className="h-3 w-3 opacity-70" />
-                            ) : (
-                              <Check className="h-3 w-3 opacity-70" />
-                            )
+                        <CardContent className="break-words px-4 py-3">
+                          {message.type === "call_event" ? (
+                            <div className="flex items-center gap-2">
+                              {message.callType === "video" ? <Video className="h-3.5 w-3.5" /> : <Phone className="h-3.5 w-3.5" />}
+                              <p className="text-sm font-medium">{renderCallLabel(message)}</p>
+                            </div>
+                          ) : (
+                            <p className="text-sm">{message.message}</p>
                           )}
-                        </div>
-                      </div>
+                          <div className="mt-1 flex items-center justify-end gap-1">
+                            <span className="font-mono text-[11px] tabular-nums opacity-70">
+                              {formatMessageTime(message.createdAt)}
+                            </span>
+                            {isOwnMessage && (
+                              message.read ? (
+                                <CheckCheck className="h-3 w-3 opacity-70" />
+                              ) : (
+                                <Check className="h-3 w-3 opacity-70" />
+                              )
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
                       {isOwnMessage && message.type !== "call_event" && (
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 rounded-full opacity-0 transition-opacity group-hover:opacity-100"
+                          className="h-8 w-8 shrink-0 rounded-full transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
                           title="Delete message"
                           onClick={() => deleteMessageMutation.mutate(message.id)}
                           disabled={deleteMessageMutation.isPending}
@@ -1676,8 +1706,7 @@ export default function MessagesPage() {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Message Input */}
-            <div className="p-6 border-t border-border bg-muted/10">
+            <div className="border-t border-border bg-muted/20 p-4 sm:p-5">
               <div className="flex items-end gap-2">
                 <Textarea
                   value={messageInput}
@@ -1687,128 +1716,141 @@ export default function MessagesPage() {
                   }}
                   onKeyDown={handleKeyPress}
                   placeholder="Type a message..."
-                  className="min-h-[44px] max-h-32 resize-none rounded-[1.5rem] bg-background py-3 px-4"
+                  className="min-h-[44px] max-h-32 flex-1 resize-none rounded-xl border-border bg-background px-4 py-2.5"
                   rows={1}
                 />
                 <Button
                   onClick={handleSendMessage}
                   disabled={!messageInput.trim() || sendMessageMutation.isPending}
-                  size="sm"
-                  className="h-10 w-10 p-0 rounded-full"
+                  size="icon"
+                  className="h-11 w-11 shrink-0 rounded-xl"
                 >
                   {sendMessageMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </Button>
               </div>
             </div>
-          </>
-        ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground">
-            <MessageSquare className="h-16 w-16 mb-4" />
-            <h3 className="text-lg font-medium mb-2">Select a conversation</h3>
-            <p>Choose a conversation from the sidebar to start messaging</p>
-            <Button
-              className="mt-4"
-              onClick={() => setNewChatDialogOpen(true)}
-            >
-              Start New Chat
-            </Button>
           </div>
+        ) : (
+          <Card className="m-4 flex min-h-[18rem] flex-1 flex-col items-center justify-center border border-dashed px-4 py-10 text-center shadow-none">
+            <CardContent className="flex flex-col items-center px-2">
+              <MessageSquare className="mb-3 h-12 w-12 text-muted-foreground" />
+              <p className="font-medium text-foreground">Select a conversation</p>
+              <p className="mt-1 text-sm text-muted-foreground">Choose a thread to start messaging</p>
+              <Button className="mt-4" onClick={() => setNewChatDialogOpen(true)}>
+                New conversation
+              </Button>
+            </CardContent>
+          </Card>
         )}
+        </SectionCard>
       </div>
 
-      {/* New Chat Dialog */}
       <Dialog open={newChatDialogOpen} onOpenChange={setNewChatDialogOpen}>
-        <DialogContent>
+        <DialogContent className="rounded-2xl border border-border bg-card sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Start a New Conversation</DialogTitle>
+            <DialogTitle className="text-base font-semibold">Start a New Conversation</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search users by name, role, or email..."
                 value={userSearchQuery}
                 onChange={(e) => setUserSearchQuery(e.target.value)}
-                className="pl-10"
+                className="h-10 border-border bg-background pl-9"
               />
             </div>
 
-            <div className="max-h-60 overflow-y-auto space-y-2">
-              {usersLoading ? (
-                <div className="space-y-2">
-                  {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-full" />)}
-                </div>
-              ) : usersError ? (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-center">
-                  <p className="text-sm font-medium text-destructive">Could not load contacts</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{usersError instanceof Error ? usersError.message : "Refresh and try again."}</p>
-                  <Button variant="outline" size="sm" className="mt-3" onClick={() => refetchUsers()}>
-                    Retry
-                  </Button>
-                </div>
-              ) : availableUsers.length === 0 ? (
-                <p className="text-center text-sm text-muted-foreground py-4">
-                  {userSearchQuery.trim().length === 0 ? "No available contacts found" : "No users found"}
-                </p>
-              ) : (
-                availableUsers.map((u: any) => (
-                  <button
-                    key={u.id}
-                    onClick={() => {
-                      setSelectedChat(u.id);
-                      setNewChatDialogOpen(false);
-                      setUserSearchQuery("");
-                    }}
-                    className="w-full flex items-center gap-3 p-2 hover:bg-muted rounded-lg transition-colors"
-                  >
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage src={u.avatar || undefined} />
-                      <AvatarFallback>{getInitial(u)}</AvatarFallback>
-                    </Avatar>
-                    <div className="text-left">
-                      <p className="text-sm font-medium">{getDisplayName(u)}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {[u.role ? String(u.role).replace(/_/g, " ") : null, u.email].filter(Boolean).join(" - ")}
-                      </p>
-                    </div>
-                  </button>
-                ))
-              )}
-            </div>
+            <Card className="gap-0 overflow-hidden rounded-xl border border-border shadow-none">
+              <CardContent className="max-h-60 space-y-1 overflow-y-auto p-2">
+                {usersLoading ? (
+                  <div className="space-y-2">
+                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full rounded-lg" />)}
+                  </div>
+                ) : usersError ? (
+                  <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-center">
+                    <p className="text-sm font-medium text-destructive">Could not load contacts</p>
+                    <p className="mt-1 break-words text-xs text-muted-foreground">
+                      {usersError instanceof Error ? usersError.message : "Refresh and try again."}
+                    </p>
+                    <Button variant="outline" size="sm" className="mt-3" onClick={() => refetchUsers()}>
+                      Retry
+                    </Button>
+                  </div>
+                ) : availableUsers.length === 0 ? (
+                  <p className="py-4 text-center text-sm text-muted-foreground">
+                    {userSearchQuery.trim().length === 0 ? "No available contacts found" : "No users found"}
+                  </p>
+                ) : (
+                  availableUsers.map((u: any) => (
+                    <button
+                      key={u.id}
+                      onClick={() => {
+                        setSelectedChat(u.id);
+                        setNewChatDialogOpen(false);
+                        setUserSearchQuery("");
+                      }}
+                      className="flex w-full min-w-0 items-center gap-3 rounded-lg border border-transparent p-2 text-left transition-colors hover:border-border hover:bg-muted/60"
+                    >
+                      <Avatar className="h-8 w-8 shrink-0">
+                        <AvatarImage src={u.avatar || undefined} />
+                        <AvatarFallback>{getInitial(u)}</AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{getDisplayName(u)}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {[u.role ? String(u.role).replace(/_/g, " ") : null, u.email].filter(Boolean).join(" - ")}
+                        </p>
+                      </div>
+                    </button>
+                  ))
+                )}
+              </CardContent>
+            </Card>
           </div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={profileDialogOpen} onOpenChange={setProfileDialogOpen}>
-        <DialogContent>
+        <DialogContent className="rounded-2xl border border-border bg-card sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Chat Profile</DialogTitle>
+            <DialogTitle className="text-base font-semibold">Chat Profile</DialogTitle>
           </DialogHeader>
-          <div className="space-y-6">
-            <div className="flex items-center gap-4">
-              <Avatar className="h-16 w-16">
-                <AvatarImage src={activeRemoteUser?.avatar || undefined} />
-                <AvatarFallback>{getInitial(activeRemoteUser)}</AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="text-lg font-semibold">{getDisplayName(activeRemoteUser)}</p>
-                <p className="text-sm text-muted-foreground">{activeRemoteUser?.email}</p>
-                {activeRemoteUser?.role && (
-                  <p className="text-sm capitalize text-muted-foreground">
-                    {String(activeRemoteUser.role).replace(/_/g, " ")}
+          <div className="space-y-4">
+            <Card className="gap-0 rounded-xl border border-border shadow-none">
+              <CardContent className="flex min-w-0 items-center gap-4 p-4">
+                <Avatar className="h-14 w-14 shrink-0">
+                  <AvatarImage src={activeRemoteUser?.avatar || undefined} />
+                  <AvatarFallback>{getInitial(activeRemoteUser)}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="truncate text-base font-semibold text-foreground">
+                    {getDisplayName(activeRemoteUser)}
                   </p>
-                )}
-              </div>
-            </div>
+                  <p className="truncate text-xs text-muted-foreground">Conversation participant</p>
+                </div>
+              </CardContent>
+            </Card>
 
-            <div className="rounded-2xl border border-border bg-muted/30 p-4">
-              <p className="text-sm font-medium">Conversation actions</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Clear this chat to remove the current conversation history.
-              </p>
+            <DashboardDefinitionList
+              items={[
+                { label: "Email", value: activeRemoteUser?.email || "Not available" },
+                {
+                  label: "Role",
+                  value: activeRemoteUser?.role
+                    ? String(activeRemoteUser.role).replace(/_/g, " ")
+                    : "Not available",
+                },
+              ]}
+            />
+
+            <SectionCard
+              title="Conversation actions"
+              description="Clear this chat to remove the current conversation history."
+            >
               <Button
                 variant="destructive"
-                className="mt-4"
+                size="sm"
                 onClick={() => {
                   if (window.confirm("Clear this chat? This removes the current conversation history.")) {
                     clearChatMutation.mutate();
@@ -1819,29 +1861,31 @@ export default function MessagesPage() {
                 {clearChatMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
                 Clear Chat
               </Button>
-            </div>
+            </SectionCard>
           </div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!incomingCall} onOpenChange={(open) => !open && rejectCall()}>
-        <DialogContent className="overflow-hidden border-border bg-gradient-to-br from-background via-background to-primary/5 sm:max-w-2xl">
+        <DialogContent className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>{incomingCall?.callType === "video" ? "Incoming video call" : "Incoming voice call"}</DialogTitle>
+            <DialogTitle className="text-base font-semibold">
+              {incomingCall?.callType === "video" ? "Incoming video call" : "Incoming voice call"}
+            </DialogTitle>
           </DialogHeader>
-          <div className="space-y-8">
-            <div className="rounded-[2rem] border border-border/70 bg-card/80 p-6 shadow-sm backdrop-blur">
-              <div className="flex flex-col items-center gap-5 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  {incomingCall?.callType === "video" ? <Video className="h-7 w-7" /> : <Phone className="h-7 w-7" />}
+          <div className="space-y-4">
+            <SectionCard className="border-0 bg-muted/20 shadow-none" contentClassName="p-5 sm:p-6">
+              <div className="flex min-w-0 flex-col items-center gap-5 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft text-primary-soft-foreground">
+                  {incomingCall?.callType === "video" ? <Video className="h-6 w-6" /> : <Phone className="h-6 w-6" />}
                 </div>
-                <Avatar className="h-24 w-24 border-4 border-background shadow-sm">
+                <Avatar className="h-20 w-20 shrink-0 border-4 border-background shadow-sm">
                   <AvatarImage src={activeCallerUser?.avatar || undefined} />
                   <AvatarFallback>{getInitial(activeCallerUser)}</AvatarFallback>
                 </Avatar>
-                <div className="space-y-1">
-                  <p className="text-2xl font-semibold">{getDisplayName(activeCallerUser)}</p>
-                  <p className="text-sm text-muted-foreground">{activeCallerUser?.email}</p>
+                <div className="min-w-0 space-y-1">
+                  <p className="truncate text-xl font-semibold text-foreground">{getDisplayName(activeCallerUser)}</p>
+                  <p className="truncate text-sm text-muted-foreground">{activeCallerUser?.email}</p>
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <Badge variant="secondary" className="rounded-full px-3 py-1">
@@ -1851,19 +1895,19 @@ export default function MessagesPage() {
                     Device permissions required
                   </Badge>
                 </div>
-                <p className="max-w-md text-sm text-muted-foreground">
+                <p className="max-w-md break-words text-sm text-muted-foreground">
                   {incomingCall?.callType === "video"
                     ? "Answer to start a live video consultation using this device camera, microphone, and default speaker output."
                     : "Answer to start a live voice consultation using this device microphone and default speaker output."}
                 </p>
               </div>
-            </div>
+            </SectionCard>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Button variant="destructive" onClick={rejectCall} className="h-11">
+              <Button variant="destructive" onClick={rejectCall} className="h-10">
                 <PhoneOff className="mr-2 h-4 w-4" />
                 Decline
               </Button>
-              <Button onClick={acceptCall} className="h-11">
+              <Button onClick={acceptCall} className="h-10">
                 {incomingCall?.callType === "video" ? <Video className="mr-2 h-4 w-4" /> : <Phone className="mr-2 h-4 w-4" />}
                 Accept
               </Button>
@@ -1873,103 +1917,107 @@ export default function MessagesPage() {
       </Dialog>
 
       <Dialog open={!!activeCall} onOpenChange={(open) => !open && endCallCleanup(true)}>
-        <DialogContent className={cn(
-          "overflow-hidden border-border bg-[#0b1220] p-0 text-white",
-          activeCall?.callType === "video" ? "sm:max-w-6xl" : "sm:max-w-2xl"
-        )}>
-          <DialogHeader>
-            <DialogTitle className="sr-only">
+        <DialogContent
+          className={cn(
+            "overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-sm",
+            activeCall?.callType === "video" ? "sm:max-w-6xl" : "sm:max-w-2xl"
+          )}
+        >
+          <DialogHeader className="sr-only">
+            <DialogTitle>
               {activeCall?.callType === "video" ? "Video Call" : "Voice Call"} with {getDisplayName(activeRemoteUser)}
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-0">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-white/5 px-6 py-4">
-              <div>
-                <p className="text-lg font-semibold">{getDisplayName(activeRemoteUser)}</p>
-                <p className="text-sm text-white/70">
+          <div className="flex min-w-0 flex-col">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-muted/20 px-5 py-4">
+              <div className="min-w-0">
+                <p className="truncate text-base font-semibold text-foreground">{getDisplayName(activeRemoteUser)}</p>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">
                   {activeCall?.status === "calling"
                     ? "Waiting for the other participant to answer."
                     : `Connected · ${formatCallDuration(callDurationSeconds)}`}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge className="rounded-full bg-white/10 px-3 py-1 text-white hover:bg-white/10">
+                <Badge variant="secondary" className="rounded-full px-3 py-1">
                   {activeCall?.callType === "video" ? "Camera" : "Voice"}
                 </Badge>
-                <Badge className="rounded-full bg-white/10 px-3 py-1 text-white hover:bg-white/10">
+                <Badge variant="secondary" className="rounded-full px-3 py-1">
                   {isMicrophoneMuted ? "Mic muted" : "Mic live"}
                 </Badge>
-                <Badge className="rounded-full bg-white/10 px-3 py-1 text-white hover:bg-white/10">
+                <Badge variant="outline" className="rounded-full px-3 py-1">
                   <Volume2 className="mr-2 h-3.5 w-3.5" />
                   Default speaker
                 </Badge>
               </div>
             </div>
             {callError && (
-              <div className="mx-6 mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-100">
+              <div className="mx-5 mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
                 {callError}
               </div>
             )}
 
             {activeCall?.callType === "video" ? (
-              <div className="relative aspect-[16/9] bg-[#020617]">
+              <div className="relative aspect-[16/9] min-w-0 bg-slate-950">
                 <video ref={remoteVideoRef} autoPlay playsInline className="h-full w-full object-cover" />
                 {!remoteMediaReady && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#020617]">
-                    <Avatar className="h-24 w-24 border border-white/10">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950 text-white">
+                    <Avatar className="h-20 w-20 border border-white/10">
                       <AvatarImage src={activeRemoteUser?.avatar || undefined} />
                       <AvatarFallback className="bg-white/10 text-2xl text-white">{getInitial(activeRemoteUser)}</AvatarFallback>
                     </Avatar>
-                    <div className="text-center">
-                      <p className="text-lg font-semibold">{getDisplayName(activeRemoteUser)}</p>
-                      <p className="text-sm text-white/60">
+                    <div className="min-w-0 px-4 text-center">
+                      <p className="truncate text-base font-semibold">{getDisplayName(activeRemoteUser)}</p>
+                      <p className="text-xs text-white/60">
                         {activeCall?.status === "calling" ? "Ringing..." : "Waiting for remote video"}
                       </p>
                     </div>
                   </div>
                 )}
-                <div className="absolute right-6 top-6 w-48 overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl">
+                <div className="absolute right-4 top-4 w-36 max-w-[40%] overflow-hidden rounded-xl border border-white/15 bg-black shadow-lg sm:w-48">
                   {isCameraEnabled ? (
-                    <video ref={localVideoRef} autoPlay muted playsInline className="aspect-video w-full object-cover scale-x-[-1]" />
+                    <video ref={localVideoRef} autoPlay muted playsInline className="aspect-video w-full scale-x-[-1] object-cover" />
                   ) : (
-                    <div className="flex aspect-video items-center justify-center bg-slate-900 text-sm text-white/70">
+                    <div className="flex aspect-video items-center justify-center bg-slate-900 text-xs text-white/70">
                       Camera off
                     </div>
                   )}
-                  <div className="flex items-center justify-between bg-black/70 px-3 py-2 text-xs text-white/80">
+                  <div className="flex items-center justify-between bg-black/70 px-3 py-2 text-[11px] text-white/80">
                     <span>You</span>
                     <span>{isMicrophoneMuted ? "Muted" : "Live"}</span>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="relative overflow-hidden px-6 py-10">
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.18),_transparent_40%),radial-gradient(circle_at_bottom,_rgba(16,185,129,0.14),_transparent_35%)]" />
-                <div className="relative rounded-[2rem] border border-white/10 bg-white/5 p-8 text-center backdrop-blur">
-                  <Avatar className="mx-auto h-24 w-24 border border-white/10">
-                    <AvatarImage src={activeRemoteUser?.avatar || undefined} />
-                    <AvatarFallback className="bg-white/10 text-2xl text-white">{getInitial(activeRemoteUser)}</AvatarFallback>
-                  </Avatar>
-                  <p className="mt-5 text-2xl font-semibold">{getDisplayName(activeRemoteUser)}</p>
-                  <p className="mt-2 text-sm text-white/70">
-                    Audio is using this device microphone and default speaker output.
-                  </p>
-                  <p className="mt-4 text-sm text-white/70">
-                    {activeCall?.status === "calling" ? "Calling..." : "Connected"}
-                  </p>
-                  <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-                    <Badge className="rounded-full bg-white/10 px-3 py-1 text-white hover:bg-white/10">
-                      {isMicrophoneMuted ? "Mic muted" : "Mic live"}
-                    </Badge>
-                    <Badge className="rounded-full bg-white/10 px-3 py-1 text-white hover:bg-white/10">
-                      <Volume2 className="mr-2 h-3.5 w-3.5" />
-                      Speaker active
-                    </Badge>
-                  </div>
-                </div>
-                <p className="relative mt-4 text-center text-xs text-white/50">
-                  {activeCall?.status === "calling" ? "Calling..." : "Connected"}
-                </p>
+              <div className="p-5">
+                <Card className="border-border bg-muted/20 shadow-none">
+                  <CardContent className="flex flex-col items-center px-5 py-8 text-center">
+                    <Avatar className="h-20 w-20 border border-border">
+                      <AvatarImage src={activeRemoteUser?.avatar || undefined} />
+                      <AvatarFallback className="bg-primary-soft text-2xl text-primary-soft-foreground">
+                        {getInitial(activeRemoteUser)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <p className="mt-4 truncate text-lg font-semibold text-foreground">
+                      {getDisplayName(activeRemoteUser)}
+                    </p>
+                    <p className="mt-2 max-w-sm break-words text-sm text-muted-foreground">
+                      Audio is using this device microphone and default speaker output.
+                    </p>
+                    <p className="mt-3 font-mono text-xs tabular-nums text-muted-foreground">
+                      {activeCall?.status === "calling" ? "Calling..." : `Connected · ${formatCallDuration(callDurationSeconds)}`}
+                    </p>
+                    <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                      <Badge variant="secondary" className="rounded-full px-3 py-1">
+                        {isMicrophoneMuted ? "Mic muted" : "Mic live"}
+                      </Badge>
+                      <Badge variant="outline" className="rounded-full px-3 py-1">
+                        <Volume2 className="mr-2 h-3.5 w-3.5" />
+                        Speaker active
+                      </Badge>
+                    </div>
+                  </CardContent>
+                </Card>
                 <div className="hidden">
                   <video ref={remoteVideoRef} autoPlay playsInline />
                   <video ref={localVideoRef} autoPlay muted playsInline />
@@ -1977,26 +2025,18 @@ export default function MessagesPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-center gap-3 border-t border-white/10 bg-black/30 px-6 py-4">
-              <Button
-                variant="secondary"
-                onClick={toggleMicrophone}
-                className="h-11 min-w-36 rounded-full border border-white/10 bg-white/10 text-white hover:bg-white/20"
-              >
+            <div className="flex flex-wrap items-center justify-center gap-3 border-t border-border bg-muted/20 px-5 py-4">
+              <Button variant="outline" onClick={toggleMicrophone} className="h-10 min-w-32 rounded-full">
                 {isMicrophoneMuted ? <MicOff className="mr-2 h-4 w-4" /> : <Mic className="mr-2 h-4 w-4" />}
                 {isMicrophoneMuted ? "Unmute" : "Mute"}
               </Button>
               {activeCall?.callType === "video" && (
-                <Button
-                  variant="secondary"
-                  onClick={toggleCamera}
-                  className="h-11 min-w-36 rounded-full border border-white/10 bg-white/10 text-white hover:bg-white/20"
-                >
+                <Button variant="outline" onClick={toggleCamera} className="h-10 min-w-32 rounded-full">
                   {isCameraEnabled ? <Camera className="mr-2 h-4 w-4" /> : <CameraOff className="mr-2 h-4 w-4" />}
                   {isCameraEnabled ? "Stop camera" : "Start camera"}
                 </Button>
               )}
-              <Button variant="destructive" onClick={() => endCallCleanup(true)} className="h-11 min-w-40 rounded-full">
+              <Button variant="destructive" onClick={() => endCallCleanup(true)} className="h-10 min-w-36 rounded-full">
                 {activeCall?.callType === "video" ? <VideoOff className="mr-2 h-4 w-4" /> : <PhoneOff className="mr-2 h-4 w-4" />}
                 End Call
               </Button>

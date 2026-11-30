@@ -38,7 +38,7 @@ export function SectionCard({
       )}
     >
       {(title || actions) && (
-        <div className="flex items-start justify-between gap-4 border-b border-border bg-gradient-to-r from-primary/[0.03] to-transparent px-5 py-4">
+        <div className="flex flex-col gap-3 border-b border-border bg-gradient-to-r from-primary/[0.03] to-transparent px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.12em] text-foreground">
               {leadIcon && <span className="text-muted-foreground">{leadIcon}</span>}
@@ -48,10 +48,10 @@ export function SectionCard({
               <p className="mt-1 text-sm text-muted-foreground">{description}</p>
             )}
           </div>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div>}
         </div>
       )}
-      <div className={cn(!flush && "p-5", contentClassName)}>{children}</div>
+      <div className={cn(!flush && "p-4 sm:p-5", contentClassName)}>{children}</div>
     </div>
   );
 }

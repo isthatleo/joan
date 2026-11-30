@@ -105,16 +105,16 @@ export function KPICard({
   return (
     <div
       className={cn(
-        "rounded-xl border border-border bg-card p-5 shadow-sm transition-shadow hover:shadow-md",
+        "rounded-2xl border border-border bg-gradient-to-t from-primary/[0.03] to-card p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5",
         className
       )}
     >
-      <div className="flex items-start justify-between">
-        <p className="text-sm font-medium text-muted-foreground">{title}</p>
+      <div className="flex items-start justify-between gap-3">
+        <p className="min-w-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{title}</p>
         {Icon && (
           <div
             className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-lg",
+              "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
               TONE_STYLES[resolvedTone]
             )}
           >
@@ -123,7 +123,7 @@ export function KPICard({
         )}
       </div>
 
-      <div className="mt-3 text-2xl font-semibold tracking-tight text-foreground">
+      <div className="mt-3 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
         {value}
       </div>
 

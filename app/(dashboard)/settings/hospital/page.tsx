@@ -18,6 +18,7 @@ import { useTheme } from "next-themes";
 import { CurrencySelect } from "@/components/forms/CurrencySelect";
 import { PhoneNumberInput } from "@/components/forms/PhoneNumberInput";
 import { AddressFields } from "@/components/forms/AddressFields";
+import { Button, PageHeader, SectionCard } from "@/components/ui";
 
 const IntegrationManager = dynamic(
   () => import("@/components/integrations/integration-manager").then((mod) => mod.IntegrationManager),
@@ -389,77 +390,54 @@ export default function HospitalSettingsPage() {
 
   if (loading || !settings) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background to-muted/20">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-3 w-3 animate-pulse rounded-full bg-orange-500" />
-          <p className="text-sm text-muted-foreground">Loading hospital settings...</p>
+      <SectionCard className="mx-auto max-w-3xl">
+        <div className="flex items-center justify-center py-20">
+          <div className="h-3 w-3 animate-pulse rounded-full bg-primary" />
+          <p className="ml-3 text-sm text-muted-foreground">Loading hospital settings...</p>
         </div>
-      </div>
+      </SectionCard>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
-      {/* Hero */}
-      <div className="relative border-b border-border bg-card overflow-hidden">
-        <div
-          className="absolute inset-0 opacity-[0.04] pointer-events-none"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)",
-            backgroundSize: "24px 24px",
-          }}
-        />
-        <div className="relative px-6 py-7 lg:px-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-2">
-              <Building2 className="size-3.5 text-orange-500" />
-              <span>Hospital Administration</span>
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">
-              Hospital Settings & Configuration
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1 max-w-xl">
-              Manage your hospital profile, branding, integrations, compliance, and system preferences. Changes sync across all dashboards.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-5 lg:gap-6">
+      <PageHeader
+        eyebrow="HOSPITAL ADMINISTRATION"
+        title="Hospital Settings & Configuration"
+        subtitle="Manage your hospital profile, branding, integrations, compliance, and system preferences. Changes sync across all dashboards."
+        actions={
+          <>
             {dirty && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600 bg-amber-50 dark:bg-amber-500/10 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-500/20">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-warning/20 bg-warning-soft px-2.5 py-1.5 text-xs font-medium text-warning-soft-foreground">
                 <AlertCircle className="size-3.5" /> Unsaved changes
               </span>
             )}
-            <button
-              onClick={handleSave}
-              disabled={!dirty || saving}
-              className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm transition-colors"
-            >
+            <Button onClick={handleSave} disabled={!dirty || saving} size="lg" className="gap-2">
               <Save className="size-4" />
               {saving ? "Saving…" : "Save changes"}
-            </button>
-          </div>
-        </div>
-      </div>
+            </Button>
+          </>
+        }
+      />
 
-      <div className="px-4 lg:px-10 py-6 grid grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-6">
         {/* Sidebar */}
-        <aside className="col-span-12 lg:col-span-3 xl:col-span-3">
-          <div className="lg:sticky lg:top-4 space-y-4">
-            <div className="relative">
-              <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search settings��"
-                className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl bg-card border border-border focus:outline-none focus:ring-2 focus:ring-orange-500/40"
-              />
-            </div>
+        <aside className="min-w-0">
+          <div className="space-y-4 lg:sticky lg:top-4">
+            <SectionCard className="p-4" contentClassName="p-0">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search settings…"
+                  className="flex h-10 w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </div>
+            </SectionCard>
 
             {Object.entries(grouped).map(([group, items]) => (
-              <div key={group}>
-                <p className="text-[11px] uppercase tracking-wider font-semibold text-muted-foreground px-2 mb-2">
-                  {group}
-                </p>
+              <SectionCard key={group} title={group} contentClassName="p-3">
                 <nav className="space-y-1">
                   {items.map((s) => {
                     const Icon = s.icon;
@@ -468,33 +446,33 @@ export default function HospitalSettingsPage() {
                       <button
                         key={s.id}
                         onClick={() => setActive(s.id)}
-                        className={`w-full group flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all ${
+                        className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${
                           isActive
-                            ? "bg-orange-500/10 text-orange-700 dark:text-orange-400 border border-orange-200/60 dark:border-orange-500/20 shadow-sm"
-                            : "text-foreground hover:bg-muted/60 border border-transparent"
+                            ? "border-primary/20 bg-primary-soft text-foreground shadow-sm"
+                            : "border-transparent text-foreground hover:bg-muted/60"
                         }`}
                       >
                         <span
-                          className={`size-8 grid place-items-center rounded-lg ${
+                          className={`grid size-8 shrink-0 place-items-center rounded-lg ${
                             isActive
-                              ? "bg-orange-500 text-white"
+                              ? "bg-primary text-primary-foreground"
                               : "bg-muted text-muted-foreground group-hover:bg-background"
                           }`}
                         >
                           <Icon className="size-4" />
                         </span>
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-sm font-semibold truncate">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">
                             {s.label}
                           </span>
-                          <span className="block text-[11px] text-muted-foreground truncate">
+                          <span className="block truncate text-[11px] text-muted-foreground">
                             {s.description}
                           </span>
                         </span>
                         <ChevronRight
                           className={`size-4 shrink-0 ${
                             isActive
-                              ? "text-orange-500"
+                              ? "text-primary"
                               : "text-transparent group-hover:text-muted-foreground"
                           }`}
                         />
@@ -502,13 +480,13 @@ export default function HospitalSettingsPage() {
                     );
                   })}
                 </nav>
-              </div>
+              </SectionCard>
             ))}
           </div>
         </aside>
 
         {/* Content */}
-        <main className="col-span-12 lg:col-span-9 xl:col-span-9">
+        <main className="min-w-0">
           <SectionShell def={activeDef}>
             <SectionContent
               id={activeDef.id}
@@ -539,21 +517,19 @@ function SectionShell({
 }) {
   const Icon = def.icon;
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
-      <div className="px-6 py-5 border-b border-border bg-gradient-to-r from-card to-muted/30 flex items-center gap-4">
-        <div className="size-12 grid place-items-center rounded-xl bg-orange-500 text-white shadow-sm">
-          <Icon className="size-5" />
-        </div>
-        <div className="flex-1">
-          <h2 className="text-lg font-bold text-foreground">{def.label}</h2>
-          <p className="text-sm text-muted-foreground">{def.description}</p>
-        </div>
-        <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground bg-muted px-2.5 py-1 rounded-full border border-border">
+    <SectionCard
+      title={def.label}
+      description={def.description}
+      leadIcon={<Icon className="size-4" />}
+      actions={
+        <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
           {def.group}
         </span>
-      </div>
-      <div className="p-6 space-y-6">{children}</div>
-    </div>
+      }
+      contentClassName="space-y-5 p-4 sm:p-5"
+    >
+      {children}
+    </SectionCard>
   );
 }
 
@@ -624,24 +600,9 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-background overflow-hidden">
-      {(title || description || action) && (
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
-          <div>
-            {title && (
-              <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-            )}
-            {description && (
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {description}
-              </p>
-            )}
-          </div>
-          {action}
-        </div>
-      )}
-      <div className="p-5 space-y-4">{children}</div>
-    </div>
+    <SectionCard title={title} description={description} actions={action} contentClassName="space-y-4 p-4 sm:p-5">
+      {children}
+    </SectionCard>
   );
 }
 
@@ -655,12 +616,12 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div>
-      <label className="block text-xs font-semibold text-foreground mb-1.5">
+    <div className="min-w-0">
+      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
         {label}
       </label>
       {children}
-      {hint && <p className="text-[11px] text-muted-foreground mt-1">{hint}</p>}
+      {hint && <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -669,7 +630,7 @@ function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={`w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40 ${
+      className={`flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${
         props.className || ""
       }`}
     />
@@ -682,7 +643,7 @@ function TextArea(
   return (
     <textarea
       {...props}
-      className={`w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40 resize-none ${
+      className={`w-full rounded-md border border-input bg-background px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-none ${
         props.className || ""
       }`}
     />
@@ -693,7 +654,7 @@ function SelectInput(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
       {...props}
-      className={`w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40 ${
+      className={`flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${
         props.className || ""
       }`}
     />
@@ -709,14 +670,15 @@ function Toggle({
 }) {
   return (
     <button
+      type="button"
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-        checked ? "bg-orange-500" : "bg-muted"
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+        checked ? "bg-primary" : "bg-muted"
       }`}
       aria-pressed={checked}
     >
       <span
-        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+        className={`inline-block h-4 w-4 transform rounded-full bg-background shadow-sm transition-transform ${
           checked ? "translate-x-6" : "translate-x-1"
         }`}
       />
@@ -736,19 +698,19 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-2">
-      <div className="flex items-center gap-3 min-w-0">
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-center gap-3">
         {Icon && (
-          <span className="size-9 grid place-items-center rounded-lg bg-muted text-foreground shrink-0">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
             <Icon className="size-4" />
           </span>
         )}
         <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground truncate">
+          <p className="text-sm font-medium text-foreground">
             {title}
           </p>
           {hint && (
-            <p className="text-xs text-muted-foreground truncate">{hint}</p>
+            <p className="text-xs text-muted-foreground">{hint}</p>
           )}
         </div>
       </div>
@@ -1021,8 +983,8 @@ function BrandingSection({
           <div
             className={`border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition ${
               dragOver
-                ? "border-orange-500 bg-orange-50/20"
-                : "border-border hover:border-orange-500/50 hover:bg-orange-50/20"
+                ? "border-primary bg-primary-soft/30"
+                : "border-border hover:border-primary/50 hover:bg-primary-soft/30"
             } ${uploading ? "opacity-50 pointer-events-none" : ""}`}
             onDrop={handleDrop}
             onDragOver={(e) => {
@@ -1199,7 +1161,7 @@ function BrandingSection({
                       },
                     })
                   }
-                  className="accent-orange-500"
+                  className="accent-primary"
                 />
                 Include year
               </label>
@@ -1219,7 +1181,7 @@ function BrandingSection({
                     },
                   })
                 }
-                className="accent-orange-500"
+                className="accent-primary"
               />
               Use custom mixed employee ID pattern
             </label>
@@ -1565,7 +1527,7 @@ function ModulesSection({
         />
       }
     >
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {modules.map((mod) => (
           <label
             key={mod.key}
@@ -1582,7 +1544,7 @@ function ModulesSection({
                   },
                 })
               }
-              className="accent-orange-500 cursor-pointer"
+              className="accent-primary cursor-pointer"
             />
             <div className="min-w-0">
               <p className="text-sm font-medium">{mod.label}</p>
@@ -1763,7 +1725,7 @@ function CommunicationChannelsSection({
               <Smartphone className="size-3" />
               Test SMS
             </button>
-            <button onClick={handleSaveCommunicationConfig} disabled={runningAction !== null} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-50">
+            <button onClick={handleSaveCommunicationConfig} disabled={runningAction !== null} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
               <Save className="size-3" />
               Save Configuration
             </button>
@@ -2087,7 +2049,7 @@ function BillingSection({
       </Card>
 
       <Card title="Payment Methods">
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
           {["cash", "card", "bank_transfer", "mpesa", "insurance"].map((method) => (
             <label
               key={method}
@@ -2108,7 +2070,7 @@ function BillingSection({
                     },
                   })
                 }
-                className="accent-orange-500"
+                className="accent-primary"
               />
               <span className="text-sm font-medium capitalize">
                 {method.replace("_", " ")}
@@ -2573,7 +2535,7 @@ function AuditSection() {
             <button
               onClick={handleExportCSV}
               disabled={exporting || filteredLogs.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground text-xs font-semibold transition"
             >
               <Download className="size-3.5" />
               Export
@@ -2582,7 +2544,7 @@ function AuditSection() {
               onClick={() => setShowFilters(!showFilters)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-semibold text-xs transition ${
                 showFilters
-                  ? "bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-500/30"
+                  ? "bg-primary-soft text-primary border-primary/20"
                   : "border-border text-foreground hover:bg-muted"
               }`}
             >
@@ -2658,14 +2620,14 @@ function AuditSection() {
                     type="date"
                     value={dateRange.start}
                     onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-                    className="flex-1 px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+                    className="flex-1 px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   />
                   <span className="text-muted-foreground">—</span>
                   <input
                     type="date"
                     value={dateRange.end}
                     onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-                    className="flex-1 px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+                    className="flex-1 px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   />
                 </div>
               </Field>
@@ -2686,7 +2648,7 @@ function AuditSection() {
                     end: new Date().toISOString().split("T")[0],
                   });
                 }}
-                className="ml-auto text-xs text-orange-600 hover:text-orange-700 font-medium transition"
+                className="ml-auto text-xs text-primary hover:text-primary/80 font-medium transition"
               >
                 Reset Filters
               </button>
@@ -2697,7 +2659,7 @@ function AuditSection() {
         {/* Table */}
         {loading ? (
           <div className="flex flex-col items-center justify-center py-12">
-            <div className="h-3 w-3 animate-pulse rounded-full bg-orange-500 mb-2" />
+            <div className="h-3 w-3 animate-pulse rounded-full bg-primary mb-2" />
             <p className="text-sm text-muted-foreground">Loading audit logs...</p>
           </div>
         ) : filteredLogs.length === 0 ? (
@@ -2752,7 +2714,7 @@ function AuditSection() {
                       </td>
                       <td className="px-4 py-3 text-foreground">
                         <div className="flex items-center gap-2">
-                          <div className="size-2 rounded-full bg-orange-500" />
+                          <div className="size-2 rounded-full bg-primary" />
                           <span className="truncate">{log.actor}</span>
                         </div>
                       </td>
@@ -2814,7 +2776,7 @@ function AuditSection() {
                           onClick={() => setCurrentPage(pageNum)}
                           className={`px-2.5 py-1.5 rounded-lg text-sm font-medium transition ${
                             currentPage === pageNum
-                              ? "bg-orange-500 text-white"
+                              ? "bg-primary text-primary-foreground"
                               : "border border-border hover:bg-muted"
                           }`}
                         >
@@ -2895,7 +2857,7 @@ function AppearanceSection({
 
   return (
     <Card title="Dashboard Theme" description="Choose how the interface looks">
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {themes.map((t) => {
           const Icon = t.icon;
           const active = theme === t.id;
@@ -2905,13 +2867,13 @@ function AppearanceSection({
               onClick={() => setTheme(t.id)}
               className={`p-4 rounded-xl border text-left transition-all ${
                 active
-                  ? "border-orange-500 bg-orange-500/5 ring-2 ring-orange-500/20"
+                  ? "border-primary bg-primary-soft/40 ring-2 ring-ring/20"
                   : "border-border hover:bg-muted/50"
               }`}
             >
               <Icon
                 className={`size-5 mb-2 ${
-                  active ? "text-orange-500" : "text-muted-foreground"
+                  active ? "text-primary" : "text-muted-foreground"
                 }`}
               />
               <p className="text-sm font-semibold">{t.label}</p>
@@ -3087,7 +3049,7 @@ function DangerZoneSection({ tenantId }: { tenantId?: string }) {
               </p>
 
               <div className="bg-white dark:bg-background rounded-lg p-3 mb-4 border border-border">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 md:grid-cols-4">
                   <div>
                     <p className="text-muted-foreground">Hospital Name</p>
                     <p className="font-semibold text-foreground">
@@ -3927,7 +3889,7 @@ function APIManagementSection({ tenantId }: { tenantId?: string }) {
                 setKeyName("");
                 setShowCreateModal(true);
               }}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold"
             >
               <Plus className="size-3" /> Create Key
             </button>
@@ -3992,7 +3954,7 @@ function APIManagementSection({ tenantId }: { tenantId?: string }) {
           <button
             onClick={handleCreateWebhook}
             disabled={creatingWebhook}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-sm font-semibold"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground text-sm font-semibold"
           >
             <Plus className="size-4" />
             Add Webhook
@@ -4055,7 +4017,7 @@ function APIManagementSection({ tenantId }: { tenantId?: string }) {
                 <button
                   onClick={handleCreateKey}
                   disabled={creating || !keyName.trim()}
-                  className="flex-1 px-3 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold"
+                  className="flex-1 px-3 py-2 rounded-lg bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground text-sm font-semibold"
                 >
                   {creating ? "Creating..." : "Create"}
                 </button>
@@ -4093,7 +4055,7 @@ function APIManagementSection({ tenantId }: { tenantId?: string }) {
               <div className="flex gap-2">
                 <button
                   onClick={() => setShowCreateModal(false)}
-                  className="flex-1 px-3 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                  className="flex-1 px-3 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold"
                 >
                   Done
                 </button>
@@ -4136,7 +4098,7 @@ function SystemMonitorSection() {
     return (
       <Card title="System Monitor" description="Real-time system health metrics">
         <div className="flex items-center justify-center py-12">
-          <div className="h-3 w-3 animate-pulse rounded-full bg-orange-500 mr-2" />
+          <div className="h-3 w-3 animate-pulse rounded-full bg-primary mr-2" />
           <p className="text-sm text-muted-foreground">Loading system metrics...</p>
         </div>
       </Card>
@@ -4228,7 +4190,7 @@ function SystemMonitorSection() {
       <div className="mt-6">
         <button
           onClick={() => window.location.reload()}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold transition-colors"
         >
           <RotateCw className="size-4" />
           Refresh Metrics

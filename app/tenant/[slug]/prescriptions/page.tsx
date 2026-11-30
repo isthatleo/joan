@@ -4,9 +4,15 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   Pill, Calendar, AlertTriangle, CheckCircle2, RefreshCw,
-  Download, MessageSquare, Phone, Search, Filter,
-  Clock, User, Stethoscope, Plus, Eye
+  Download, MessageSquare, Search, Clock
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/PageHeader";
+import { SectionCard } from "@/components/SectionCard";
+import { StatCard } from "@/components/StatCard";
+import { DashboardDefinitionList, DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
 interface Prescription {
   id: string;
@@ -116,16 +122,6 @@ export default function PrescriptionsPage() {
     setFilteredPrescriptions(filtered);
   }, [prescriptions, searchTerm, statusFilter, activeTab]);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "active": return "text-green-600 bg-green-50";
-      case "completed": return "text-gray-600 bg-gray-50";
-      case "discontinued": return "text-red-600 bg-red-50";
-      case "expired": return "text-orange-600 bg-orange-50";
-      default: return "text-gray-600 bg-gray-50";
-    }
-  };
-
   const handleRefillRequest = async (prescriptionId: string) => {
     try {
       const res = await fetch(`/api/tenant/${slug}/patient/prescriptions/${prescriptionId}/refill`, {
@@ -142,11 +138,13 @@ export default function PrescriptionsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <div className="h-2 w-2 animate-pulse rounded-full bg-orange-500" />
-          Loading your prescriptions...
-        </div>
+      <div className="flex min-h-64 items-center justify-center p-4">
+        <SectionCard title="Prescriptions" description="Loading your prescriptions...">
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <div className="h-2 w-2 animate-pulse rounded-full bg-primary" />
+            <span>Loading your prescriptions...</span>
+          </div>
+        </SectionCard>
       </div>
     );
   }
@@ -157,297 +155,217 @@ export default function PrescriptionsPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">
-            Prescriptions
-          </p>
-          <h1 className="text-3xl font-bold text-foreground mt-1">
-            My Prescriptions
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage your medications and refill requests
-          </p>
-        </div>
-        <button
-          onClick={fetchPrescriptions}
-          disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 text-white font-semibold hover:bg-orange-600 disabled:opacity-50 transition-all"
-        >
-          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Prescriptions"
+        title="My Prescriptions"
+        subtitle="Manage your medications and refill requests"
+        actions={
+          <Button variant="outline" size="sm" onClick={fetchPrescriptions} disabled={refreshing}>
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        }
+      />
 
-      {/* Refill Requests Alert */}
       {refillRequests.filter(r => r.status === "ready").length > 0 && (
-        <div className="p-4 rounded-xl border border-green-200 bg-green-50">
-          <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-6 w-6 text-green-600" />
-            <div className="flex-1">
-              <p className="text-green-900 font-semibold">
+        <SectionCard
+          className="border-emerald-500/30 bg-emerald-500/10"
+          actions={<Button size="sm">View Details</Button>}
+        >
+          <div className="flex min-w-0 items-start gap-3">
+            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
+            <div className="min-w-0">
+              <p className="font-semibold text-foreground">
                 {refillRequests.filter(r => r.status === "ready").length} Prescription(s) Ready for Pickup
               </p>
-              <p className="text-green-700 text-sm">
+              <p className="mt-1 text-sm text-muted-foreground">
                 Your requested refills are ready at the pharmacy. Please pick them up within 7 days.
               </p>
             </div>
-            <button className="px-4 py-2 rounded-lg bg-green-600 text-white font-semibold hover:bg-green-700 transition-all">
-              View Details
-            </button>
           </div>
-        </div>
+        </SectionCard>
       )}
 
-      {/* Tab Navigation */}
-      <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${
-              activeTab === tab.id
-                ? "bg-white text-orange-600 shadow-sm"
-                : "text-gray-600 hover:text-gray-900"
-            }`}
+      <SectionCard title="Prescription views" description="Switch between current and completed prescriptions.">
+        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as "current" | "history")}>
+          <TabsList variant="line" className="h-auto w-full justify-start overflow-x-auto sm:w-fit">
+            {tabs.map((tab) => (
+              <TabsTrigger key={tab.id} value={tab.id} className="gap-2 px-4 py-2">
+                {tab.label}
+                <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">{tab.count}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      </SectionCard>
+
+      <SectionCard title="Prescription filters" description="Narrow the list by medication, prescriber, or status.">
+        <div className="grid gap-3 lg:grid-cols-[1fr_220px]">
+          <div className="relative min-w-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Search prescriptions..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <select
+            aria-label="Prescription status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
           >
-            {tab.label}
-            <span className={`px-2 py-0.5 rounded text-xs ${
-              activeTab === tab.id ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-600"
-            }`}>
-              {tab.count}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-col md:flex-row gap-4">
-        <div className="flex-1 relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Search prescriptions..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition-all"
-          />
+            <option value="all">All Status</option>
+            <option value="active">Active</option>
+            <option value="completed">Completed</option>
+            <option value="discontinued">Discontinued</option>
+            <option value="expired">Expired</option>
+          </select>
         </div>
+      </SectionCard>
 
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 rounded-lg border border-gray-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200"
-        >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="completed">Completed</option>
-          <option value="discontinued">Discontinued</option>
-          <option value="expired">Expired</option>
-        </select>
-      </div>
-
-      {/* Prescriptions List */}
-      <div className="space-y-4">
-        {filteredPrescriptions.length === 0 && (
-          <div className="text-center py-12">
-            <Pill className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-            <p className="text-gray-500">No prescriptions found</p>
-            <p className="text-sm text-gray-400 mt-1">
+      {filteredPrescriptions.length === 0 ? (
+        <SectionCard title="No prescriptions found">
+          <div className="py-10 text-center">
+            <Pill className="mx-auto mb-4 h-12 w-12 text-muted-foreground/50" />
+            <p className="font-medium text-muted-foreground">No prescriptions found</p>
+            <p className="mt-1 text-sm text-muted-foreground">
               {activeTab === "current"
                 ? "You don't have any active prescriptions"
                 : "No prescription history found"}
             </p>
           </div>
-        )}
-        {filteredPrescriptions.map((prescription) => (
-          <div key={prescription.id} className="p-6 rounded-2xl border border-gray-200 bg-white hover:shadow-sm transition-all">
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex items-start gap-4">
-                <div className="p-3 rounded-lg bg-orange-50 text-orange-600">
-                  <Pill className="h-6 w-6" />
+        </SectionCard>
+      ) : (
+        <div className="space-y-4">
+          {filteredPrescriptions.map((prescription) => (
+            <SectionCard
+              key={prescription.id}
+              title={`${prescription.medication.name}${prescription.medication.genericName ? ` (${prescription.medication.genericName})` : ""}`}
+              description={`${prescription.medication.strength} · ${prescription.medication.form}`}
+              actions={<DashboardStatusBadge status={prescription.status} />}
+            >
+              <div className="space-y-5">
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <DashboardDefinitionList
+                    items={[
+                      { label: "Strength", value: prescription.medication.strength },
+                      { label: "Form", value: prescription.medication.form },
+                      { label: "Prescriber", value: `${prescription.prescriber.name}${prescription.prescriber.specialty ? ` - ${prescription.prescriber.specialty}` : ""}` },
+                      { label: "Dosage", value: prescription.instructions.dosage },
+                      { label: "Frequency", value: prescription.instructions.frequency },
+                      { label: "Duration", value: prescription.instructions.duration },
+                      { label: "Directions", value: prescription.instructions.directions },
+                    ]}
+                  />
+                  <DashboardDefinitionList
+                    items={[
+                      { label: "Prescribed", value: new Date(prescription.prescribedDate).toLocaleDateString(), mono: true },
+                      { label: "Started", value: new Date(prescription.startDate).toLocaleDateString(), mono: true },
+                      ...(prescription.endDate ? [{ label: "Ends", value: new Date(prescription.endDate).toLocaleDateString(), mono: true }] : []),
+                      { label: "Refills", value: `${prescription.refillsRemaining} of ${prescription.totalRefills} remaining`, mono: true },
+                      { label: "Last updated", value: new Date(prescription.prescribedDate).toLocaleDateString(), mono: true },
+                    ]}
+                  />
                 </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
-                    <h3 className="text-lg font-bold text-gray-900">
-                      {prescription.medication.name}
-                      {prescription.medication.genericName && (
-                        <span className="text-sm font-normal text-gray-600 ml-2">
-                          ({prescription.medication.genericName})
-                        </span>
-                      )}
-                    </h3>
-                    <span className={`text-xs px-2 py-1 rounded font-semibold ${getStatusColor(prescription.status)}`}>
-                      {prescription.status.toUpperCase()}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                    <div>
-                      <p className="text-sm text-gray-600"><strong>Strength:</strong> {prescription.medication.strength}</p>
-                      <p className="text-sm text-gray-600"><strong>Form:</strong> {prescription.medication.form}</p>
-                      <p className="text-sm text-gray-600"><strong>Prescriber:</strong> {prescription.prescriber.name}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-600"><strong>Dosage:</strong> {prescription.instructions.dosage}</p>
-                      <p className="text-sm text-gray-600"><strong>Frequency:</strong> {prescription.instructions.frequency}</p>
-                      <p className="text-sm text-gray-600"><strong>Duration:</strong> {prescription.instructions.duration}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-6 text-sm text-gray-500 mb-3">
-                    <div className="flex items-center gap-1">
-                      <Calendar className="h-4 w-4" />
-                      <span>Prescribed: {new Date(prescription.prescribedDate).toLocaleDateString()}</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Clock className="h-4 w-4" />
-                      <span>Started: {new Date(prescription.startDate).toLocaleDateString()}</span>
-                    </div>
-                    {prescription.endDate && (
-                      <div className="flex items-center gap-1">
-                        <Clock className="h-4 w-4" />
-                        <span>Ends: {new Date(prescription.endDate).toLocaleDateString()}</span>
+
+                {prescription.pharmacy && (
+                  <DashboardDefinitionList
+                    items={[
+                      { label: "Pharmacy", value: prescription.pharmacy.name },
+                      { label: "Phone", value: prescription.pharmacy.phone, mono: true },
+                      { label: "Address", value: prescription.pharmacy.address },
+                    ]}
+                  />
+                )}
+
+                {((prescription.sideEffects?.length ?? 0) > 0 || (prescription.interactions?.length ?? 0) > 0) && (
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    {prescription.sideEffects && prescription.sideEffects.length > 0 && (
+                      <div className="min-w-0 rounded-xl border border-border bg-background/70 p-4">
+                        <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                          <AlertTriangle className="h-4 w-4 text-primary" />
+                          Common Side Effects
+                        </h4>
+                        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                          {prescription.sideEffects.map((effect, index) => (
+                            <li key={index} className="break-words">{effect}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {prescription.interactions && prescription.interactions.length > 0 && (
+                      <div className="min-w-0 rounded-xl border border-border bg-background/70 p-4">
+                        <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                          <AlertTriangle className="h-4 w-4 text-destructive" />
+                          Drug Interactions
+                        </h4>
+                        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                          {prescription.interactions.map((interaction, index) => (
+                            <li key={index} className="break-words">{interaction}</li>
+                          ))}
+                        </ul>
                       </div>
                     )}
                   </div>
-                  <p className="text-sm text-gray-700 mb-3">
-                    <strong>Directions:</strong> {prescription.instructions.directions}
-                  </p>
-                  <div className="flex items-center gap-4 mb-3">
-                    <div className="text-sm">
-                      <span className="font-medium text-gray-900">Refills:</span>
-                      <span className={`ml-2 px-2 py-1 rounded text-xs font-semibold ${prescription.refillsRemaining > 0 ? "text-green-600 bg-green-50" : "text-red-600 bg-red-50"}`}>
-                        {prescription.refillsRemaining} of {prescription.totalRefills} remaining
-                      </span>
-                    </div>
+                )}
+
+                {prescription.notes && (
+                  <div className="min-w-0 rounded-xl border border-border bg-background/70 p-4">
+                    <p className="text-sm font-semibold text-foreground">Notes</p>
+                    <p className="mt-1 break-words text-sm text-muted-foreground">{prescription.notes}</p>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground">Prescribed {new Date(prescription.prescribedDate).toLocaleDateString()}</span>
+                    <Clock className="ml-2 h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground">Started {new Date(prescription.startDate).toLocaleDateString()}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {prescription.status === "active" && prescription.refillsRemaining > 0 && (
+                      <Button onClick={() => handleRefillRequest(prescription.id)}>
+                        Request Refill
+                      </Button>
+                    )}
+                    <Button variant="outline" size="icon" aria-label="Download prescription">
+                      <Download className="h-4 w-4" />
+                    </Button>
+                    <Button variant="outline" size="icon" aria-label="Message about prescription">
+                      <MessageSquare className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
               </div>
-            </div>
-            {prescription.pharmacy && (
-              <div className="pt-4 border-t border-gray-100 mb-4">
-                <h4 className="text-sm font-semibold text-gray-900 mb-2">Pharmacy Information</h4>
-                <div className="flex items-center gap-4 text-sm text-gray-600">
-                  <span>{prescription.pharmacy.name}</span>
-                  <span>{prescription.pharmacy.phone}</span>
-                  <span>{prescription.pharmacy.address}</span>
-                </div>
-              </div>
-            )}
-            {((prescription.sideEffects?.length ?? 0) > 0 || (prescription.interactions?.length ?? 0) > 0) && (
-              <div className="pt-4 border-t border-gray-100 mb-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {prescription.sideEffects && prescription.sideEffects.length > 0 && (
-                    <div>
-                      <h4 className="text-sm font-semibold text-gray-900 mb-2 flex items-center gap-2">
-                        <AlertTriangle className="h-4 w-4 text-orange-500" />
-                        Common Side Effects
-                      </h4>
-                      <ul className="text-sm text-gray-600 space-y-1">
-                        {prescription.sideEffects.map((effect, index) => (
-                          <li key={index} className="flex items-start gap-2">
-                            <span className="text-orange-500 mt-1">•</span>
-                            <span>{effect}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {prescription.interactions && prescription.interactions.length > 0 && (
-                    <div>
-                      <h4 className="text-sm font-semibold text-gray-900 mb-2 flex items-center gap-2">
-                        <AlertTriangle className="h-4 w-4 text-red-500" />
-                        Drug Interactions
-                      </h4>
-                      <ul className="text-sm text-gray-600 space-y-1">
-                        {prescription.interactions.map((interaction, index) => (
-                          <li key={index} className="flex items-start gap-2">
-                            <span className="text-red-500 mt-1">•</span>
-                            <span>{interaction}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-            {prescription.notes && (
-              <div className="pt-4 border-t border-gray-100 mb-4">
-                <h4 className="text-sm font-semibold text-gray-900 mb-2">Notes</h4>
-                <p className="text-sm text-gray-600">{prescription.notes}</p>
-              </div>
-            )}
-            <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
-              <div className="flex items-center gap-4 text-sm text-gray-500">
-                <span>Last updated: {new Date(prescription.prescribedDate).toLocaleDateString()}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                {prescription.status === "active" && prescription.refillsRemaining > 0 && (
-                  <button
-                    onClick={() => handleRefillRequest(prescription.id)}
-                    className="px-4 py-2 rounded-lg bg-blue-500 text-white font-semibold hover:bg-blue-600 transition-all text-sm"
-                  >
-                    Request Refill
-                  </button>
-                )}
-                <button className="p-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 transition-all">
-                  <Download className="h-4 w-4" />
-                </button>
-                <button className="p-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 transition-all">
-                  <MessageSquare className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-
-      {/* Prescription Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-6 rounded-2xl border border-gray-200 bg-white">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-green-50 text-green-600">
-              <Pill className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">Active Prescriptions</p>
-              <p className="text-xl font-bold text-gray-900">
-                {prescriptions.filter(p => p.status === "active").length}
-              </p>
-            </div>
-          </div>
+            </SectionCard>
+          ))}
         </div>
+      )}
 
-        <div className="p-6 rounded-2xl border border-gray-200 bg-white">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
-              <RefreshCw className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">Refills Available</p>
-              <p className="text-xl font-bold text-gray-900">
-                {prescriptions.filter(p => p.refillsRemaining > 0).length}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-6 rounded-2xl border border-gray-200 bg-white">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-orange-50 text-orange-600">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">Pending Refills</p>
-              <p className="text-xl font-bold text-gray-900">
-                {refillRequests.filter(r => r.status === "pending").length}
-              </p>
-            </div>
-          </div>
-        </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <StatCard
+          title="Active Prescriptions"
+          value={prescriptions.filter(p => p.status === "active").length}
+          icon={Pill}
+          tone="success"
+        />
+        <StatCard
+          title="Refills Available"
+          value={prescriptions.filter(p => p.refillsRemaining > 0).length}
+          icon={RefreshCw}
+          tone="info"
+        />
+        <StatCard
+          title="Pending Refills"
+          value={refillRequests.filter(r => r.status === "pending").length}
+          icon={AlertTriangle}
+          tone="warning"
+        />
       </div>
     </div>
   );

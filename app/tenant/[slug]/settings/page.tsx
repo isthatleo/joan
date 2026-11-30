@@ -17,8 +17,9 @@ import { DEFAULT_TENANT_MODULES, normalizeTenantModules } from "@/lib/tenant-mod
 import { batchUpdateHospitalSettings } from "@/lib/hospital-settings-sync";
 import { applyTenantPreferences } from "@/lib/tenant-preferences";
 import { authClient } from "@/lib/auth-client";
+import { Button, Input, SectionCard, StatCard, Switch, Tabs, TabsList, TabsTrigger } from "@/components/ui";
+import { DashboardDefinitionList, DashboardMasthead, DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
-const orange = "#F97316";
 
 type SettingsShape = {
   branding: {
@@ -1812,64 +1813,62 @@ export default function TenantSettingsPage() {
 
   if (loading || !settings) {
     return (
-      <div className="flex items-center justify-center py-24">
-        <Loader2 className="size-6 animate-spin text-orange-500" />
+      <div className="flex min-h-64 items-center justify-center rounded-2xl border border-border bg-card p-8">
+        <Loader2 className="size-6 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 max-w-6xl">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Tenant · {slug}</p>
-          <h1 className="text-3xl font-bold mt-1 flex items-center gap-3">
-            {settings.branding.logoUrl ? (
-              <img src={settings.branding.logoUrl} alt="" className="size-9 rounded-lg object-cover border border-border" />
-            ) : (
-              <div className="size-9 rounded-lg flex items-center justify-center text-white" style={{ backgroundColor: settings.branding.primaryColor || orange }}>
-                <Building2 className="size-5" />
-              </div>
-            )}
-            {tenant?.name || slug}
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">Hospital workspace configuration</p>
-        </div>
-        {dirty && tab !== "audit" && tab !== "danger" && (
-          <button onClick={save} disabled={saving}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold shadow-sm hover:opacity-90 disabled:opacity-50"
-            style={{ backgroundColor: orange }}>
-            {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-            Save changes
-          </button>
-        )}
-      </div>
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-6">
+      <DashboardMasthead
+        eyebrow={`Tenant Â· ${slug}`}
+        title={tenant?.name || slug}
+        description="Hospital workspace configuration"
+        actions={
+          dirty && tab !== "audit" && tab !== "danger" ? (
+            <Button type="button" onClick={save} disabled={saving} size="lg">
+              {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+              Save changes
+            </Button>
+          ) : null
+        }
+      />
 
       {/* Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-6">
+      <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
         {/* Tabs */}
-        <nav className="bg-card border border-border rounded-xl p-2 h-fit lg:sticky lg:top-4">
-          {TABS.map(t => {
-            const Icon = t.icon;
-            const active = tab === t.key;
-            const danger = t.key === "danger";
-            return (
-              <button key={t.key} onClick={() => goToTab(t.key)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                  active
-                    ? danger ? "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400" : "bg-orange-50 text-orange-700 dark:bg-orange-500/10 dark:text-orange-400"
-                    : "text-muted-foreground hover:bg-muted/50"
-                }`}>
-                <Icon className="size-4" />
-                {t.label}
-              </button>
-            );
-          })}
-        </nav>
+        <SectionCard className="h-fit min-w-0 lg:sticky lg:top-4" contentClassName="p-2">
+          <Tabs orientation="vertical" value={tab} className="w-full">
+            <TabsList variant="line" className="h-auto w-full flex-col items-stretch justify-start gap-1 bg-transparent p-0">
+            {TABS.map(t => {
+              const Icon = t.icon;
+              const active = tab === t.key;
+              const danger = t.key === "danger";
+              return (
+                <TabsTrigger
+                  key={t.key}
+                  value={t.key}
+                  onClick={() => goToTab(t.key)}
+                  className={`w-full min-w-0 justify-start gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
+                    active
+                      ? danger
+                        ? "bg-destructive-soft text-destructive-soft-foreground"
+                        : "bg-primary-soft text-primary-soft-foreground"
+                      : "text-muted-foreground hover:bg-muted/50"
+                  }`}
+                >
+                  <Icon className="size-4 shrink-0" />
+                  <span className="min-w-0 truncate">{t.label}</span>
+                </TabsTrigger>
+              );
+            })}
+            </TabsList>
+          </Tabs>
+        </SectionCard>
 
         {/* Content */}
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {tab === "general" && tenant && (
             <Card title="Hospital Information" desc="Read-only core profile (edit via super-admin)">
               <Field label="Hospital name" value={tenant.name} />
@@ -1894,40 +1893,32 @@ export default function TenantSettingsPage() {
                   This section implements enforceable controls and audit evidence aligned to HIPAA safeguards and WHO digital-health guidance. It does not, by itself, constitute legal certification. Legal review, policies, BAAs, staff training, and operational controls still matter.
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Last Score</p>
-                    <p className="mt-1 text-2xl font-semibold">{settings.compliance.lastComplianceScore || 0}%</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Staff Records</p>
-                    <p className="mt-1 text-2xl font-semibold">{complianceOverview.staffCount}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Recent Compliance Events</p>
-                    <p className="mt-1 text-2xl font-semibold">{complianceOverview.recentComplianceEvents}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Next Review</p>
-                    <p className="mt-1 text-sm font-semibold">{settings.compliance.nextComplianceReviewAt ? format(new Date(settings.compliance.nextComplianceReviewAt), "PP") : "Not scheduled"}</p>
-                  </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <StatCard title="Last Score" value={`${settings.compliance.lastComplianceScore || 0}%`} tone="primary" />
+                  <StatCard title="Staff Records" value={complianceOverview.staffCount} tone="primary" />
+                  <StatCard title="Recent Compliance Events" value={complianceOverview.recentComplianceEvents} tone="primary" />
+                  <StatCard
+                    title="Next Review"
+                    value={settings.compliance.nextComplianceReviewAt ? format(new Date(settings.compliance.nextComplianceReviewAt), "PP") : "Not scheduled"}
+                    tone="info"
+                  />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-medium">Hospital Name</label>
-                    <input type="text" value={settings.branding.hospitalName}
+                    <Input type="text" value={settings.branding.hospitalName}
                       onChange={e => update("branding.hospitalName", e.target.value)}
                       placeholder="Enter hospital name"
-                      className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                      className="mt-1.5 h-10" />
                     <p className="text-xs text-muted-foreground mt-1">Display name shown in sidebars and headers</p>
                   </div>
                   <div>
                     <label className="text-sm font-medium">Favicon URL</label>
-                    <input type="url" value={settings.branding.faviconUrl || settings.branding.favicon}
+                    <Input type="url" value={settings.branding.faviconUrl || settings.branding.favicon}
                       onChange={e => updateFavicon(e.target.value)}
                       placeholder="https://... or upload file"
-                      className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                      className="mt-1.5 h-10" />
                     <div className="mt-2 flex flex-wrap gap-2">
                       <input type="file" id="favicon-upload" accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml,image/x-icon,image/vnd.microsoft.icon" className="hidden"
                         onChange={async (e) => {
@@ -1976,9 +1967,9 @@ export default function TenantSettingsPage() {
                     <input type="color" value={settings.branding.primaryColor}
                       onChange={e => update("branding.primaryColor", e.target.value)}
                       className="h-10 w-16 rounded-lg border border-border cursor-pointer" />
-                    <input type="text" value={settings.branding.primaryColor}
+                    <Input type="text" value={settings.branding.primaryColor}
                       onChange={e => update("branding.primaryColor", e.target.value)}
-                      className="flex-1 max-w-xs h-10 px-3 rounded-lg border border-border bg-background text-sm font-mono" />
+                      className="h-10 min-w-0 flex-1 max-w-xs font-mono" />
                     <button
                       type="button"
                       onClick={() => copyText(settings.branding.primaryColor, "Primary color")}
@@ -1993,11 +1984,11 @@ export default function TenantSettingsPage() {
                 <div>
                   <label className="text-sm font-medium">Logo</label>
                   <div className="mt-1.5 space-y-3">
-                    <input type="url" value={settings.branding.logoUrl}
+                    <Input type="url" value={settings.branding.logoUrl}
                       onChange={e => update("branding.logoUrl", e.target.value)}
                       placeholder="https://... or upload file"
-                      className="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
-                    <div className="flex gap-2">
+                      className="h-10 min-w-0" />
+                    <div className="flex flex-wrap gap-2">
                       <input type="file" id="logo-upload" accept="image/*" className="hidden"
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
@@ -2024,7 +2015,7 @@ export default function TenantSettingsPage() {
                             toast.error("Upload failed");
                           }
                         }} />
-                      <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                      <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold"
                         onClick={() => document.getElementById('logo-upload')?.click()}>
                         <Upload className="size-4" /> Upload Logo
                       </button>
@@ -2040,7 +2031,7 @@ export default function TenantSettingsPage() {
                         <img src={settings.branding.logoUrl} alt="logo preview" className="h-12 w-12 object-contain rounded-lg border border-border bg-white" />
                         <div>
                           <p className="text-sm font-medium">Logo Preview</p>
-                          <p className="text-xs text-muted-foreground">SVG, PNG, or JPG • Max 2MB</p>
+                          <p className="text-xs text-muted-foreground">SVG, PNG, or JPG â€¢ Max 2MB</p>
                         </div>
                       </div>
                     </div>
@@ -2048,10 +2039,10 @@ export default function TenantSettingsPage() {
                   <p className="text-xs text-muted-foreground mt-2">Logo appears in sidebars, headers, and reports. Recommended: 256x256px, transparent background</p>
                 </div>
 
-                <div className="rounded-xl border border-border bg-muted/20 p-4">
+                <div className="min-w-0 rounded-xl border border-border bg-muted/20 p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h4 className="text-sm font-semibold text-foreground">Employee ID Automation</h4>
+                      <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Employee ID Automation</h4>
                       <p className="mt-1 text-xs text-muted-foreground">Controls how staff employee IDs are generated during registration and which code format appears on printable ID cards.</p>
                     </div>
                     <Toggle
@@ -2061,13 +2052,13 @@ export default function TenantSettingsPage() {
                       onChange={value => update("branding.employeeIds", { ...settings.branding.employeeIds, enabled: value })}
                     />
                   </div>
-                  <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">Prefix</label>
-                      <input
+                      <Input
                         value={settings.branding.employeeIds.prefix}
                         onChange={event => update("branding.employeeIds", { ...settings.branding.employeeIds, prefix: event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 16) })}
-                        className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm font-mono"
+                        className="mt-1 h-10 font-mono"
                         placeholder="EMP or AS-"
                       />
                     </div>
@@ -2085,12 +2076,12 @@ export default function TenantSettingsPage() {
                     </div>
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">Next number</label>
-                      <input
+                      <Input
                         type="number"
                         min={1}
                         value={settings.branding.employeeIds.nextNumber}
                         onChange={event => update("branding.employeeIds", { ...settings.branding.employeeIds, nextNumber: Math.max(1, Number(event.target.value || 1)) })}
-                        className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+                        className="mt-1 h-10"
                       />
                     </div>
                     <div>
@@ -2127,7 +2118,7 @@ export default function TenantSettingsPage() {
                       </select>
                     </div>
                   </div>
-                  <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm">
+                  <div className="mt-4 flex flex-wrap items-center gap-3 min-w-0 rounded-xl border border-border bg-card px-4 py-3 sm:px-5 text-sm">
                     <span className="text-muted-foreground">Preview</span>
                     <span className="rounded-md bg-muted px-2.5 py-1 font-mono font-semibold">
                       {settings.branding.employeeIds.customPatternEnabled
@@ -2145,18 +2136,18 @@ export default function TenantSettingsPage() {
                         type="checkbox"
                         checked={settings.branding.employeeIds.includeYear}
                         onChange={event => update("branding.employeeIds", { ...settings.branding.employeeIds, includeYear: event.target.checked })}
-                        className="accent-orange-500"
+                        className="accent-primary"
                       />
                       Include year
                     </label>
                   </div>
-                  <div className="mt-4 rounded-lg border border-border bg-background px-4 py-3">
+                  <div className="mt-4 min-w-0 rounded-xl border border-border bg-card px-4 py-3 sm:px-5">
                     <label className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
                       <input
                         type="checkbox"
                         checked={settings.branding.employeeIds.customPatternEnabled}
                         onChange={event => update("branding.employeeIds", { ...settings.branding.employeeIds, customPatternEnabled: event.target.checked })}
-                        className="accent-orange-500"
+                        className="accent-primary"
                       />
                       Use custom mixed employee ID pattern
                     </label>
@@ -2186,7 +2177,7 @@ export default function TenantSettingsPage() {
                       setShowBrandPreview(true);
                       toast.success("Brand preview opened");
                     }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold"
                   >
                     <Eye className="size-4" /> Preview Changes
                   </button>
@@ -2222,21 +2213,17 @@ export default function TenantSettingsPage() {
                   </button>
                 </div>
                 {showBrandPreview && (
-                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="max-h-[90vh] w-full max-w-5xl overflow-auto rounded-xl border border-border bg-background shadow-2xl">
-                      <div className="flex items-center justify-between border-b border-border px-6 py-4">
+                  <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
+                    <div className="max-h-[90vh] w-full max-w-5xl overflow-x-auto overflow-y-auto rounded-2xl border border-border bg-background shadow-2xl">
+                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-4 sm:px-5">
                         <div>
                           <h3 className="text-lg font-semibold">Brand Preview</h3>
                           <p className="text-sm text-muted-foreground">Preview how branding changes appear across the tenant workspace</p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowBrandPreview(false)}
-                          className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted"
-                        >
+                        <Button type="button" variant="outline" size="sm" onClick={() => setShowBrandPreview(false)}>
                           <X className="size-4" />
                           Close
-                        </button>
+                        </Button>
                       </div>
                       <div className="overflow-hidden rounded-b-xl">
                         <div className="px-6 py-5 text-white" style={{ background: `linear-gradient(135deg, ${settings.branding.primaryColor}, ${settings.branding.primaryColor}cc)` }}>
@@ -2250,14 +2237,14 @@ export default function TenantSettingsPage() {
                             ) : null}
                           </div>
                         </div>
-                        <div className="grid grid-cols-1 gap-4 bg-background p-6 md:grid-cols-3">
-                          <div className="rounded-xl border border-border p-4">
+                        <div className="grid grid-cols-1 gap-4 bg-background p-6 sm:grid-cols-2 xl:grid-cols-3">
+                          <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                             <p className="mb-3 text-sm font-semibold">Primary Button</p>
                             <button className="rounded-xl px-4 py-2 text-sm font-semibold text-white" style={{ backgroundColor: settings.branding.primaryColor }}>
                               Confirm Appointment
                             </button>
                           </div>
-                          <div className="rounded-xl border border-border p-4">
+                          <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                             <p className="mb-3 text-sm font-semibold">Sidebar Identity</p>
                             <div className="flex items-center gap-3">
                               {settings.branding.logoUrl ? (
@@ -2271,7 +2258,7 @@ export default function TenantSettingsPage() {
                               </div>
                             </div>
                           </div>
-                          <div className="rounded-xl border border-border p-4">
+                          <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                             <p className="mb-3 text-sm font-semibold">Browser Tab</p>
                             <div className="flex items-center gap-2">
                               {(settings.branding.faviconUrl || settings.branding.favicon) ? (
@@ -2298,20 +2285,20 @@ export default function TenantSettingsPage() {
               onReset={resetModuleStates}
             >
               <div className="space-y-6">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                  <div className="rounded-lg border border-border p-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                     <p className="text-xs font-medium text-muted-foreground">Enabled Modules</p>
                     <p className="mt-2 text-2xl font-bold">
                       {Object.values(settings.modules).filter(Boolean).length}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-border p-4">
+                  <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                     <p className="text-xs font-medium text-muted-foreground">Disabled Modules</p>
                     <p className="mt-2 text-2xl font-bold">
                       {Object.values(settings.modules).filter((value) => !value).length}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-border p-4">
+                  <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                     <p className="text-xs font-medium text-muted-foreground">Default-Enabled</p>
                     <p className="mt-2 text-2xl font-bold">
                       {Object.values(DEFAULT_TENANT_MODULES).filter(Boolean).length}
@@ -2329,7 +2316,7 @@ export default function TenantSettingsPage() {
                       batchUpdateHospitalSettings(tenant?.id || slug, { modules: nextModules });
                       toast.success("All modules enabled");
                     }}
-                    className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
+                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                   >
                     <CheckCircle2 className="size-4" />
                     Enable All
@@ -2384,28 +2371,16 @@ export default function TenantSettingsPage() {
               onReset={() => setSettings({ ...settings, notifications: { ...DEFAULT_SETTINGS.notifications } })}
             >
               <div className="space-y-6">
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Sent Last 24h</p>
-                    <p className="mt-1 text-2xl font-semibold">{notificationOverview.sentLast24h}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Unread</p>
-                    <p className="mt-1 text-2xl font-semibold">{notificationOverview.unreadCount}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Critical Last 7d</p>
-                    <p className="mt-1 text-2xl font-semibold">{notificationOverview.criticalLast7d}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Policy Events 30d</p>
-                    <p className="mt-1 text-2xl font-semibold">{notificationOverview.activityLast30d}</p>
-                  </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <StatCard title="Sent Last 24h" value={notificationOverview.sentLast24h} tone="primary" />
+                  <StatCard title="Unread" value={notificationOverview.unreadCount} tone="primary" />
+                  <StatCard title="Critical Last 7d" value={notificationOverview.criticalLast7d} tone="primary" />
+                  <StatCard title="Policy Events 30d" value={notificationOverview.activityLast30d} tone="primary" />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-4">
-                    <h4 className="text-sm font-semibold text-foreground">Channels</h4>
+                    <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Channels</h4>
                     <Toggle label="Email" desc="Appointment reminders, alerts, daily digests" value={settings.notifications.emailEnabled} onChange={x => update("notifications.emailEnabled", x)} />
                     <Toggle label="SMS" desc="Critical alerts via text message" value={settings.notifications.smsEnabled} onChange={x => update("notifications.smsEnabled", x)} />
                     <Toggle label="Push" desc="In-app and mobile push notifications" value={settings.notifications.pushEnabled} onChange={x => update("notifications.pushEnabled", x)} />
@@ -2419,9 +2394,9 @@ export default function TenantSettingsPage() {
                     </div>
                   </div>
                   <div className="space-y-4">
-                    <h4 className="text-sm font-semibold text-foreground">Quiet Hours</h4>
+                    <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Quiet Hours</h4>
                     <Toggle label="Enable quiet hours" desc="Suppress non-critical outbound notifications during configured hours" value={settings.notifications.quietHoursEnabled} onChange={x => update("notifications.quietHoursEnabled", x)} />
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
                         <label className="text-xs font-medium text-muted-foreground">Start</label>
                         <input type="time" value={settings.notifications.quietHoursStart} onChange={event => update("notifications.quietHoursStart", event.target.value)} className="mt-1 w-full h-9 px-2 rounded-lg border border-border bg-background text-sm" />
@@ -2433,15 +2408,15 @@ export default function TenantSettingsPage() {
                     </div>
                     <p className="text-xs text-muted-foreground">Notifications will be silenced during these hours</p>
                     <div className="flex items-center gap-2">
-                      <input type="checkbox" checked={settings.notifications.allowCriticalDuringQuietHours} onChange={event => update("notifications.allowCriticalDuringQuietHours", event.target.checked)} className="accent-orange-500" />
+                      <input type="checkbox" checked={settings.notifications.allowCriticalDuringQuietHours} onChange={event => update("notifications.allowCriticalDuringQuietHours", event.target.checked)} className="accent-primary" />
                       <span className="text-sm">Allow critical alerts during quiet hours</span>
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Notification Categories</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Notification Categories</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-3">
                       <Toggle label="System alerts" desc="Maintenance and uptime notifications" value={settings.notifications.systemAlerts} onChange={x => update("notifications.systemAlerts", x)} />
                       <Toggle label="Emergency events" desc="Critical clinical alerts" value={settings.notifications.emergencyEvents} onChange={x => update("notifications.emergencyEvents", x)} />
@@ -2455,10 +2430,10 @@ export default function TenantSettingsPage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-border bg-muted/10 px-4 py-4">
+                <div className="min-w-0 rounded-xl border border-border bg-muted/10 px-4 py-4 sm:px-5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h4 className="text-sm font-semibold text-foreground">Recent Activity</h4>
+                      <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Recent Activity</h4>
                       <p className="text-xs text-muted-foreground">Latest tenant notification events and delivery records.</p>
                     </div>
                     <button
@@ -2491,7 +2466,7 @@ export default function TenantSettingsPage() {
                       <p className="text-sm text-muted-foreground">No recent notification activity recorded for this tenant.</p>
                     ) : (
                       notificationOverview.recentEvents.slice(0, 6).map((event) => (
-                        <div key={event.id} className="rounded-lg border border-border bg-background px-3 py-3">
+                        <div key={event.id} className="min-w-0 rounded-xl border border-border bg-card px-3 py-3 sm:px-4">
                           <div className="flex items-center justify-between gap-3">
                             <div>
                               <p className="text-sm font-medium">{event.title}</p>
@@ -2508,7 +2483,7 @@ export default function TenantSettingsPage() {
                   </div>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={async () => {
@@ -2532,7 +2507,7 @@ export default function TenantSettingsPage() {
                         toast.error(error?.message || "Notification test failed");
                       }
                     }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold"
                   >
                     <Bell className="size-4" /> Test Notifications
                   </button>
@@ -2611,30 +2586,18 @@ export default function TenantSettingsPage() {
               onReset={() => setSettings({ ...settings, preferences: { ...DEFAULT_SETTINGS.preferences } })}
             >
               <div className="space-y-6">
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Tenant Users</p>
-                    <p className="mt-1 text-2xl font-semibold">{preferenceOverview.totalUsers}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Language Overrides</p>
-                    <p className="mt-1 text-2xl font-semibold">{preferenceOverview.languageOverrides}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Inheriting Language</p>
-                    <p className="mt-1 text-2xl font-semibold">{preferenceOverview.inheritingLanguage ?? 0}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Tenant Currency</p>
-                    <p className="mt-1 text-2xl font-semibold">{settings.preferences.currency}</p>
-                  </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <StatCard title="Tenant Users" value={preferenceOverview.totalUsers} tone="primary" />
+                  <StatCard title="Language Overrides" value={preferenceOverview.languageOverrides} tone="primary" />
+                  <StatCard title="Inheriting Language" value={preferenceOverview.inheritingLanguage ?? 0} tone="primary" />
+                  <StatCard title="Tenant Currency" value={settings.preferences.currency} tone="primary" />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Select label="Timezone" value={settings.preferences.timezone} options={TIMEZONES.map(t => ({ v: t, l: t }))} onChange={x => update("preferences.timezone", x)} />
                   <Select label="Language" value={settings.preferences.language} options={LANGUAGES} onChange={x => update("preferences.language", x)} />
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                       <div>
                         <label className="text-sm font-medium">Currency</label>
                         <div className="mt-1.5">
@@ -2654,7 +2617,7 @@ export default function TenantSettingsPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                   <Select
                     label="Time Format"
                     value={settings.preferences.timeFormat}
@@ -2673,7 +2636,7 @@ export default function TenantSettingsPage() {
                     ]}
                     onChange={x => update("preferences.weekStartDay", x)}
                   />
-                  <div className="rounded-xl border border-border bg-muted/10 px-4 py-3">
+                  <div className="min-w-0 rounded-xl border border-border bg-muted/10 px-4 py-3 sm:px-5">
                     <p className="text-xs font-medium text-muted-foreground">Language Policy</p>
                     <p className="mt-1 text-sm text-foreground">Tenant language applies to all users except users who explicitly changed language in personal settings.</p>
                     <button
@@ -2695,7 +2658,7 @@ export default function TenantSettingsPage() {
                           toast.error(error?.message || "Failed to clear language overrides");
                         }
                       }}
-                      className="mt-2 text-xs font-semibold text-orange-600 hover:underline"
+                      className="mt-2 text-xs font-semibold text-primary hover:underline"
                     >
                       Clear user language overrides
                     </button>
@@ -2703,8 +2666,8 @@ export default function TenantSettingsPage() {
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Display Preferences</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Display Preferences</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-3">
                       <Toggle label="24-hour time" desc="Use 24-hour clock format" value={settings.preferences.timeFormat === "24h"} onChange={x => update("preferences.timeFormat", x ? "24h" : "12h")} />
                       <Toggle label="Compact mode" desc="Reduce spacing and padding" value={settings.preferences.compactMode} onChange={x => update("preferences.compactMode", x)} />
@@ -2763,7 +2726,7 @@ export default function TenantSettingsPage() {
                         toast.error(error?.message || "Failed to apply tenant preferences");
                       }
                     }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold"
                   >
                     <Globe className="size-4" /> Apply to All Users
                   </button>
@@ -2823,42 +2786,30 @@ export default function TenantSettingsPage() {
               onReset={() => setSettings({ ...settings, workflow: { ...DEFAULT_SETTINGS.workflow } })}
             >
               <div className="space-y-6">
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Enabled Automations</p>
-                    <p className="mt-1 text-2xl font-semibold">{workflowOverview.enabledAutomations}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Disabled Automations</p>
-                    <p className="mt-1 text-2xl font-semibold">{workflowOverview.disabledAutomations}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Custom Workflows</p>
-                    <p className="mt-1 text-2xl font-semibold">{workflowOverview.customWorkflows}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Backup Frequency</p>
-                    <p className="mt-1 text-2xl font-semibold capitalize">{settings.workflow.backupFrequency}</p>
-                  </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <StatCard title="Enabled Automations" value={workflowOverview.enabledAutomations} tone="primary" />
+                  <StatCard title="Disabled Automations" value={workflowOverview.disabledAutomations} tone="primary" />
+                  <StatCard title="Custom Workflows" value={workflowOverview.customWorkflows} tone="primary" />
+                  <StatCard title="Backup Frequency" value={settings.workflow.backupFrequency} tone="primary" />
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Toggle label="Automation master switch" desc="Disable all non-manual tenant workflows at once." value={settings.workflow.automationEnabled} onChange={x => update("workflow.automationEnabled", x)} />
                   <Toggle label="Tenant patient notifications" desc="Allow automated patient-facing notifications from workflow engines." value={settings.workflow.patientNotifications} onChange={x => update("workflow.patientNotifications", x)} />
                   <Toggle label="Tenant staff notifications" desc="Allow automated staff operational notifications from workflow engines." value={settings.workflow.staffNotifications} onChange={x => update("workflow.staffNotifications", x)} />
                   <Toggle label="Prescription alerts" desc="Generate automated prescription alert workflows." value={settings.workflow.prescriptionAlerts} onChange={x => update("workflow.prescriptionAlerts", x)} />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-4">
-                    <h4 className="text-sm font-semibold text-foreground">Appointment Workflows</h4>
+                    <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Appointment Workflows</h4>
                     <Toggle label="Auto-confirm appointments" desc="Automatically confirm bookings within business hours" value={settings.workflow.autoConfirmAppointments} onChange={x => update("workflow.autoConfirmAppointments", x)} />
                     <Toggle label="Reminder notifications" desc="Send automated reminders before appointments" value={settings.workflow.reminderNotifications} onChange={x => update("workflow.reminderNotifications", x)} />
                     <Toggle label="No-show alerts" desc="Notify staff when patients don't show up" value={settings.workflow.noShowAlerts} onChange={x => update("workflow.noShowAlerts", x)} />
                     <Toggle label="Follow-up scheduling" desc="Automatically schedule follow-up appointments" value={settings.workflow.followUpScheduling} onChange={x => update("workflow.followUpScheduling", x)} />
                   </div>
                   <div className="space-y-4">
-                    <h4 className="text-sm font-semibold text-foreground">Lab Workflows</h4>
+                    <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Lab Workflows</h4>
                     <Toggle label="Auto-result notifications" desc="Notify patients when lab results are ready" value={settings.workflow.autoResultNotifications} onChange={x => update("workflow.autoResultNotifications", x)} />
                     <Toggle label="Critical value alerts" desc="Immediate alerts for critical lab values" value={settings.workflow.criticalValueAlerts} onChange={x => update("workflow.criticalValueAlerts", x)} />
                     <Toggle label="Result review queue" desc="Route results through physician review queue" value={settings.workflow.resultReviewQueue} onChange={x => update("workflow.resultReviewQueue", x)} />
@@ -2867,8 +2818,8 @@ export default function TenantSettingsPage() {
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Billing Workflows</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Billing Workflows</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-3">
                       <Toggle label="Auto-generate invoices" desc="Create invoices automatically after visits" value={settings.workflow.autoGenerateInvoices} onChange={x => update("workflow.autoGenerateInvoices", x)} />
                       <Toggle label="Payment reminders" desc="Send automated payment reminders" value={settings.workflow.paymentReminders} onChange={x => update("workflow.paymentReminders", x)} />
@@ -2883,8 +2834,8 @@ export default function TenantSettingsPage() {
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Emergency Protocols</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Emergency Protocols</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-3">
                       <Toggle label="Auto-escalation alerts" desc="Escalate critical cases to senior staff" value={settings.workflow.autoEscalationAlerts} onChange={x => update("workflow.autoEscalationAlerts", x)} />
                       <Toggle label="Emergency team notification" desc="Notify emergency response team" value={settings.workflow.emergencyTeamNotification} onChange={x => update("workflow.emergencyTeamNotification", x)} />
@@ -2898,7 +2849,7 @@ export default function TenantSettingsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Toggle label="Report generation automation" desc="Allow scheduled accountant report jobs to execute automatically." value={settings.workflow.reportGeneration} onChange={x => update("workflow.reportGeneration", x)} />
                   <Toggle label="Billing automation" desc="Enable billing automation policies for automated invoice and account workflows." value={settings.workflow.billingAutomation} onChange={x => update("workflow.billingAutomation", x)} />
                   <Toggle label="Automated backups" desc="Allow scheduled tenant backup jobs to execute." value={settings.workflow.dataBackupEnabled} onChange={x => update("workflow.dataBackupEnabled", x)} />
@@ -2918,7 +2869,7 @@ export default function TenantSettingsPage() {
 
                 {settings.workflow.customWorkflows.length > 0 && (
                   <div>
-                    <h4 className="text-sm font-semibold text-foreground mb-3">Custom Workflow Library</h4>
+                    <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Custom Workflow Library</h4>
                     <div className="space-y-2">
                       {settings.workflow.customWorkflows.map((item) => (
                         <div key={item.id} className="flex flex-col gap-3 rounded-lg border border-border px-3 py-3 text-sm md:flex-row md:items-center md:justify-between">
@@ -2927,7 +2878,7 @@ export default function TenantSettingsPage() {
                             <p className="text-xs text-muted-foreground">{item.createdAt ? format(new Date(item.createdAt), "PPp") : "Recently created"}</p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-full bg-muted px-2 py-1 text-xs capitalize">{item.status}</span>
+                            <DashboardStatusBadge status={item.status} />
                             <button
                               type="button"
                               onClick={async () => {
@@ -3008,7 +2959,7 @@ export default function TenantSettingsPage() {
                   </div>
                 )}
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={async () => {
@@ -3030,7 +2981,7 @@ export default function TenantSettingsPage() {
                         toast.error(error?.message || "Failed to create custom workflow");
                       }
                     }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold"
                   >
                     <GitBranch className="size-4" /> Create Custom Workflow
                   </button>
@@ -3138,28 +3089,19 @@ export default function TenantSettingsPage() {
               onReset={() => setSettings({ ...settings, compliance: { ...DEFAULT_SETTINGS.compliance } })}
             >
               <div className="space-y-6">
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Tenant Staff</p>
-                    <p className="mt-1 text-2xl font-semibold">{complianceOverview.staffCount}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Compliance Events</p>
-                    <p className="mt-1 text-2xl font-semibold">{complianceOverview.recentComplianceEvents}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground">Last Score</p>
-                    <p className="mt-1 text-2xl font-semibold">{settings.compliance.lastComplianceScore || 0}%</p>
-                  </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <StatCard title="Tenant Staff" value={complianceOverview.staffCount} tone="primary" />
+                  <StatCard title="Compliance Events" value={complianceOverview.recentComplianceEvents} tone="primary" />
+                  <StatCard title="Last Score" value={`${settings.compliance.lastComplianceScore || 0}%`} tone="primary" />
                   <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
                     <p className="text-xs font-medium text-muted-foreground">Review Due</p>
                     <p className="mt-1 text-sm font-semibold">{settings.compliance.nextComplianceReviewAt ? format(new Date(settings.compliance.nextComplianceReviewAt), "PP") : "Not scheduled"}</p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-4">
-                    <h4 className="text-sm font-semibold text-foreground">HIPAA & Security Safeguards</h4>
+                    <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">HIPAA & Security Safeguards</h4>
                     <Toggle label="HIPAA program mode" desc="Enable HIPAA-oriented safeguards, evidence, and policy checks." value={settings.compliance.hipaaMode} onChange={x => update("compliance.hipaaMode", x)} />
                     <Toggle label="Audit logging enabled" desc="Log access and control changes related to patient data." value={settings.compliance.auditLoggingEnabled} onChange={x => update("compliance.auditLoggingEnabled", x)} />
                     <Toggle label="Data encryption at rest" desc="Enforce encryption expectations for stored healthcare data." value={settings.compliance.encryptionAtRest} onChange={x => update("compliance.encryptionAtRest", x)} />
@@ -3170,7 +3112,7 @@ export default function TenantSettingsPage() {
                     <Toggle label="Business associate agreement tracking" desc="Track third-party agreement readiness for regulated vendors." value={settings.compliance.businessAssociateAgreementTracking} onChange={x => update("compliance.businessAssociateAgreementTracking", x)} />
                   </div>
                   <div className="space-y-4">
-                    <h4 className="text-sm font-semibold text-foreground">Privacy, WHO, and Cross-Border Controls</h4>
+                    <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Privacy, WHO, and Cross-Border Controls</h4>
                     <Toggle label="GDPR program mode" desc="Enable GDPR-oriented data governance controls where applicable." value={settings.compliance.gdprMode} onChange={x => update("compliance.gdprMode", x)} />
                     <Toggle label="WHO guideline mode" desc="Use WHO-aligned digital-health safety and governance posture." value={settings.compliance.whoGuidelineMode} onChange={x => update("compliance.whoGuidelineMode", x)} />
                     <Toggle label="Data subject rights" desc="Support access, rectification, and related regulated data rights." value={settings.compliance.dataSubjectRights} onChange={x => update("compliance.dataSubjectRights", x)} />
@@ -3184,34 +3126,34 @@ export default function TenantSettingsPage() {
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Data Retention Policies</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Data Retention Policies</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                     <div>
                       <label className="text-sm font-medium">Patient Records (years)</label>
-                      <input type="number" value={settings.compliance.patientRecordsRetentionYears} min="1" max="20" onChange={event => update("compliance.patientRecordsRetentionYears", Number(event.target.value))}
-                        className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                      <Input type="number" value={settings.compliance.patientRecordsRetentionYears} min="1" max="20" onChange={event => update("compliance.patientRecordsRetentionYears", Number(event.target.value))}
+                        className="mt-1.5 h-10" />
                     </div>
                     <div>
                       <label className="text-sm font-medium">Audit Logs (years)</label>
-                      <input type="number" value={settings.compliance.auditLogsRetentionYears} min="1" max="20" onChange={event => update("compliance.auditLogsRetentionYears", Number(event.target.value))}
-                        className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                      <Input type="number" value={settings.compliance.auditLogsRetentionYears} min="1" max="20" onChange={event => update("compliance.auditLogsRetentionYears", Number(event.target.value))}
+                        className="mt-1.5 h-10" />
                     </div>
                     <div>
                       <label className="text-sm font-medium">Billing Records (years)</label>
-                      <input type="number" value={settings.compliance.billingRecordsRetentionYears} min="1" max="20" onChange={event => update("compliance.billingRecordsRetentionYears", Number(event.target.value))}
-                        className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                      <Input type="number" value={settings.compliance.billingRecordsRetentionYears} min="1" max="20" onChange={event => update("compliance.billingRecordsRetentionYears", Number(event.target.value))}
+                        className="mt-1.5 h-10" />
                     </div>
                     <div>
                       <label className="text-sm font-medium">Consent Records (years)</label>
-                      <input type="number" value={settings.compliance.consentRecordsRetentionYears} min="1" max="20" onChange={event => update("compliance.consentRecordsRetentionYears", Number(event.target.value))}
-                        className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                      <Input type="number" value={settings.compliance.consentRecordsRetentionYears} min="1" max="20" onChange={event => update("compliance.consentRecordsRetentionYears", Number(event.target.value))}
+                        className="mt-1.5 h-10" />
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Compliance Reviews</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Compliance Reviews</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="p-4 rounded-lg border border-border">
                       <div className="flex items-center justify-between mb-2">
                         <p className="text-sm font-medium">Last Compliance Review</p>
@@ -3233,7 +3175,7 @@ export default function TenantSettingsPage() {
                         } catch (error: any) {
                           toast.error(error?.message || "Failed to preview compliance report");
                         }
-                      }} className="text-xs font-semibold text-orange-600 hover:underline mt-2">
+                      }} className="text-xs font-semibold text-primary hover:underline mt-2">
                         View Report
                       </button>
                     </div>
@@ -3259,7 +3201,7 @@ export default function TenantSettingsPage() {
                         } catch (error: any) {
                           toast.error(error?.message || "Failed to schedule compliance review");
                         }
-                      }} className="text-xs font-semibold text-orange-600 hover:underline mt-2">
+                      }} className="text-xs font-semibold text-primary hover:underline mt-2">
                         Schedule Now
                       </button>
                     </div>
@@ -3267,8 +3209,8 @@ export default function TenantSettingsPage() {
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Compliance Training</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Compliance Training</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-3">
                       <Toggle label="Annual HIPAA training" desc="Require annual HIPAA compliance training" value={settings.compliance.annualHipaaTraining} onChange={x => update("compliance.annualHipaaTraining", x)} />
                       <Toggle label="GDPR awareness training" desc="Require GDPR compliance training" value={settings.compliance.gdprAwarenessTraining} onChange={x => update("compliance.gdprAwarenessTraining", x)} />
@@ -3282,7 +3224,7 @@ export default function TenantSettingsPage() {
                   </div>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={async () => {
@@ -3310,7 +3252,7 @@ export default function TenantSettingsPage() {
                         toast.error(error?.message || "Compliance check failed");
                       }
                     }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold"
                   >
                     <FileCheck className="size-4" /> Run Compliance Check
                   </button>
@@ -3405,9 +3347,9 @@ export default function TenantSettingsPage() {
               onReset={() => setSettings({ ...settings, billing: { ...DEFAULT_SETTINGS.billing } })}
             >
               <div className="space-y-6">
-                  <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/20 p-4 md:flex-row md:items-center md:justify-between">
+                  <div className="flex flex-col gap-3 min-w-0 rounded-xl border border-border bg-muted/20 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
                     <div>
-                      <h4 className="text-sm font-semibold text-foreground">Billing Control Center</h4>
+                      <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Billing Control Center</h4>
                       <p className="mt-1 text-xs text-muted-foreground">Tenant billing policy, payment gateway readiness, collections, claims, and statement controls.</p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -3426,7 +3368,7 @@ export default function TenantSettingsPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                     <div className="p-4 rounded-lg border border-border">
                       <p className="text-xs font-medium text-muted-foreground">Collected This Period</p>
                       <p className="mt-2 text-2xl font-bold">${Number(billingOverview.revenue.total || 0).toLocaleString()}</p>
@@ -3444,7 +3386,7 @@ export default function TenantSettingsPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                     <div className="p-4 rounded-lg border border-border">
                       <p className="text-xs font-medium text-muted-foreground">Invoices Issued</p>
                       <p className="mt-2 text-2xl font-bold">{Number(billingOverview.revenue.invoiceCount || 0)}</p>
@@ -3462,9 +3404,9 @@ export default function TenantSettingsPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <div className="rounded-lg border border-border p-4">
-                      <h4 className="text-sm font-semibold text-foreground">Payment Method Breakdown</h4>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
+                      <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Payment Method Breakdown</h4>
                       <div className="mt-3 space-y-2">
                         {billingOverview.paymentMethods.length > 0 ? billingOverview.paymentMethods.map((method) => (
                           <div key={method.method || "unknown"} className="flex items-center justify-between rounded-lg bg-muted/30 px-3 py-2 text-sm">
@@ -3476,9 +3418,9 @@ export default function TenantSettingsPage() {
                         )}
                       </div>
                     </div>
-                    <div className="rounded-lg border border-border p-4">
-                      <h4 className="text-sm font-semibold text-foreground">Receivables Aging</h4>
-                      <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                    <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
+                      <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Receivables Aging</h4>
+                      <div className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
                         {Object.entries(((billingOverview.summary as any)?.agingBuckets || { current: 0, days31To60: 0, days61To90: 0, days90Plus: 0 })).map(([label, value]) => (
                           <div key={label} className="rounded-lg bg-muted/30 px-3 py-2">
                             <p className="text-xs text-muted-foreground">{label === "days31To60" ? "31-60 days" : label === "days61To90" ? "61-90 days" : label === "days90Plus" ? "90+ days" : "0-30 days"}</p>
@@ -3489,16 +3431,16 @@ export default function TenantSettingsPage() {
                     </div>
                   </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-4">
-                    <h4 className="text-sm font-semibold text-foreground">Payment Methods</h4>
+                    <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Payment Methods</h4>
                     <Toggle label="Credit card payments" desc="Accept credit/debit card payments" value={settings.billing.paymentMethods.creditCard} onChange={x => update("billing.paymentMethods", { ...settings.billing.paymentMethods, creditCard: x })} />
                     <Toggle label="Bank transfers" desc="Accept ACH/bank transfer payments" value={settings.billing.paymentMethods.bankTransfer} onChange={x => update("billing.paymentMethods", { ...settings.billing.paymentMethods, bankTransfer: x })} />
                     <Toggle label="Cash payments" desc="Accept cash payments at reception" value={settings.billing.paymentMethods.cash} onChange={x => update("billing.paymentMethods", { ...settings.billing.paymentMethods, cash: x })} />
                     <Toggle label="Insurance payments" desc="Process insurance claims and payments" value={settings.billing.paymentMethods.insurance} onChange={x => update("billing.paymentMethods", { ...settings.billing.paymentMethods, insurance: x })} />
                   </div>
                   <div className="space-y-4">
-                    <h4 className="text-sm font-semibold text-foreground">Billing Preferences</h4>
+                    <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Billing Preferences</h4>
                     <Toggle label="Auto-generate invoice numbers" desc="Automatically assign unique invoice numbers" value={settings.billing.billingPreferences.autoInvoiceNumbers} onChange={x => update("billing.billingPreferences", { ...settings.billing.billingPreferences, autoInvoiceNumbers: x })} />
                     <Toggle label="Tax calculations" desc="Automatically calculate and apply taxes" value={settings.billing.billingPreferences.taxCalculations} onChange={x => update("billing.billingPreferences", { ...settings.billing.billingPreferences, taxCalculations: x })} />
                     <Toggle label="Discount codes" desc="Support promotional discount codes" value={settings.billing.billingPreferences.discountCodes} onChange={x => update("billing.billingPreferences", { ...settings.billing.billingPreferences, discountCodes: x })} />
@@ -3507,8 +3449,8 @@ export default function TenantSettingsPage() {
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Insurance Integration</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Insurance Integration</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-3">
                       <Toggle label="Real-time eligibility checking" desc="Check insurance eligibility before services" value={settings.billing.insuranceIntegration.realTimeEligibility} onChange={x => update("billing.insuranceIntegration", { ...settings.billing.insuranceIntegration, realTimeEligibility: x })} />
                       <Toggle label="Automated claims submission" desc="Auto-submit claims to insurance providers" value={settings.billing.insuranceIntegration.autoClaimsSubmission} onChange={x => update("billing.insuranceIntegration", { ...settings.billing.insuranceIntegration, autoClaimsSubmission: x })} />
@@ -3523,19 +3465,19 @@ export default function TenantSettingsPage() {
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Financial Policies</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Financial Policies</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                     <div>
                       <label className="text-sm font-medium">Late Payment Fee (%)</label>
-                      <input type="number" value={settings.billing.financialPolicies.lateFeePercent} min="0" max="10" step="0.1"
+                      <Input type="number" value={settings.billing.financialPolicies.lateFeePercent} min="0" max="10" step="0.1"
                         onChange={e => update("billing.financialPolicies", { ...settings.billing.financialPolicies, lateFeePercent: Number(e.target.value) })}
-                        className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                        className="mt-1.5 h-10" />
                     </div>
                     <div>
                       <label className="text-sm font-medium">Grace Period (days)</label>
-                      <input type="number" value={settings.billing.financialPolicies.gracePeriodDays} min="0" max="90"
+                      <Input type="number" value={settings.billing.financialPolicies.gracePeriodDays} min="0" max="90"
                         onChange={e => update("billing.financialPolicies", { ...settings.billing.financialPolicies, gracePeriodDays: Number(e.target.value) })}
-                        className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                        className="mt-1.5 h-10" />
                     </div>
                     <div>
                       <label className="text-sm font-medium">Statement Frequency</label>
@@ -3550,8 +3492,8 @@ export default function TenantSettingsPage() {
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Financial Reporting</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Financial Reporting</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="p-4 rounded-lg border border-border">
                       <div className="flex items-center justify-between mb-2">
                         <p className="text-sm font-medium">Monthly Revenue</p>
@@ -3562,7 +3504,7 @@ export default function TenantSettingsPage() {
                     <div className="p-4 rounded-lg border border-border">
                       <div className="flex items-center justify-between mb-2">
                         <p className="text-sm font-medium">Outstanding Balance</p>
-                        <span className="text-lg font-bold text-orange-600">${Number(billingOverview.revenue.outstanding || 0).toLocaleString()}</span>
+                        <span className="text-lg font-bold text-primary">${Number(billingOverview.revenue.outstanding || 0).toLocaleString()}</span>
                       </div>
                       <p className="text-xs text-muted-foreground">{Number(billingOverview.revenue.outstandingPercentage || 0).toFixed(2)}% of total billed</p>
                     </div>
@@ -3570,10 +3512,10 @@ export default function TenantSettingsPage() {
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Connected Payment Processors</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Connected Payment Processors</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {Object.entries(billingOverview.processors || {}).map(([name, processor]: any) => (
-                      <div key={name} className="rounded-lg border border-border px-4 py-3">
+                      <div key={name} className="min-w-0 rounded-xl border border-border px-4 py-3 sm:px-5">
                         <div className="flex items-center justify-between gap-3">
                           <div>
                             <p className="text-sm font-medium capitalize">{name}</p>
@@ -3588,14 +3530,14 @@ export default function TenantSettingsPage() {
                   </div>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       goToTab("communications");
                       toast.success("Open the communications section to configure payment gateway credentials");
                     }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold"
                   >
                     <CreditCard className="size-4" /> Configure Payment Gateway
                   </button>
@@ -3709,26 +3651,26 @@ export default function TenantSettingsPage() {
           {tab === "audit" && (
             <Card title="Audit Log" desc="Provisioning history, control evidence, and configuration changes" onReset={() => setSettings({ ...settings, audit: { ...DEFAULT_SETTINGS.audit } })}>
               <div className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                  <div className="rounded-lg border border-border p-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                     <p className="text-xs font-medium text-muted-foreground">Recent Audit Events</p>
                     <p className="mt-2 text-2xl font-bold">{auditOverview.recentAuditEvents}</p>
                   </div>
-                  <div className="rounded-lg border border-border p-4">
+                  <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                     <p className="text-xs font-medium text-muted-foreground">Provisioning Events</p>
                     <p className="mt-2 text-2xl font-bold">{auditOverview.recentProvisioningEvents}</p>
                   </div>
-                  <div className="rounded-lg border border-border p-4">
+                  <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                     <p className="text-xs font-medium text-muted-foreground">Retention Days</p>
                     <p className="mt-2 text-2xl font-bold">{settings.audit.retentionDays}</p>
                   </div>
-                  <div className="rounded-lg border border-border p-4">
+                  <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                     <p className="text-xs font-medium text-muted-foreground">Visible Events</p>
                     <p className="mt-2 text-2xl font-bold">{auditTotal}</p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-3">
                     <Toggle label="Log authentication events" desc="Track sign-in and identity events." value={settings.audit.logAuthentication} onChange={x => update("audit.logAuthentication", x)} />
                     <Toggle label="Log clinical actions" desc="Track sensitive clinical actions." value={settings.audit.logClinicalActions} onChange={x => update("audit.logClinicalActions", x)} />
@@ -3740,8 +3682,8 @@ export default function TenantSettingsPage() {
                     <Toggle label="Immutable snapshots" desc="Retain immutable exported audit evidence." value={settings.audit.immutableSnapshots} onChange={x => update("audit.immutableSnapshots", x)} />
                     <div>
                       <label className="text-sm font-medium">Retention Days</label>
-                      <input type="number" value={settings.audit.retentionDays} min="30" max="3650" onChange={(e) => update("audit.retentionDays", Number(e.target.value))}
-                        className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                      <Input type="number" value={settings.audit.retentionDays} min="30" max="3650" onChange={(e) => update("audit.retentionDays", Number(e.target.value))}
+                        className="mt-1.5 h-10" />
                     </div>
                     <div>
                       <label className="text-sm font-medium">Default Export Format</label>
@@ -3763,7 +3705,7 @@ export default function TenantSettingsPage() {
                     } catch (error: any) {
                       toast.error(error?.message || "Failed to save audit settings");
                     }
-                  }} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600">
+                  }} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
                     <Save className="size-4" /> Save Section
                   </button>
                   <button type="button" onClick={async () => {
@@ -3834,7 +3776,7 @@ export default function TenantSettingsPage() {
                     placeholder="Search action, stage, error..."
                     value={auditQuery}
                     onChange={(e) => setAuditQuery(e.target.value)}
-                    className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 sm:min-w-[200px]"
                   />
                   <select
                     value={auditKind}
@@ -3867,7 +3809,7 @@ export default function TenantSettingsPage() {
                 </div>
 
                 {eventsLoading ? (
-                  <div className="py-10 text-center"><Loader2 className="size-5 animate-spin text-orange-500 mx-auto" /></div>
+                  <div className="py-10 text-center"><Loader2 className="size-5 animate-spin text-primary mx-auto" /></div>
                 ) : events.length === 0 ? (
                   <p className="text-sm text-muted-foreground py-6 text-center">No audit events match these filters.</p>
                 ) : (
@@ -3879,7 +3821,7 @@ export default function TenantSettingsPage() {
                       <p className="text-xs text-muted-foreground">
                         Page {auditPage} of {auditTotalPages} - {auditTotal} event{auditTotal === 1 ? "" : "s"}
                       </p>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <button
                           onClick={() => setAuditPage(p => Math.max(1, p - 1))}
                           disabled={auditPage <= 1}
@@ -3903,22 +3845,22 @@ export default function TenantSettingsPage() {
           )}
           {tab === "danger" && (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="rounded-lg border border-border p-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                   <p className="text-xs font-medium text-muted-foreground">Tenant Status</p>
                   <p className="mt-2 text-2xl font-bold">{dangerState?.tenant?.isActive ? "Active" : "Inactive"}</p>
                 </div>
-                <div className="rounded-lg border border-border p-4">
+                <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                   <p className="text-xs font-medium text-muted-foreground">Provisioning State</p>
                   <p className="mt-2 text-2xl font-bold capitalize">{dangerState?.tenant?.provisioningStatus || "unknown"}</p>
                 </div>
-                <div className="rounded-lg border border-border p-4">
+                <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                   <p className="text-xs font-medium text-muted-foreground">Restore Authority</p>
                   <p className="mt-2 text-2xl font-bold">{dangerState?.restoreAuthority === "super_admin" ? "Super Admin" : "Restricted"}</p>
                 </div>
               </div>
 
-              <div className="rounded-lg border border-border p-4">
+              <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                 <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                   <div>
                     <h3 className="text-sm font-semibold text-foreground">Archive Safeguards</h3>
@@ -4001,7 +3943,7 @@ export default function TenantSettingsPage() {
                 </button>
               </div>
 
-              <div className="rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50/50 dark:bg-red-500/5 p-5">
+              <div className="min-w-0 rounded-2xl border border-red-200 dark:border-red-500/30 bg-red-50/50 dark:bg-red-500/5 p-4 sm:p-5">
                 <div className="flex items-start gap-3">
                   <AlertTriangle className="size-5 text-red-600 mt-0.5 shrink-0" />
                   <div className="flex-1">
@@ -4020,7 +3962,7 @@ export default function TenantSettingsPage() {
                       <label className="text-sm font-medium block">
                         Type the tenant slug <code className="px-1.5 py-0.5 rounded bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-400 font-mono text-xs">{slug}</code> to confirm
                       </label>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <input type="text" value={confirmText} onChange={e => setConfirmText(e.target.value)}
                           placeholder={slug}
                           className="flex-1 max-w-sm h-10 px-3 rounded-lg border border-border bg-background text-sm font-mono" />
@@ -4045,20 +3987,20 @@ export default function TenantSettingsPage() {
                onReset={() => setSettings({ ...settings, communications: { ...DEFAULT_SETTINGS.communications } })}
              >
                <div className="space-y-6">
-                 <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                   <div className="rounded-lg border border-border p-4">
+                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                   <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                      <p className="text-xs font-medium text-muted-foreground">Configured Providers</p>
                      <p className="mt-2 text-2xl font-bold">{integrations.length}</p>
                    </div>
-                   <div className="rounded-lg border border-border p-4">
+                   <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                      <p className="text-xs font-medium text-muted-foreground">Active Providers</p>
                      <p className="mt-2 text-2xl font-bold">{integrations.filter((item) => item.isActive).length}</p>
                    </div>
-                   <div className="rounded-lg border border-border p-4">
+                   <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                      <p className="text-xs font-medium text-muted-foreground">Custom Integrations</p>
                      <p className="mt-2 text-2xl font-bold">{customIntegrations.length}</p>
                    </div>
-                   <div className="rounded-lg border border-border p-4">
+                   <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                      <p className="text-xs font-medium text-muted-foreground">Routing Policy</p>
                      <p className="mt-2 text-sm font-semibold capitalize">{settings.communications.defaultChannel || "in_app"} {"->"} {settings.communications.fallbackChannel || "email"}</p>
                    </div>
@@ -4067,7 +4009,7 @@ export default function TenantSettingsPage() {
                  <div className="rounded-xl border border-border bg-muted/10 p-4">
                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                      <div>
-                       <h4 className="text-sm font-semibold text-foreground">Delivery Routing Policy</h4>
+                       <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Delivery Routing Policy</h4>
                        <p className="mt-1 text-xs text-muted-foreground">Controls how tenant messages, alerts, reminders, and workflow notifications choose primary and fallback channels.</p>
                      </div>
                      <button
@@ -4080,7 +4022,7 @@ export default function TenantSettingsPage() {
                        Save Communication Policy
                      </button>
                    </div>
-                   <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+                   <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                      <Select
                        label="Default Channel"
                        value={settings.communications.defaultChannel}
@@ -4107,12 +4049,12 @@ export default function TenantSettingsPage() {
                      />
                      <div>
                        <label className="text-sm font-medium">Outbound Webhook URL</label>
-                       <input
+                       <Input
                          type="url"
                          value={settings.communications.webhookUrl || ""}
                          onChange={(event) => update("communications.webhookUrl", event.target.value)}
                          placeholder="https://example.com/webhooks/tenant-events"
-                         className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm"
+                         className="mt-1.5 h-10"
                        />
                      </div>
                    </div>
@@ -4131,7 +4073,7 @@ export default function TenantSettingsPage() {
                              type="checkbox"
                              checked={(settings.communications.allowedChannels || []).includes(channel)}
                              onChange={(event) => toggleCommunicationChannel(channel, event.target.checked)}
-                             className="accent-orange-500"
+                             className="accent-primary"
                            />
                            {label}
                          </label>
@@ -4142,8 +4084,8 @@ export default function TenantSettingsPage() {
 
                  {/* Email Providers */}
                  <div className="space-y-4">
-                   <h4 className="text-sm font-semibold text-foreground">Email Providers</h4>
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Email Providers</h4>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                      <IntegrationCard
                        name="Resend"
                        desc="Transactional email delivery"
@@ -4199,8 +4141,8 @@ export default function TenantSettingsPage() {
 
                  {/* SMS Integrations */}
                  <div className="space-y-4">
-                   <h4 className="text-sm font-semibold text-foreground">SMS Service Providers</h4>
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">SMS Service Providers</h4>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                      <IntegrationCard
                        name="Twilio"
                        desc="SMS & voice communications"
@@ -4261,8 +4203,8 @@ export default function TenantSettingsPage() {
 
                  {/* Payment Integrations */}
                  <div className="space-y-4">
-                   <h4 className="text-sm font-semibold text-foreground">Payment Processors</h4>
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Payment Processors</h4>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                      <IntegrationCard
                        name="Stripe"
                        desc="Payment processing & billing"
@@ -4323,8 +4265,8 @@ export default function TenantSettingsPage() {
 
                  {/* Storage & Cloud Integrations */}
                  <div className="space-y-4">
-                   <h4 className="text-sm font-semibold text-foreground">Storage & Cloud Services</h4>
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Storage & Cloud Services</h4>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                      <IntegrationCard
                        name="AWS S3"
                        desc="File storage and backups"
@@ -4386,8 +4328,8 @@ export default function TenantSettingsPage() {
 
                  {/* Analytics & Monitoring */}
                  <div className="space-y-4">
-                   <h4 className="text-sm font-semibold text-foreground">Analytics & Monitoring</h4>
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Analytics & Monitoring</h4>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                      <IntegrationCard
                        name="Google Analytics"
                        desc="Usage tracking and insights"
@@ -4445,8 +4387,8 @@ export default function TenantSettingsPage() {
 
                  {/* Communication Tools */}
                  <div className="space-y-4">
-                   <h4 className="text-sm font-semibold text-foreground">Communication & Collaboration</h4>
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Communication & Collaboration</h4>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                      <IntegrationCard
                        name="Slack"
                        desc="Team notifications & alerts"
@@ -4507,7 +4449,7 @@ export default function TenantSettingsPage() {
                  <div className="rounded-xl border border-border bg-muted/10 p-4">
                    <div className="flex items-start justify-between gap-3">
                      <div>
-                       <h4 className="text-sm font-semibold text-foreground">Custom Tenant Integrations</h4>
+                       <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Custom Tenant Integrations</h4>
                        <p className="mt-1 text-xs text-muted-foreground">Tenant-specific endpoints used for internal systems such as PACS, HRIS, PBX, or local middleware.</p>
                      </div>
                      <button
@@ -4524,7 +4466,7 @@ export default function TenantSettingsPage() {
                        <p className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">No custom communication integrations have been added for this tenant.</p>
                      ) : (
                        customIntegrations.map((integration) => (
-                         <div key={integration.id} className="flex flex-col gap-3 rounded-lg border border-border bg-background px-3 py-3 md:flex-row md:items-center md:justify-between">
+                         <div key={integration.id} className="flex flex-col gap-3 min-w-0 rounded-xl border border-border bg-card px-3 py-3 sm:px-4 md:flex-row md:items-center md:justify-between">
                            <div className="min-w-0">
                              <p className="text-sm font-semibold">{integration.name}</p>
                              <p className="truncate text-xs text-muted-foreground">{integration.endpoint}</p>
@@ -4609,7 +4551,7 @@ export default function TenantSettingsPage() {
                          toast.error(error?.message || "Failed to test integrations");
                        }
                      }}
-                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold">
+                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold">
                      <RefreshCw className="size-4" /> Test All Integrations
                    </button>
                    <button
@@ -4704,9 +4646,9 @@ export default function TenantSettingsPage() {
                onReset={() => {}}
             >
               <div className="space-y-6">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between rounded-lg border border-border bg-muted/20 p-4">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between min-w-0 rounded-xl border border-border bg-muted/20 p-4 sm:p-5">
                   <div>
-                    <h4 className="text-sm font-semibold text-foreground">Integration Operations</h4>
+                    <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Integration Operations</h4>
                     <p className="text-xs text-muted-foreground mt-1">
                       Refresh runtime status, verify dispatch adapters, and export the tenant integration console.
                     </p>
@@ -4766,14 +4708,14 @@ export default function TenantSettingsPage() {
                   </div>
                 </div>
 
-                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                    <div className="p-4 rounded-lg border border-border">
                      <div className="flex items-start justify-between mb-3">
                        <div>
-                         <h4 className="text-sm font-semibold">Connected Services</h4>
+                         <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Connected Services</h4>
                          <p className="text-xs text-muted-foreground mt-1">Configured tenant providers</p>
                        </div>
-                       <span className="text-2xl font-bold text-orange-600">{integrationOverview.connectedServices}</span>
+                       <span className="text-2xl font-bold text-primary">{integrationOverview.connectedServices}</span>
                      </div>
                      <button
                        type="button"
@@ -4782,7 +4724,7 @@ export default function TenantSettingsPage() {
                          "Provider configurations currently stored for this tenant.",
                          integrations.map((item) => `${item.provider} - ${item.status}${item.isActive ? " - active" : " - disabled"}`)
                        )}
-                       className="text-xs text-orange-600 hover:underline font-semibold"
+                       className="text-xs text-primary hover:underline font-semibold"
                      >
                        View All
                      </button>
@@ -4791,7 +4733,7 @@ export default function TenantSettingsPage() {
                    <div className="p-4 rounded-lg border border-border">
                      <div className="flex items-start justify-between mb-3">
                        <div>
-                         <h4 className="text-sm font-semibold">Active Webhooks</h4>
+                         <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Active Webhooks</h4>
                          <p className="text-xs text-muted-foreground mt-1">Live outbound event endpoints</p>
                        </div>
                        <span className="text-2xl font-bold text-emerald-600">{integrationOverview.activeWebhooks}</span>
@@ -4804,7 +4746,7 @@ export default function TenantSettingsPage() {
                    <div className="p-4 rounded-lg border border-border">
                      <div className="flex items-start justify-between mb-3">
                        <div>
-                         <h4 className="text-sm font-semibold">Active API Keys</h4>
+                         <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Active API Keys</h4>
                          <p className="text-xs text-muted-foreground mt-1">Tenant programmatic access keys</p>
                        </div>
                        <span className="text-2xl font-bold text-blue-600">{integrationOverview.activeApiKeys}</span>
@@ -4817,7 +4759,7 @@ export default function TenantSettingsPage() {
                    <div className="p-4 rounded-lg border border-border">
                      <div className="flex items-start justify-between mb-3">
                        <div>
-                         <h4 className="text-sm font-semibold">Integration Events</h4>
+                         <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Integration Events</h4>
                          <p className="text-xs text-muted-foreground mt-1">Audit-backed activity this month</p>
                        </div>
                        <span className="text-2xl font-bold text-purple-600">{integrationOverview.eventsThisMonth}</span>
@@ -4834,7 +4776,7 @@ export default function TenantSettingsPage() {
 
                  <div>
                    <div className="flex items-center justify-between mb-3 gap-3">
-                     <h4 className="text-sm font-semibold text-foreground">Provider Registry</h4>
+                     <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Provider Registry</h4>
                      {integrationsLoading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
                    </div>
                    <div className="space-y-3">
@@ -4849,9 +4791,7 @@ export default function TenantSettingsPage() {
                              <div className="space-y-1">
                                <div className="flex items-center gap-2 flex-wrap">
                                  <p className="text-sm font-medium capitalize">{integration.provider.replace(/[-_]/g, " ")}</p>
-                                 <span className={`text-[11px] px-2 py-1 rounded-full ${integration.status === "active" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400" : integration.status === "error" ? "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400" : "bg-yellow-50 text-yellow-700 dark:bg-yellow-500/10 dark:text-yellow-400"}`}>
-                                   {integration.status}
-                                 </span>
+                                 <DashboardStatusBadge status={integration.status} />
                                  <span className={`text-[11px] px-2 py-1 rounded-full ${integration.isActive ? "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400" : "bg-muted text-muted-foreground"}`}>
                                    {integration.isActive ? "Enabled" : "Disabled"}
                                  </span>
@@ -4946,7 +4886,7 @@ export default function TenantSettingsPage() {
                  </div>
 
                  <div>
-                   <h4 className="text-sm font-semibold text-foreground mb-3">Webhooks</h4>
+                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Webhooks</h4>
                    <div className="space-y-3">
                      {webhooks.length === 0 ? (
                        <div className="p-4 rounded-lg border border-dashed border-border text-sm text-muted-foreground">
@@ -5014,7 +4954,7 @@ export default function TenantSettingsPage() {
                  </div>
 
                  <div>
-                   <h4 className="text-sm font-semibold text-foreground mb-3">API Keys</h4>
+                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">API Keys</h4>
                    <div className="space-y-3">
                      {apiKeys.length === 0 ? (
                        <div className="p-4 rounded-lg border border-dashed border-border text-sm text-muted-foreground">
@@ -5085,7 +5025,7 @@ export default function TenantSettingsPage() {
                  </div>
 
                  <div>
-                   <h4 className="text-sm font-semibold text-foreground mb-3">Integration Logs</h4>
+                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Integration Logs</h4>
                    <div className="space-y-2 text-xs">
                      {integrationLogs.length === 0 ? (
                        <div className="p-3 rounded-lg border border-dashed border-border text-muted-foreground">
@@ -5118,7 +5058,7 @@ export default function TenantSettingsPage() {
                        goToTab("communications");
                        toast.success("Choose a provider in Communications and save its credentials");
                      }}
-                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold"
                    >
                      <Plus className="size-4" /> Add Integration
                    </button>
@@ -5152,7 +5092,7 @@ export default function TenantSettingsPage() {
                onReset={() => setSettings({ ...settings, system: { ...DEFAULT_SETTINGS.system } })}
              >
                <div className="space-y-6">
-                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                    <div className="p-4 rounded-lg border border-border">
                      <div className="flex items-center justify-between mb-2">
                        <p className="text-xs font-medium text-muted-foreground">System Uptime</p>
@@ -5174,7 +5114,7 @@ export default function TenantSettingsPage() {
                    <div className="p-4 rounded-lg border border-border">
                      <div className="flex items-center justify-between mb-2">
                        <p className="text-xs font-medium text-muted-foreground">Active Users</p>
-                       <Users className="size-4 text-orange-600" />
+                       <Users className="size-4 text-primary" />
                      </div>
                      <p className="text-2xl font-bold">{systemStats?.overview?.activeUsers || 0}</p>
                      <p className="text-xs text-muted-foreground mt-1">Live tenant session count</p>
@@ -5190,7 +5130,7 @@ export default function TenantSettingsPage() {
                    </div>
                  </div>
 
-                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                    <div className="space-y-3">
                      <Toggle label="Maintenance mode" desc="Restrict tenant access during maintenance windows." value={settings.system.maintenanceMode} onChange={x => update("system.maintenanceMode", x)} />
                      <Toggle label="Auto updates" desc="Apply tenant platform maintenance updates automatically." value={settings.system.autoUpdates} onChange={x => update("system.autoUpdates", x)} />
@@ -5200,10 +5140,10 @@ export default function TenantSettingsPage() {
                      <div className="space-y-3">
                      <div>
                        <label className="text-sm font-medium">Maintenance Message</label>
-                       <input type="text" value={settings.system.maintenanceMessage} onChange={e => update("system.maintenanceMessage", e.target.value)}
-                         className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                       <Input type="text" value={settings.system.maintenanceMessage} onChange={e => update("system.maintenanceMessage", e.target.value)}
+                         className="mt-1.5 h-10" />
                      </div>
-                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                        <div>
                          <label className="text-xs font-medium text-muted-foreground">Alert Email</label>
                          <input type="email" value={settings.system.alertEmail} onChange={e => update("system.alertEmail", e.target.value)}
@@ -5217,7 +5157,7 @@ export default function TenantSettingsPage() {
                            className="mt-1 w-full h-9 px-2 rounded-lg border border-border bg-background text-sm" />
                        </div>
                      </div>
-                     <div className="grid grid-cols-3 gap-3">
+                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                        <div>
                          <label className="text-xs font-medium text-muted-foreground">CPU Threshold</label>
                          <input type="number" value={settings.system.cpuThreshold} min="1" max="100" onChange={e => update("system.cpuThreshold", Number(e.target.value))}
@@ -5238,7 +5178,7 @@ export default function TenantSettingsPage() {
                  </div>
 
                  <div>
-                   <h4 className="text-sm font-semibold text-foreground mb-3">Service Status</h4>
+                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Service Status</h4>
                    <div className="space-y-2">
                      <div className="flex items-center justify-between p-3 rounded-lg border border-border">
                        <div className="flex items-center gap-3">
@@ -5287,8 +5227,8 @@ export default function TenantSettingsPage() {
                  </div>
 
                  <div>
-                   <h4 className="text-sm font-semibold text-foreground mb-3">Resource Usage</h4>
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">Resource Usage</h4>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                      <div>
                        <div className="flex items-center justify-between mb-2">
                          <p className="text-sm font-medium">CPU Usage</p>
@@ -5333,10 +5273,10 @@ export default function TenantSettingsPage() {
                      <div>
                        <div className="flex items-center justify-between mb-2">
                          <p className="text-sm font-medium">Network I/O</p>
-                       <span className="text-xs font-semibold text-orange-600">{systemStats?.overview?.networkIo || 0}%</span>
+                       <span className="text-xs font-semibold text-primary">{systemStats?.overview?.networkIo || 0}%</span>
                       </div>
                       <div className="w-full bg-border rounded-full h-2">
-                         <div className="bg-orange-500 h-2 rounded-full" style={{width: `${systemStats?.overview?.networkIo || 0}%`}}></div>
+                         <div className="h-2 rounded-full bg-primary" style={{width: `${systemStats?.overview?.networkIo || 0}%`}}></div>
                       </div>
                       <p className="text-xs text-muted-foreground mt-1">
                         {systemStats?.resourceUsage?.network?.display
@@ -5348,14 +5288,14 @@ export default function TenantSettingsPage() {
                 </div>
 
                 <div>
-                   <h4 className="text-sm font-semibold text-foreground mb-3">System Alerts</h4>
+                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground mb-3">System Alerts</h4>
                    <div className="space-y-2">
                      {systemAlertsList.length === 0 ? (
                        <p className="text-sm text-muted-foreground">No active system alerts.</p>
                      ) : systemAlertsList.map((alert) => (
                        <div key={alert.id} className="p-3 rounded-lg border border-border">
                          <div className="flex items-start gap-2">
-                           <AlertCircle className="size-4 text-orange-600 mt-0.5 shrink-0" />
+                           <AlertCircle className="size-4 text-primary mt-0.5 shrink-0" />
                            <div className="flex-1">
                              <div className="flex items-center justify-between gap-3">
                                <p className="text-sm font-medium">{alert.title}</p>
@@ -5377,7 +5317,7 @@ export default function TenantSettingsPage() {
                                      toast.error(error?.message || "Failed to resolve system alert");
                                    }
                                  }}
-                                 className="text-xs font-semibold text-orange-600 hover:underline"
+                                 className="text-xs font-semibold text-primary hover:underline"
                                >
                                  Resolve
                                </button>
@@ -5390,7 +5330,7 @@ export default function TenantSettingsPage() {
                    </div>
                  </div>
 
-                 <div className="flex gap-2">
+                 <div className="flex flex-wrap gap-2">
                    <button
                      type="button"
                      onClick={async () => {
@@ -5409,7 +5349,7 @@ export default function TenantSettingsPage() {
                          toast.error(error?.message || "Failed to run health check");
                        }
                      }}
-                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold"
                    >
                      <Activity className="size-4" /> Run Health Check
                    </button>
@@ -5511,10 +5451,10 @@ export default function TenantSettingsPage() {
               onReset={() => setSettings({ ...settings, security: { ...DEFAULT_SETTINGS.security } })}
             >
               <div className="space-y-6">
-                <div className="rounded-lg border border-border bg-muted/20 p-4">
+                <div className="min-w-0 rounded-xl border border-border bg-muted/20 p-4 sm:p-5">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div>
-                      <h4 className="text-sm font-semibold text-foreground">Security Operations</h4>
+                      <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Security Operations</h4>
                       <p className="text-xs text-muted-foreground mt-1">
                         Tenant-admin controls for authentication policy, access protection, security audits, and incident readiness.
                       </p>
@@ -5536,26 +5476,26 @@ export default function TenantSettingsPage() {
                             toast.error(error?.message || "Failed to save security policy");
                           }
                         }}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold"
                       >
                         <Save className="size-4" /> Save Security Policy
                       </button>
                     </div>
                   </div>
-                  <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
-                    <div className="rounded-lg border border-border bg-background px-3 py-3">
+                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-card px-3 py-3 sm:px-4">
                       <p className="text-xs text-muted-foreground">Active Users</p>
                       <p className="mt-1 text-xl font-bold">{Number(securitySettings.activeUsers || 0).toLocaleString()}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-background px-3 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-card px-3 py-3 sm:px-4">
                       <p className="text-xs text-muted-foreground">Inactive Users</p>
                       <p className="mt-1 text-xl font-bold">{Number(securitySettings.inactiveUsers || 0).toLocaleString()}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-background px-3 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-card px-3 py-3 sm:px-4">
                       <p className="text-xs text-muted-foreground">2FA Enrolled</p>
                       <p className="mt-1 text-xl font-bold">{Number(securitySettings.twoFactorEnrolledUsers || 0).toLocaleString()}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-background px-3 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-card px-3 py-3 sm:px-4">
                       <p className="text-xs text-muted-foreground">2FA Pending</p>
                       <p className="mt-1 text-xl font-bold">{Number(securitySettings.twoFactorPendingUsers || 0).toLocaleString()}</p>
                     </div>
@@ -5564,14 +5504,14 @@ export default function TenantSettingsPage() {
 
                 {/* Authentication Settings */}
                 <div className="space-y-4">
-                  <h4 className="text-sm font-semibold text-foreground">Authentication</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Authentication</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="text-sm font-medium">Session Timeout (minutes)</label>
-                      <input type="number" value={settings.security.sessionTimeout}
+                      <Input type="number" value={settings.security.sessionTimeout}
                         onChange={e => update("security.sessionTimeout", parseInt(e.target.value))}
                         min="15" max="480"
-                        className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                        className="mt-1.5 h-10" />
                       <p className="text-xs text-muted-foreground mt-1">Automatically log out inactive users</p>
                     </div>
                     <div className="flex items-center justify-center">
@@ -5579,12 +5519,12 @@ export default function TenantSettingsPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Toggle label="Password expiration" desc="Require password changes every configured period" value={settings.security.passwordExpirationEnabled} onChange={x => update("security.passwordExpirationEnabled", x)} />
                     <Toggle label="Login attempt limits" desc="Lock accounts after repeated failed attempts" value={settings.security.loginAttemptLimitsEnabled} onChange={x => update("security.loginAttemptLimitsEnabled", x)} />
                   </div>
 
-                  <div className="rounded-lg border border-border p-4">
+                  <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                     <div className="mb-3 flex items-center justify-between gap-3">
                       <div>
                         <h5 className="text-sm font-semibold text-foreground">Authenticator App Enrollment</h5>
@@ -5626,7 +5566,7 @@ export default function TenantSettingsPage() {
                                         toast.error(error?.message || "Failed to reset user 2FA");
                                       }
                                     }}
-                                    className="mt-1 text-orange-600 hover:underline"
+                                    className="mt-1 text-primary hover:underline"
                                   >
                                     Reset
                                   </button>
@@ -5646,20 +5586,20 @@ export default function TenantSettingsPage() {
                   {settings.security.passwordExpirationEnabled && (
                     <div>
                       <label className="text-sm font-medium">Password Expiration (days)</label>
-                      <input type="number" value={settings.security.passwordExpirationDays}
+                      <Input type="number" value={settings.security.passwordExpirationDays}
                         onChange={e => update("security.passwordExpirationDays", parseInt(e.target.value || "90", 10))}
                         min="30" max="365"
-                        className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                        className="mt-1.5 h-10" />
                     </div>
                   )}
 
                   {settings.security.loginAttemptLimitsEnabled && (
                     <div>
                       <label className="text-sm font-medium">Maximum Failed Attempts</label>
-                      <input type="number" value={settings.security.maxFailedLoginAttempts}
+                      <Input type="number" value={settings.security.maxFailedLoginAttempts}
                         onChange={e => update("security.maxFailedLoginAttempts", parseInt(e.target.value || "5", 10))}
                         min="3" max="20"
-                        className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm" />
+                        className="mt-1.5 h-10" />
                     </div>
                   )}
 
@@ -5667,23 +5607,23 @@ export default function TenantSettingsPage() {
                     <label className="text-sm font-medium">Password Requirements</label>
                     <div className="mt-2 space-y-2">
                       <div className="flex items-center gap-2">
-                        <input type="checkbox" checked={settings.security.passwordMinLength >= 8} onChange={(e) => update("security.passwordMinLength", e.target.checked ? 8 : 6)} className="accent-orange-500" />
+                        <input type="checkbox" checked={settings.security.passwordMinLength >= 8} onChange={(e) => update("security.passwordMinLength", e.target.checked ? 8 : 6)} className="accent-primary" />
                         <span className="text-sm">Minimum 8 characters</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <input type="checkbox" checked={settings.security.requireUppercase} onChange={(e) => update("security.requireUppercase", e.target.checked)} className="accent-orange-500" />
+                        <input type="checkbox" checked={settings.security.requireUppercase} onChange={(e) => update("security.requireUppercase", e.target.checked)} className="accent-primary" />
                         <span className="text-sm">Require uppercase letters</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <input type="checkbox" checked={settings.security.requireLowercase} onChange={(e) => update("security.requireLowercase", e.target.checked)} className="accent-orange-500" />
+                        <input type="checkbox" checked={settings.security.requireLowercase} onChange={(e) => update("security.requireLowercase", e.target.checked)} className="accent-primary" />
                         <span className="text-sm">Require lowercase letters</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <input type="checkbox" checked={settings.security.requireNumbers} onChange={(e) => update("security.requireNumbers", e.target.checked)} className="accent-orange-500" />
+                        <input type="checkbox" checked={settings.security.requireNumbers} onChange={(e) => update("security.requireNumbers", e.target.checked)} className="accent-primary" />
                         <span className="text-sm">Require numbers</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <input type="checkbox" checked={settings.security.requireSpecialCharacters} onChange={(e) => update("security.requireSpecialCharacters", e.target.checked)} className="accent-orange-500" />
+                        <input type="checkbox" checked={settings.security.requireSpecialCharacters} onChange={(e) => update("security.requireSpecialCharacters", e.target.checked)} className="accent-primary" />
                         <span className="text-sm">Require special characters</span>
                       </div>
                     </div>
@@ -5692,7 +5632,7 @@ export default function TenantSettingsPage() {
 
                 {/* Access Control */}
                 <div className="space-y-4">
-                  <h4 className="text-sm font-semibold text-foreground">Access Control</h4>
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Access Control</h4>
                   <Toggle label="IP Whitelist" desc="Restrict access to specific IP addresses" value={settings.security.ipWhitelistEnabled} onChange={x => update("security.ipWhitelistEnabled", x)} />
                   {settings.security.ipWhitelistEnabled && (
                     <div>
@@ -5705,14 +5645,14 @@ export default function TenantSettingsPage() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Toggle label="Role-based access control" desc="Enforce granular permissions by role" value={settings.security.roleBasedAccessControl} onChange={x => update("security.roleBasedAccessControl", x)} />
                     <Toggle label="Audit all access" desc="Log every data access and modification" value={settings.security.auditAllAccess} onChange={x => update("security.auditAllAccess", x)} />
                   </div>
 
                   <div>
                     <label className="text-sm font-medium">Data Classification Levels</label>
-                    <div className="mt-2 grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                       <div className="p-3 rounded-lg border border-border">
                         <p className="text-sm font-medium text-green-600">Public</p>
                         <p className="text-xs text-muted-foreground">Basic patient info</p>
@@ -5731,20 +5671,20 @@ export default function TenantSettingsPage() {
 
                 {/* Encryption & Data Protection */}
                 <div className="space-y-4">
-                  <h4 className="text-sm font-semibold text-foreground">Encryption & Data Protection</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Encryption & Data Protection</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Toggle label="Encrypt data at rest" desc="AES-256 encryption for stored data" value={settings.security.encryptDataAtRest} onChange={x => update("security.encryptDataAtRest", x)} />
                     <Toggle label="Encrypt data in transit" desc="TLS 1.3 for all connections" value={settings.security.encryptDataInTransit} onChange={x => update("security.encryptDataInTransit", x)} />
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Toggle label="Automated backups" desc="Daily encrypted backups" value={settings.security.automatedBackups} onChange={x => update("security.automatedBackups", x)} />
                     <Toggle label="Backup encryption" desc="Encrypt backup files" value={settings.security.backupEncryption} onChange={x => update("security.backupEncryption", x)} />
                   </div>
 
                   <div>
                     <label className="text-sm font-medium">Encryption Key Rotation</label>
-                    <div className="mt-2 grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                       <div>
                         <label className="text-xs font-medium text-muted-foreground">Database Keys</label>
                         <select value={`${settings.security.dbKeyRotationDays}`} onChange={e => update("security.dbKeyRotationDays", parseInt(e.target.value, 10))} className="mt-1 w-full h-8 px-2 rounded border border-border bg-background text-xs">
@@ -5775,13 +5715,13 @@ export default function TenantSettingsPage() {
 
                 {/* Security Monitoring */}
                 <div className="space-y-4">
-                  <h4 className="text-sm font-semibold text-foreground">Security Monitoring</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Security Monitoring</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Toggle label="Intrusion detection" desc="Monitor for suspicious activity" value={settings.security.intrusionDetection} onChange={x => update("security.intrusionDetection", x)} />
                     <Toggle label="Failed login alerts" desc="Notify admins of failed attempts" value={settings.security.failedLoginAlerts} onChange={x => update("security.failedLoginAlerts", x)} />
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Toggle label="Data breach alerts" desc="Immediate notification of breaches" value={settings.security.dataBreachAlerts} onChange={x => update("security.dataBreachAlerts", x)} />
                     <Toggle label="Compliance monitoring" desc="Continuous HIPAA/GDPR checks" value={settings.security.complianceMonitoring} onChange={x => update("security.complianceMonitoring", x)} />
                   </div>
@@ -5812,12 +5752,12 @@ export default function TenantSettingsPage() {
                           } catch (error: any) {
                             toast.error(error?.message || "Failed to review incident plan");
                           }
-                        }} className="text-xs font-semibold text-orange-600 hover:underline mt-2">
+                        }} className="text-xs font-semibold text-primary hover:underline mt-2">
                           Review Plan
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="text-xs font-medium text-muted-foreground">Primary Contact</label>
                           <input type="email" placeholder="security@hospital.com" value={settings.security.incidentPrimaryContact}
@@ -5837,8 +5777,8 @@ export default function TenantSettingsPage() {
 
                 {/* Security Testing */}
                 <div className="space-y-4">
-                  <h4 className="text-sm font-semibold text-foreground">Security Testing & Assessment</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Security Testing & Assessment</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="p-4 rounded-lg border border-border">
                       <div className="flex items-center justify-between mb-2">
                         <p className="text-sm font-medium">Last Penetration Test</p>
@@ -5854,7 +5794,7 @@ export default function TenantSettingsPage() {
                         "Critical findings: 0",
                         "Medium findings: 2 remediated",
                         "Next retest window: 90 days",
-                      ])} className="text-xs font-semibold text-orange-600 hover:underline mt-2">
+                      ])} className="text-xs font-semibold text-primary hover:underline mt-2">
                         View Report
                       </button>
                     </div>
@@ -5886,13 +5826,13 @@ export default function TenantSettingsPage() {
                         } catch (error: any) {
                           toast.error(error?.message || "Failed to schedule security audit");
                         }
-                      }} className="text-xs font-semibold text-orange-600 hover:underline mt-2">
+                      }} className="text-xs font-semibold text-primary hover:underline mt-2">
                         Schedule Now
                       </button>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Toggle label="Automated vulnerability scanning" desc="Weekly security scans" value={settings.security.automatedVulnerabilityScanning} onChange={x => update("security.automatedVulnerabilityScanning", x)} />
                     <Toggle label="Third-party security reviews" desc="Annual external assessments" value={settings.security.thirdPartySecurityReviews} onChange={x => update("security.thirdPartySecurityReviews", x)} />
                   </div>
@@ -5915,7 +5855,7 @@ export default function TenantSettingsPage() {
                   )}
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={async () => {
@@ -5933,7 +5873,7 @@ export default function TenantSettingsPage() {
                         toast.error(error?.message || "Security audit failed");
                       }
                     }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold"
                   >
                     <Shield className="size-4" /> Run Security Audit
                   </button>
@@ -6022,44 +5962,40 @@ export default function TenantSettingsPage() {
         </div>
       </div>
       {actionDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-2xl rounded-xl border border-border bg-background shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border px-6 py-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-x-auto overflow-y-auto rounded-2xl border border-border bg-background shadow-2xl">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-4 sm:px-5">
               <div>
                 <h3 className="text-lg font-semibold">{actionDialog.title}</h3>
                 {actionDialog.description ? <p className="text-sm text-muted-foreground">{actionDialog.description}</p> : null}
               </div>
-              <button
-                type="button"
-                onClick={() => setActionDialog(null)}
-                className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted"
-              >
+              <Button type="button" variant="outline" size="sm" onClick={() => setActionDialog(null)}>
                 <X className="size-4" />
                 Close
-              </button>
+              </Button>
             </div>
-            <div className="space-y-3 px-6 py-5">
+            <div className="max-w-full space-y-3 overflow-x-auto p-4 sm:p-5">
               {actionDialog.variant === "security-audit" && actionDialog.payload ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Posture</p>
                       <p className="mt-1 text-sm font-semibold capitalize">{String(actionDialog.payload.posture || "review")}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">2FA Enforcement</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.settings?.twoFactorRequired ? "Required" : "Optional"}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">IP Allowlist</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.settings?.ipWhitelistEnabled ? "Enabled" : "Disabled"}</p>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-background px-4 py-3">
+                  <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3 sm:px-5">
                     <p className="text-sm font-semibold">Findings</p>
                     <div className="mt-3 space-y-2">
                       {(actionDialog.details || []).map((detail, index) => (
-                        <div key={`${detail}-${index}`} className="rounded-md border border-border px-3 py-2 text-sm">
+                        <div key={`${detail}-${index}`} className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">
                           {detail}
                         </div>
                       ))}
@@ -6070,23 +6006,23 @@ export default function TenantSettingsPage() {
 
               {actionDialog.variant === "security-report" && actionDialog.payload ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Tenant</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.tenant?.name || "Unknown"}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Exported</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.exportedAt ? format(new Date(actionDialog.payload.exportedAt), "PPp") : "Just now"}</p>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-background px-4 py-3">
+                  <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3 sm:px-5">
                     <p className="text-sm font-semibold">Operational Summary</p>
-                    <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Security events: {Array.isArray(actionDialog.payload.securityEvents) ? actionDialog.payload.securityEvents.length : 0}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Generated keys: {Array.isArray(actionDialog.payload.settings?.generatedSecurityKeys) ? actionDialog.payload.settings.generatedSecurityKeys.length : 0}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Session timeout: {actionDialog.payload.settings?.sessionTimeout || 60} minutes</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Password expiry: {actionDialog.payload.settings?.passwordExpirationEnabled ? `${actionDialog.payload.settings.passwordExpirationDays} days` : "Disabled"}</div>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Security events: {Array.isArray(actionDialog.payload.securityEvents) ? actionDialog.payload.securityEvents.length : 0}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Generated keys: {Array.isArray(actionDialog.payload.settings?.generatedSecurityKeys) ? actionDialog.payload.settings.generatedSecurityKeys.length : 0}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Session timeout: {actionDialog.payload.settings?.sessionTimeout || 60} minutes</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Password expiry: {actionDialog.payload.settings?.passwordExpirationEnabled ? `${actionDialog.payload.settings.passwordExpirationDays} days` : "Disabled"}</div>
                     </div>
                   </div>
                 </div>
@@ -6098,7 +6034,7 @@ export default function TenantSettingsPage() {
                     <p className="text-xs font-medium text-amber-700 dark:text-amber-300">Handle As Secret</p>
                     <p className="mt-1 font-mono text-sm break-all text-foreground">{String(actionDialog.payload.rawKey || "")}</p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => copyText(String(actionDialog.payload?.rawKey || ""), "Security key")}
@@ -6108,12 +6044,12 @@ export default function TenantSettingsPage() {
                       Copy Key
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Label</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.key?.label || "Security rotation key"}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Created</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.key?.createdAt ? format(new Date(actionDialog.payload.key.createdAt), "PPp") : "Just now"}</p>
                     </div>
@@ -6123,42 +6059,35 @@ export default function TenantSettingsPage() {
 
               {actionDialog.variant === "notification-test" && actionDialog.payload ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Quiet Hours</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.quietHoursActive ? "Active" : "Inactive"}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Enabled Channels</p>
                       <p className="mt-1 text-sm font-semibold">{Array.isArray(actionDialog.payload?.summary?.enabledChannels) ? actionDialog.payload.summary.enabledChannels.length : 0}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Enabled Categories</p>
                       <p className="mt-1 text-sm font-semibold">{Array.isArray(actionDialog.payload?.summary?.enabledCategories) ? actionDialog.payload.summary.enabledCategories.length : 0}</p>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-background px-4 py-3">
+                  <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3 sm:px-5">
                     <p className="text-sm font-semibold">Channel Results</p>
                     <div className="mt-3 space-y-2">
                       {(actionDialog.payload?.channels || []).map((item: any, index: number) => (
-                        <div key={`${item.channel}-${index}`} className="flex items-start justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
+                        <div key={`${item.channel}-${index}`} className="flex items-start justify-between gap-3 min-w-0 rounded-lg border border-border px-3 py-2 text-sm">
                           <div>
                             <p className="font-medium uppercase tracking-wide">{String(item.channel).replace("_", " ")}</p>
                             <p className="text-xs text-muted-foreground">{item.detail}</p>
                           </div>
-                          <span className={`rounded-full px-2 py-1 text-xs font-semibold ${
-                            item.status === "sent" ? "bg-emerald-500/10 text-emerald-600" :
-                            item.status === "suppressed" ? "bg-amber-500/10 text-amber-700" :
-                            item.status === "failed" ? "bg-red-500/10 text-red-600" :
-                            "bg-muted text-muted-foreground"
-                          }`}>
-                            {item.status}
-                          </span>
+                          <DashboardStatusBadge status={item.status} />
                         </div>
                       ))}
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-background px-4 py-3">
+                  <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3 sm:px-5">
                     <p className="text-sm font-semibold">Preview Payload</p>
                     <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-md bg-muted/40 p-3 text-xs">{JSON.stringify(actionDialog.payload?.preview || {}, null, 2)}</pre>
                   </div>
@@ -6167,25 +6096,25 @@ export default function TenantSettingsPage() {
 
               {actionDialog.variant === "notification-export" && actionDialog.payload ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Tenant</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.tenant?.name || slug}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Exported</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.exportedAt ? format(new Date(actionDialog.payload.exportedAt), "PPp") : "Just now"}</p>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-background px-4 py-3">
+                  <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3 sm:px-5">
                     <p className="text-sm font-semibold">Snapshot</p>
-                    <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Email: {actionDialog.payload?.settings?.emailEnabled ? "Enabled" : "Disabled"}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">SMS: {actionDialog.payload?.settings?.smsEnabled ? "Enabled" : "Disabled"}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Push: {actionDialog.payload?.settings?.pushEnabled ? "Enabled" : "Disabled"}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">In-app: {actionDialog.payload?.settings?.inAppEnabled ? "Enabled" : "Disabled"}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Recent events: {actionDialog.payload?.overview?.sentLast24h ?? 0} in 24h</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Unread: {actionDialog.payload?.overview?.unreadCount ?? 0}</div>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Email: {actionDialog.payload?.settings?.emailEnabled ? "Enabled" : "Disabled"}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">SMS: {actionDialog.payload?.settings?.smsEnabled ? "Enabled" : "Disabled"}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Push: {actionDialog.payload?.settings?.pushEnabled ? "Enabled" : "Disabled"}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">In-app: {actionDialog.payload?.settings?.inAppEnabled ? "Enabled" : "Disabled"}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Recent events: {actionDialog.payload?.overview?.sentLast24h ?? 0} in 24h</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Unread: {actionDialog.payload?.overview?.unreadCount ?? 0}</div>
                     </div>
                   </div>
                 </div>
@@ -6193,30 +6122,30 @@ export default function TenantSettingsPage() {
 
               {actionDialog.variant === "preference-apply" && actionDialog.payload ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Timezone</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.summary?.timezone || "UTC"}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Language</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.summary?.language || "en"}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Affected Users</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.overview?.affectedUsers ?? 0}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Language Overrides</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.overview?.languageOverrides ?? 0}</p>
                     </div>
                   </div>
                   {Array.isArray(actionDialog.payload?.overview?.sampleOverrides) && actionDialog.payload.overview.sampleOverrides.length > 0 ? (
-                    <div className="rounded-lg border border-border bg-background px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3 sm:px-5">
                       <p className="text-sm font-semibold">Users Preserving Personal Language</p>
                       <div className="mt-3 space-y-2">
                         {actionDialog.payload.overview.sampleOverrides.map((item: any) => (
-                          <div key={item.id} className="rounded-md border border-border px-3 py-2 text-sm">
+                          <div key={item.id} className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">
                             <p className="font-medium">{item.fullName || item.email || item.id}</p>
                             <p className="text-xs text-muted-foreground">{item.email || "No email recorded"}</p>
                           </div>
@@ -6229,25 +6158,25 @@ export default function TenantSettingsPage() {
 
               {actionDialog.variant === "preference-export" && actionDialog.payload ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Tenant</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.tenant?.name || slug}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Exported</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.exportedAt ? format(new Date(actionDialog.payload.exportedAt), "PPp") : "Just now"}</p>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-background px-4 py-3">
+                  <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3 sm:px-5">
                     <p className="text-sm font-semibold">Preference Snapshot</p>
-                    <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Timezone: {actionDialog.payload?.preferences?.timezone}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Language: {actionDialog.payload?.preferences?.language}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Currency: {actionDialog.payload?.preferences?.currency}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Date format: {actionDialog.payload?.preferences?.dateFormat}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Language overrides: {actionDialog.payload?.overview?.languageOverrides ?? 0}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Users in tenant: {actionDialog.payload?.overview?.totalUsers ?? 0}</div>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Timezone: {actionDialog.payload?.preferences?.timezone}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Language: {actionDialog.payload?.preferences?.language}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Currency: {actionDialog.payload?.preferences?.currency}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Date format: {actionDialog.payload?.preferences?.dateFormat}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Language overrides: {actionDialog.payload?.overview?.languageOverrides ?? 0}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Users in tenant: {actionDialog.payload?.overview?.totalUsers ?? 0}</div>
                     </div>
                   </div>
                 </div>
@@ -6255,29 +6184,29 @@ export default function TenantSettingsPage() {
 
               {actionDialog.variant === "workflow-simulate" && actionDialog.payload ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Appointment</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.summary?.appointmentAutomation?.reminderNotifications ? "Active" : "Suppressed"}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Lab</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.summary?.labAutomation?.criticalValueAlerts ? "Active" : "Suppressed"}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Billing</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.summary?.billingAutomation?.autoGenerateInvoices ? "Active" : "Suppressed"}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Emergency</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.summary?.emergencyAutomation?.autoEscalationAlerts ? "Active" : "Suppressed"}</p>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-background px-4 py-3">
+                  <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3 sm:px-5">
                     <p className="text-sm font-semibold">Simulation Result</p>
                     <div className="mt-3 space-y-2">
                       {Object.values(actionDialog.payload?.simulated || {}).map((detail: any, index: number) => (
-                        <div key={index} className="rounded-md border border-border px-3 py-2 text-sm">{String(detail)}</div>
+                        <div key={index} className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">{String(detail)}</div>
                       ))}
                     </div>
                   </div>
@@ -6286,25 +6215,25 @@ export default function TenantSettingsPage() {
 
               {actionDialog.variant === "compliance-check" && actionDialog.payload ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Compliance Score</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.score ?? 0}%</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">HIPAA Program</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.settings?.hipaaMode ? "Enabled" : "Disabled"}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">WHO Guidance Mode</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.settings?.whoGuidelineMode ? "Enabled" : "Disabled"}</p>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-background px-4 py-3">
+                  <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3 sm:px-5">
                     <p className="text-sm font-semibold">Control Findings</p>
                     <div className="mt-3 space-y-2">
                       {(actionDialog.payload?.findings || []).map((item: any) => (
-                        <div key={item.id} className="rounded-md border border-border px-3 py-2 text-sm">
+                        <div key={item.id} className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">
                           <p className="font-medium">{item.framework}: {item.control}</p>
                           <p className="text-xs text-muted-foreground">{item.detail}</p>
                         </div>
@@ -6316,23 +6245,23 @@ export default function TenantSettingsPage() {
 
               {actionDialog.variant === "compliance-export" && actionDialog.payload ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Tenant</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.tenant?.name || slug}</p>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <div className="min-w-0 rounded-xl border border-border bg-muted/30 px-4 py-3 sm:px-5">
                       <p className="text-xs font-medium text-muted-foreground">Exported</p>
                       <p className="mt-1 text-sm font-semibold">{actionDialog.payload?.exportedAt ? format(new Date(actionDialog.payload.exportedAt), "PPp") : "Just now"}</p>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-background px-4 py-3">
+                  <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3 sm:px-5">
                     <p className="text-sm font-semibold">Snapshot</p>
-                    <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Score: {actionDialog.payload?.score ?? 0}%</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">Events: {Array.isArray(actionDialog.payload?.recentEvents) ? actionDialog.payload.recentEvents.length : 0}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">HIPAA mode: {actionDialog.payload?.settings?.hipaaMode ? "Enabled" : "Disabled"}</div>
-                      <div className="rounded-md border border-border px-3 py-2 text-sm">WHO mode: {actionDialog.payload?.settings?.whoGuidelineMode ? "Enabled" : "Disabled"}</div>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Score: {actionDialog.payload?.score ?? 0}%</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">Events: {Array.isArray(actionDialog.payload?.recentEvents) ? actionDialog.payload.recentEvents.length : 0}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">HIPAA mode: {actionDialog.payload?.settings?.hipaaMode ? "Enabled" : "Disabled"}</div>
+                      <div className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm">WHO mode: {actionDialog.payload?.settings?.whoGuidelineMode ? "Enabled" : "Disabled"}</div>
                     </div>
                   </div>
                 </div>
@@ -6340,11 +6269,12 @@ export default function TenantSettingsPage() {
 
               {actionDialog.variant === "default" || !actionDialog.variant ? (
                 <>
-                  {(actionDialog.details || []).map((detail, index) => (
-                    <div key={`${detail}-${index}`} className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm text-foreground">
-                      {detail}
-                    </div>
-                  ))}
+                  <DashboardDefinitionList
+                    items={(actionDialog.details || []).map((detail, index) => ({
+                      label: `Detail ${index + 1}`,
+                      value: detail,
+                    }))}
+                  />
                 </>
               ) : null}
             </div>
@@ -6357,38 +6287,43 @@ export default function TenantSettingsPage() {
 
 function Card({ title, desc, children, onReset }: { title: string; desc?: string; children: React.ReactNode; onReset?: () => void; }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-6">
-      <div className="flex items-start justify-between mb-4">
-        <div>
-          <h2 className="text-lg font-semibold">{title}</h2>
-          {desc && <p className="text-sm text-muted-foreground mt-1">{desc}</p>}
-        </div>
-        {onReset && (
-          <button onClick={onReset} className="text-sm font-semibold text-orange-600 hover:underline">
-            Reset to Default
-          </button>
-        )}
-      </div>
+    <SectionCard
+      title={title}
+      description={desc}
+      className="min-w-0"
+      actions={onReset ? (
+        <Button type="button" variant="ghost" size="sm" onClick={onReset}>
+          Reset to Default
+        </Button>
+      ) : undefined}
+    >
       {children}
-    </div>
+    </SectionCard>
   );
 }
 
 function Field({ label, value, icon: Icon, mono }: { label: string; value: any; icon?: React.ElementType; mono?: boolean; }) {
   return (
-    <div className="flex items-center justify-between py-3 border-b border-border last:border-0">
-      <div className="flex items-center gap-3">
-        {Icon && <div className="size-8 rounded-lg flex items-center justify-center bg-muted"><Icon className="size-4" /></div>}
-        <div className="text-sm">
-          <p className="font-medium">{label}</p>
-          <p className="text-muted-foreground text-xs">{value}</p>
+    <div className="flex min-w-0 flex-col gap-2 border-b border-border py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="flex min-w-0 items-start gap-3">
+        {Icon && (
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-soft-foreground">
+            <Icon className="size-4" />
+          </div>
+        )}
+        <div className="min-w-0 text-sm">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
+          <p className="break-words text-xs text-muted-foreground">{value}</p>
         </div>
       </div>
       {mono ? (
-        <p className="text-sm font-mono text-right">{value}</p>
+        <p className="break-all text-right font-mono text-xs tabular-nums text-foreground">{value}</p>
       ) : (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Copy ${label}`}
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(String(value ?? ""));
@@ -6397,10 +6332,9 @@ function Field({ label, value, icon: Icon, mono }: { label: string; value: any; 
               toast.error(`Failed to copy ${label.toLowerCase()}`);
             }
           }}
-          className="text-sm text-muted-foreground hover:text-foreground"
         >
           <Edit className="size-4" />
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -6410,26 +6344,26 @@ function AuditRow({ event }: { event: any }) {
   const date = new Date(event.createdAt);
   const isValidDate = !isNaN(date.getTime());
   return (
-    <li className="py-3 flex items-center justify-between">
-      <div className="flex items-center gap-3">
-        <div className="size-8 rounded-lg flex items-center justify-center bg-muted">
+    <li className="flex min-w-0 flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-soft-foreground">
           <History className="size-4" />
         </div>
-        <div className="text-sm">
-          <p className="font-medium">{event.action}</p>
+        <div className="min-w-0 text-sm">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{event.action}</p>
           <p className="text-muted-foreground text-xs">
             {isValidDate
-              ? `${format(date, "PPP p")} · ${formatDistanceToNow(date, { addSuffix: true })}`
+              ? `${format(date, "PPP p")} Â· ${formatDistanceToNow(date, { addSuffix: true })}`
               : "Invalid Date"}
           </p>
         </div>
       </div>
       <div className="text-sm">
-        {event.success ? (
-          <span className="text-emerald-600 font-semibold">Succeeded</span>
-        ) : (
-          <span className="text-red-600 font-semibold">Failed</span>
-        )}
+        <span className={event.success
+          ? "rounded-full bg-success-soft px-2 py-1 text-xs font-semibold text-success-soft-foreground"
+          : "rounded-full bg-destructive-soft px-2 py-1 text-xs font-semibold text-destructive-soft-foreground"}>
+          {event.success ? "Succeeded" : "Failed"}
+        </span>
       </div>
     </li>
   );
@@ -6622,11 +6556,11 @@ function IntegrationCard({ name, desc, icon: Icon, color, provider, configFields
           setExpanded((current) => !current);
         }
       }}
-      className={`p-4 rounded-lg border border-border transition-all ${enabled ? "bg-muted/30" : "bg-background"} hover:bg-muted cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-500/40`}
+      className={`p-4 rounded-lg border border-border transition-all ${enabled ? "bg-muted/30" : "bg-background"} hover:bg-muted cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40`}
     >
       <div className="flex items-center justify-between mb-3 gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="size-8 rounded-full flex items-center justify-center text-white relative shrink-0 bg-orange-500">
+          <div className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <Icon className="size-4" />
             {isPreferred && (
               <div className="absolute -top-1 -right-1 size-3 rounded-full bg-emerald-500 border border-white flex items-center justify-center">
@@ -6640,16 +6574,16 @@ function IntegrationCard({ name, desc, icon: Icon, color, provider, configFields
             {existing?.status && (
               <p className="text-[11px] text-muted-foreground mt-1">
                 Status: <span className="font-medium">{existing.status}</span>
-                {existing.lastTestedAt ? ` • Last tested ${new Date(existing.lastTestedAt).toLocaleString()}` : ""}
+                {existing.lastTestedAt ? ` â€¢ Last tested ${new Date(existing.lastTestedAt).toLocaleString()}` : ""}
               </p>
             )}
             {!expanded && (
-              <p className="text-[11px] text-orange-600 mt-1 font-medium">
+              <p className="text-[11px] text-primary mt-1 font-medium">
                 Click to {existing ? "view details or update configuration" : "configure this provider"}
               </p>
             )}
             {expanded && (
-              <p className="text-[11px] text-orange-600 mt-1 font-medium">
+              <p className="text-[11px] text-primary mt-1 font-medium">
                 Click the card header to collapse
               </p>
             )}
@@ -6738,11 +6672,11 @@ function IntegrationCard({ name, desc, icon: Icon, color, provider, configFields
             )}
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={testIntegration}
               disabled={testing || savingConfig}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-semibold disabled:opacity-60"
             >
               {testing ? <Loader2 className="size-4 animate-spin" /> : <Zap className="size-4" />} {testAction}
             </button>
@@ -6762,33 +6696,22 @@ function IntegrationCard({ name, desc, icon: Icon, color, provider, configFields
 }
 function Toggle({ label, desc, value, onChange, className }: { label: string; desc?: string; value: boolean; onChange: (value: boolean) => void; className?: string; }) {
   return (
-    <div className={`flex items-start justify-between gap-4 p-4 rounded-lg border border-border ${className}`}>
-      <div className="flex-1">
-        <p className="text-sm font-medium">{label}</p>
-        {desc && <p className="text-xs text-muted-foreground mt-1">{desc}</p>}
+    <div className={`flex min-w-0 flex-wrap items-start justify-between gap-4 rounded-xl border border-border bg-card p-4 sm:p-5 ${className ?? ""}`}>
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
+        {desc && <p className="mt-1 break-words text-xs text-muted-foreground">{desc}</p>}
       </div>
-      <button
-        onClick={() => onChange(!value)}
-        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-          value ? "bg-orange-500" : "bg-muted"
-        }`}
-      >
-        <span
-          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-            value ? "translate-x-6" : "translate-x-1"
-          }`}
-        />
-      </button>
+      <Switch checked={value} onCheckedChange={onChange} aria-label={label} />
     </div>
   );
 }
 
 function Select({ label, value, options, onChange }: { label: string; value: string; options: { v: string; l: string; }[]; onChange: (value: string) => void; }) {
   return (
-    <div>
-      <label className="text-sm font-medium">{label}</label>
+    <div className="min-w-0">
+      <label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</label>
       <select value={value} onChange={e => onChange(e.target.value)}
-        className="mt-1.5 w-full h-10 px-3 rounded-lg border border-border bg-background text-sm">
+        className="mt-1.5 h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm">
         {options.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
       </select>
     </div>

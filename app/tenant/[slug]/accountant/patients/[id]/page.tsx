@@ -1,11 +1,12 @@
 "use client";
 
-import { PageHeader } from "@/components/ui";
+import { PageHeader, SectionCard, StatCard } from "@/components/ui";
+import { DashboardDefinitionList, DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, CreditCard, Loader2, Receipt } from "lucide-react";
 
 export default function AccountantPatientDetailPage() {
   const params = useParams();
@@ -51,35 +52,51 @@ export default function AccountantPatientDetailPage() {
           <Link href={`/tenant/${slug}/accountant/patients`} className="rounded-lg border border-border p-2 hover:bg-muted" aria-label="Back to patient accounts"><ArrowLeft className="size-4" /></Link>
         }
       />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Outstanding" value={`$${patient.totalOutstanding.toFixed(2)}`} subtitle="Open balance" icon={Receipt} tone="warning" />
+        <StatCard title="Paid" value={`$${patient.totalPaid.toFixed(2)}`} subtitle="Recorded payments" icon={CreditCard} tone="success" />
+        <StatCard title="Invoices" value={patientInvoices.length} subtitle="Recent statements" tone="info" />
+        <StatCard title="Payments" value={patientPayments.length} subtitle="Recent activity" tone="primary" />
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-border bg-card p-6">
-          <p className="font-semibold">Account Summary</p>
-          <div className="mt-4 space-y-3 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Email</span><span>{patient.email}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Phone</span><span>{patient.phone || "-"}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Outstanding</span><span>${patient.totalOutstanding.toFixed(2)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Paid</span><span>${patient.totalPaid.toFixed(2)}</span></div>
-          </div>
-        </div>
-        <div className="rounded-xl border border-border bg-card p-6 lg:col-span-2">
-          <p className="font-semibold">Recent Invoices</p>
-          <div className="mt-4 space-y-3">
-            {patientInvoices.length ? patientInvoices.map((invoice) => (
-              <div key={invoice.id} className="flex items-center justify-between rounded-lg border border-border p-3">
-                <div><p className="font-medium">{invoice.invoiceNumber || invoice.id}</p><p className="text-xs text-muted-foreground">{invoice.status}</p></div>
-                <span>${Number(invoice.totalAmount || 0).toFixed(2)}</span>
-              </div>
-            )) : <p className="text-sm text-muted-foreground">No invoices found for this patient.</p>}
-          </div>
-          <p className="mt-6 font-semibold">Recent Payments</p>
-          <div className="mt-4 space-y-3">
-            {patientPayments.length ? patientPayments.map((payment) => (
-              <div key={payment.id} className="flex items-center justify-between rounded-lg border border-border p-3">
-                <div><p className="font-medium">{payment.id}</p><p className="text-xs text-muted-foreground">{payment.method}</p></div>
-                <span>${Number(payment.amount || 0).toFixed(2)}</span>
-              </div>
-            )) : <p className="text-sm text-muted-foreground">No payments found for this patient.</p>}
-          </div>
+        <SectionCard title="Account Summary" description="Contact and balance details.">
+          <DashboardDefinitionList
+            items={[
+              { label: "Email", value: patient.email, mono: true },
+              { label: "Phone", value: patient.phone || "-" },
+              { label: "Outstanding", value: `$${patient.totalOutstanding.toFixed(2)}`, mono: true },
+              { label: "Paid", value: `$${patient.totalPaid.toFixed(2)}`, mono: true },
+            ]}
+          />
+        </SectionCard>
+        <div className="grid min-w-0 gap-6 lg:col-span-2">
+          <SectionCard title="Recent Invoices" description="Latest billing statements on this account.">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {patientInvoices.length ? patientInvoices.map((invoice) => (
+                <div key={invoice.id} className="flex flex-col gap-2 rounded-xl border border-border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{invoice.invoiceNumber || invoice.id}</p>
+                    <div className="mt-1"><DashboardStatusBadge status={String(invoice.status || "pending")} /></div>
+                  </div>
+                  <span className="font-mono text-sm font-medium tabular-nums">${Number(invoice.totalAmount || 0).toFixed(2)}</span>
+                </div>
+              )) : <p className="text-sm text-muted-foreground">No invoices found for this patient.</p>}
+            </div>
+          </SectionCard>
+          <SectionCard title="Recent Payments" description="Latest receipts recorded for this account.">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {patientPayments.length ? patientPayments.map((payment) => (
+                <div key={payment.id} className="flex flex-col gap-2 rounded-xl border border-border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="truncate font-mono text-sm font-medium">{payment.id}</p>
+                    <p className="text-xs capitalize text-muted-foreground">{String(payment.method || "").replace(/_/g, " ")}</p>
+                  </div>
+                  <span className="font-mono text-sm font-medium tabular-nums">${Number(payment.amount || 0).toFixed(2)}</span>
+                </div>
+              )) : <p className="text-sm text-muted-foreground">No payments found for this patient.</p>}
+            </div>
+          </SectionCard>
         </div>
       </div>
     </div>

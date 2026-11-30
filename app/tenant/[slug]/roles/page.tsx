@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { AlertTriangle, Check, Edit, Eye, Filter, Key, Loader2, Plus, RefreshCw, Search, Shield, ShieldCheck, Trash2, UserPlus, Users, X } from "lucide-react";
+import { DashboardStatusBadge } from "@/components/zyraos-dashboard";
+import { Button, Card, Input, PageHeader, SectionCard, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
 import { useTenantPath } from "@/hooks/useTenantPath";
-
-const orange = "#F97316";
 
 type Permission = { id: string; key: string; resource: string; action: string; description?: string };
 type Role = { id: string; name: string; label: string; description: string; userCount: number; permissions: Permission[]; permissionIds: string[]; createdAt: string; isSystem: boolean };
@@ -158,57 +158,68 @@ export default function RolesPermissionsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Access Control</p>
-          <h1 className="mt-1 text-3xl font-bold text-foreground">Roles & Permissions</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Manage tenant roles, permission scopes, and user access for the hospital dashboard.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => loadAccessControl()} disabled={refreshing} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-semibold hover:bg-muted disabled:opacity-60"><RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} /> Refresh</button>
-          <button onClick={openCreateRole} className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-90" style={{ backgroundColor: orange }}><Plus className="size-4" /> Add Role</button>
-        </div>
+    <div className="space-y-4 sm:space-y-6">
+      <PageHeader
+        eyebrow="Access Control"
+        title="Roles & Permissions"
+        description="Manage tenant roles, permission scopes, and user access for the hospital dashboard."
+        actions={
+          <>
+            <Button onClick={() => loadAccessControl()} disabled={refreshing} variant="outline">
+              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+            <Button onClick={openCreateRole}>
+              <Plus />
+              Add Role
+            </Button>
+          </>
+        }
+      />
+
+      {error ? <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{error}</div> : null}
+      {success ? <div className="rounded-2xl border border-success/30 bg-success/10 p-4 text-sm text-success">{success}</div> : null}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Roles" value={stats.totalRoles} subtitle={`${stats.customRoles} custom roles`} icon={ShieldCheck} tone="primary" />
+        <StatCard title="Permissions" value={stats.totalPermissions} subtitle={`${stats.resources} resources protected`} icon={Key} tone="info" />
+        <StatCard title="Users" value={stats.users} subtitle={`${stats.activeUsers} active users`} icon={Users} tone="success" />
+        <StatCard title="System Roles" value={stats.systemRoles} subtitle="Protected default access profiles" icon={Shield} tone="neutral" />
       </div>
 
-      {error ? <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">{error}</div> : null}
-      {success ? <div className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-200">{success}</div> : null}
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Stat title="Roles" value={stats.totalRoles} subtitle={`${stats.customRoles} custom roles`} icon={<ShieldCheck className="size-5" />} />
-        <Stat title="Permissions" value={stats.totalPermissions} subtitle={`${stats.resources} resources protected`} icon={<Key className="size-5" />} />
-        <Stat title="Users" value={stats.users} subtitle={`${stats.activeUsers} active users`} icon={<Users className="size-5" />} />
-        <Stat title="System Roles" value={stats.systemRoles} subtitle="Protected default access profiles" icon={<Shield className="size-5" />} />
-      </div>
-
-      <div className="border-b border-border">
-        <nav className="flex gap-8 overflow-x-auto">
+      <SectionCard className="py-0" contentClassName="px-2 sm:px-4">
+        <nav className="flex gap-4 overflow-x-auto sm:gap-8">
           {[
             { id: "roles", label: "Roles", icon: ShieldCheck },
             { id: "permissions", label: "Permissions", icon: Key },
             { id: "users", label: "User Management", icon: Users },
           ].map((tab) => (
-            <button key={tab.id} onClick={() => setActiveTab(tab.id as typeof activeTab)} className={`flex items-center gap-2 border-b-2 px-1 py-4 text-sm font-medium transition-colors ${activeTab === tab.id ? "border-orange-500 text-orange-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            <button key={tab.id} onClick={() => setActiveTab(tab.id as typeof activeTab)} className={`flex shrink-0 items-center gap-2 border-b-2 px-1 py-4 text-sm font-medium transition-colors ${activeTab === tab.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
               <tab.icon className="size-4" />
               {tab.label}
             </button>
           ))}
         </nav>
-      </div>
+      </SectionCard>
 
-      <div className="grid gap-3 md:grid-cols-[1fr_220px]">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input placeholder="Search roles, permissions, users..." value={search} onChange={(event) => setSearch(event.target.value)} className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-4 text-sm focus:border-orange-300 focus:outline-none" />
+      <SectionCard>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,220px)]">
+          <div className="relative min-w-0">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input placeholder="Search roles, permissions, users..." value={search} onChange={(event) => setSearch(event.target.value)} className="h-10 pl-10" />
+          </div>
+          <div className="flex min-w-0 items-center gap-2">
+            <Filter className="size-4 shrink-0 text-muted-foreground" />
+            <select value={resourceFilter} onChange={(event) => setResourceFilter(event.target.value)} className="h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring">
+              <option value="all">All resources</option>
+              {resources.map((resource) => <option key={resource} value={resource}>{resource}</option>)}
+            </select>
+          </div>
         </div>
-        <select value={resourceFilter} onChange={(event) => setResourceFilter(event.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm focus:border-orange-300 focus:outline-none">
-          <option value="all">All resources</option>
-          {resources.map((resource) => <option key={resource} value={resource}>{resource}</option>)}
-        </select>
-      </div>
+      </SectionCard>
 
       {loading ? (
-        <div className="flex items-center justify-center py-16"><Loader2 className="size-6 animate-spin text-orange-500" /></div>
+        <div className="flex items-center justify-center py-16"><Loader2 className="size-6 animate-spin text-primary" /></div>
       ) : (
         <>
           {activeTab === "roles" ? <RolesTab roles={filteredRoles} onEdit={openEditRole} onDelete={deleteRole} busy={busy} /> : null}
@@ -218,106 +229,167 @@ export default function RolesPermissionsPage() {
       )}
 
       {showCreateRole ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-xl">
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-semibold text-foreground">{editingRole ? `Edit ${editingRole.label}` : "Add Role"}</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="max-h-[90vh] w-full max-w-4xl gap-4 overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-xl sm:p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-soft-foreground">Role Editor</p>
+                <h2 className="mt-1 text-xl font-semibold text-foreground">{editingRole ? `Edit ${editingRole.label}` : "Add Role"}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">{editingRole ? "Update the permission scope for this role." : "Create a custom tenant role and assign permission scopes."}</p>
               </div>
-              <button onClick={() => setShowCreateRole(false)} className="rounded-lg border border-border p-2 hover:bg-muted"><X className="size-4" /></button>
+              <Button onClick={() => setShowCreateRole(false)} variant="ghost" size="icon-sm" aria-label="Close role editor"><X className="size-4" /></Button>
             </div>
             {!editingRole ? (
-              <div className="mb-5 grid gap-4 md:grid-cols-2">
-                <label className="space-y-1"><span className="text-sm font-medium">Role name</span><input value={roleName} onChange={(event) => setRoleName(event.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label>
-                <label className="space-y-1"><span className="text-sm font-medium">Description</span><input value={roleDescription} onChange={(event) => setRoleDescription(event.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="min-w-0 space-y-1"><span className="text-sm font-medium">Role name</span><Input value={roleName} onChange={(event) => setRoleName(event.target.value)} className="h-10" /></label>
+                <label className="min-w-0 space-y-1"><span className="text-sm font-medium">Description</span><Input value={roleDescription} onChange={(event) => setRoleDescription(event.target.value)} className="h-10" /></label>
               </div>
             ) : null}
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {permissions.map((permission) => (
-                <button key={permission.id} type="button" onClick={() => togglePermission(permission.id)} className={`rounded-xl border p-3 text-left transition-colors ${selectedPermissionIds.includes(permission.id) ? "border-orange-300 bg-orange-50 text-orange-900" : "border-border hover:bg-muted/50"}`}>
+                <button key={permission.id} type="button" onClick={() => togglePermission(permission.id)} className={`min-w-0 rounded-xl border p-3 text-left transition-colors ${selectedPermissionIds.includes(permission.id) ? "border-primary/40 bg-primary-soft text-primary-soft-foreground" : "border-border hover:bg-muted/50"}`}>
                   <p className="text-sm font-semibold">{permission.key}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{permission.description || `${permission.action} ${permission.resource}`}</p>
                 </button>
               ))}
             </div>
-            <div className="mt-6 flex justify-end gap-2 border-t border-border pt-5">
-              <button onClick={() => setShowCreateRole(false)} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">Cancel</button>
-              <button onClick={saveRole} disabled={busy || (!editingRole && !roleName.trim())} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? <Loader2 className="size-4 animate-spin" /> : null} Save Role</button>
+            <div className="flex flex-col gap-2 border-t border-border pt-5 sm:flex-row sm:justify-end">
+              <Button onClick={() => setShowCreateRole(false)} variant="outline">Cancel</Button>
+              <Button onClick={saveRole} disabled={busy || (!editingRole && !roleName.trim())}>
+                {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+                Save Role
+              </Button>
             </div>
-          </div>
+          </Card>
         </div>
       ) : null}
     </div>
   );
 }
 
-function Stat({ title, value, subtitle, icon }: { title: string; value: string | number; subtitle: string; icon: React.ReactNode }) {
-  return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center gap-3"><div className="flex size-10 items-center justify-center rounded-full bg-orange-50 text-orange-600">{icon}</div><div><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</p><p className="text-2xl font-semibold text-foreground">{value}</p><p className="text-xs text-muted-foreground">{subtitle}</p></div></div></div>;
-}
-
 function RolesTab({ roles, onEdit, onDelete, busy }: { roles: Role[]; onEdit: (role: Role) => void; onDelete: (role: Role) => void; busy: boolean }) {
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {roles.map((role) => (
-          <div key={role.id} className="rounded-xl border border-border bg-card p-6">
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3"><div className="flex size-10 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><ShieldCheck className="size-5" /></div><div><h3 className="font-semibold text-foreground">{role.label}</h3><p className="text-xs text-muted-foreground">{role.userCount} users, {role.permissions.length} permissions</p></div></div>
+          <SectionCard
+            key={role.id}
+            title={role.label}
+            description={`${role.userCount} users, ${role.permissions.length} permissions`}
+            leadIcon={<ShieldCheck className="size-4" />}
+            className="min-w-0"
+            actions={
               <div className="flex gap-1">
-                <button onClick={() => onEdit(role)} disabled={busy} className="flex size-8 items-center justify-center rounded-lg hover:bg-muted disabled:opacity-50"><Edit className="size-4" /></button>
-                {!role.isSystem ? <button onClick={() => onDelete(role)} disabled={busy} className="flex size-8 items-center justify-center rounded-lg hover:bg-red-50 hover:text-red-600 disabled:opacity-50"><Trash2 className="size-4" /></button> : null}
+                <Button onClick={() => onEdit(role)} disabled={busy} variant="ghost" size="icon-sm" aria-label={`Edit ${role.label}`}><Edit className="size-4" /></Button>
+                {!role.isSystem ? <Button onClick={() => onDelete(role)} disabled={busy} variant="ghost" size="icon-sm" aria-label={`Delete ${role.label}`} className="text-destructive hover:text-destructive"><Trash2 className="size-4" /></Button> : null}
               </div>
+            }
+          >
+            <p className="text-sm text-muted-foreground">{role.description}</p>
+            <div className="flex flex-wrap gap-1">
+              {role.permissions.slice(0, 6).map((permission, index) => <span key={`${role.id}-${permission.id}-${index}`} className="rounded-lg border border-border bg-muted/60 px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{permission.key}</span>)}
+              {role.permissions.length > 6 ? <span className="rounded-lg border border-border bg-muted/60 px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">+{role.permissions.length - 6} more</span> : null}
             </div>
-            <p className="mb-4 text-sm text-muted-foreground">{role.description}</p>
-            <div className="flex flex-wrap gap-1">{role.permissions.slice(0, 6).map((permission, index) => <span key={`${role.id}-${permission.id}-${index}`} className="rounded-md bg-muted px-2 py-1 text-xs font-medium">{permission.key}</span>)}{role.permissions.length > 6 ? <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium">+{role.permissions.length - 6} more</span> : null}</div>
-          </div>
+          </SectionCard>
         ))}
       </div>
-      <div className="rounded-xl border border-blue-200 bg-blue-50 p-6 text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200"><div className="flex gap-3"><AlertTriangle className="mt-0.5 size-5" /><p className="text-sm">System roles are protected from deletion. Permission scopes can still be reviewed and updated by hospital admins with role-management access.</p></div></div>
+      <div className="rounded-2xl border border-info/30 bg-info/10 p-4 text-sm text-info">
+        <div className="flex gap-3"><AlertTriangle className="mt-0.5 size-5 shrink-0" /><p>System roles are protected from deletion. Permission scopes can still be reviewed and updated by hospital admins with role-management access.</p></div>
+      </div>
     </div>
   );
 }
 
 function PermissionsTab({ matrix, roles, onEditRole }: { matrix: MatrixRow[]; roles: Role[]; onEditRole: (role: Role) => void }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="border-b border-border p-6"><h3 className="flex items-center gap-2 font-semibold text-foreground"><Key className="size-5 text-orange-500" /> Permission Matrix</h3><p className="mt-1 text-xs text-muted-foreground">Resource actions and the roles currently carrying each permission scope.</p></div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="px-6 py-3 text-left">Resource</th><th className="px-6 py-3 text-center">Create</th><th className="px-6 py-3 text-center">Read</th><th className="px-6 py-3 text-center">Update</th><th className="px-6 py-3 text-center">Delete</th><th className="px-6 py-3 text-left">Assigned Roles</th><th className="px-6 py-3 text-center">Actions</th></tr></thead>
-          <tbody className="divide-y divide-border">
-            {matrix.map((row) => (
-              <tr key={row.resource} className="hover:bg-muted/40"><td className="px-6 py-4 font-medium capitalize">{row.resource}</td>{["create", "read", "update", "delete"].map((action) => <td key={action} className="px-6 py-4 text-center">{row.actions[action] ? <span className="inline-flex size-8 items-center justify-center rounded-lg bg-green-50 text-green-600"><Check className="size-4" /></span> : <span className="inline-flex size-8 items-center justify-center rounded-lg bg-muted text-muted-foreground"><X className="size-4" /></span>}</td>)}<td className="px-6 py-4"><div className="flex flex-wrap gap-1">{row.assignedRoles.slice(0, 4).map((role) => <span key={role} className="rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-600">{role}</span>)}{row.assignedRoles.length > 4 ? <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium">+{row.assignedRoles.length - 4}</span> : null}</div></td><td className="px-6 py-4 text-center"><button onClick={() => roles[0] && onEditRole(roles[0])} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted"><Edit className="size-3" /> Manage</button></td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <SectionCard title="Permission Matrix" description="Resource actions and the roles currently carrying each permission scope." className="min-w-0" flush contentClassName="p-0">
+      <Table>
+        <TableHeader className="bg-muted/50">
+          <TableRow>
+            <TableHead className="px-4 py-3 text-xs uppercase tracking-wider">Resource</TableHead>
+            <TableHead className="px-4 py-3 text-center text-xs uppercase tracking-wider">Create</TableHead>
+            <TableHead className="px-4 py-3 text-center text-xs uppercase tracking-wider">Read</TableHead>
+            <TableHead className="px-4 py-3 text-center text-xs uppercase tracking-wider">Update</TableHead>
+            <TableHead className="px-4 py-3 text-center text-xs uppercase tracking-wider">Delete</TableHead>
+            <TableHead className="px-4 py-3 text-xs uppercase tracking-wider">Assigned Roles</TableHead>
+            <TableHead className="px-4 py-3 text-center text-xs uppercase tracking-wider">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {matrix.map((row) => (
+            <TableRow key={row.resource}>
+              <TableCell className="px-4 py-3 font-medium capitalize">{row.resource}</TableCell>
+              {["create", "read", "update", "delete"].map((action) => (
+                <TableCell key={action} className="px-4 py-3 text-center">
+                  {row.actions[action] ? <span className="inline-flex size-8 items-center justify-center rounded-lg bg-success/10 text-success"><Check className="size-4" /></span> : <span className="inline-flex size-8 items-center justify-center rounded-lg bg-muted text-muted-foreground"><X className="size-4" /></span>}
+                </TableCell>
+              ))}
+              <TableCell className="px-4 py-3">
+                <div className="flex flex-wrap gap-1">
+                  {row.assignedRoles.slice(0, 4).map((role) => <span key={role} className="rounded-lg border border-primary/20 bg-primary-soft px-2 py-1 text-xs font-medium text-primary-soft-foreground">{role}</span>)}
+                  {row.assignedRoles.length > 4 ? <span className="rounded-lg border border-border bg-muted px-2 py-1 text-xs font-medium">+{row.assignedRoles.length - 4}</span> : null}
+                </div>
+              </TableCell>
+              <TableCell className="px-4 py-3 text-center">
+                <Button onClick={() => roles[0] && onEditRole(roles[0])} variant="outline" size="xs"><Edit className="size-3" /> Manage</Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </SectionCard>
   );
 }
 
 function UsersTab({ users, roles, tenantPath, onRoleChange, busy }: { users: AccessUser[]; roles: Role[]; tenantPath: (path: string) => string; onRoleChange: (userId: string, roleId: string) => void; busy: boolean }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-6"><div><h3 className="font-semibold text-foreground">User Management</h3><p className="text-xs text-muted-foreground">Review users, open access details, and change tenant role assignment.</p></div><Link href={tenantPath("/staff-management/new")} className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white" style={{ backgroundColor: orange }}><UserPlus className="size-4" /> Add Staff User</Link></div>
+    <SectionCard
+      title="User Management"
+      description="Review users, open access details, and change tenant role assignment."
+      className="min-w-0"
+      flush
+      contentClassName="p-0"
+      actions={
+        <Button asChild>
+          <Link href={tenantPath("/staff-management/new")}>
+            <UserPlus />
+            Add Staff User
+          </Link>
+        </Button>
+      }
+    >
       <div className="divide-y divide-border">
         {users.map((user) => {
           const selectedRole = roles.find((role) => user.roles.includes(role.name) || user.role === role.name)?.id || "";
           return (
-            <div key={user.id} className="grid gap-4 p-6 lg:grid-cols-[1fr_220px_180px_120px] lg:items-center">
-              <div className="flex items-center gap-4">
+            <div key={user.id} className="grid grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,220px)_minmax(0,180px)_auto] lg:items-center">
+              <div className="flex min-w-0 items-center gap-3">
                 <UserAvatar user={user} />
-                <div><p className="font-semibold text-foreground">{user.fullName}</p><p className="text-sm text-muted-foreground">{user.email}</p><p className="mt-1 text-xs text-muted-foreground">{user.department || "No department"} {user.forcePasswordChange ? " / password change required" : ""}</p></div>
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-foreground">{user.fullName}</p>
+                  <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{user.department || "No department"} {user.forcePasswordChange ? " / password change required" : ""}</p>
+                </div>
               </div>
-              <select value={selectedRole} onChange={(event) => onRoleChange(user.id, event.target.value)} disabled={busy} className="h-10 rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-60"><option value="">Unassigned</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}</select>
-              <div><span className={`rounded-full px-3 py-1 text-xs font-semibold ${user.isActive ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{user.isActive ? "Active" : "Inactive"}</span><p className="mt-1 text-xs text-muted-foreground">Last updated {formatDate(user.lastActive)}</p></div>
-              <Link href={tenantPath(`/roles/users/${user.id}`)} className="inline-flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-muted"><Eye className="size-4" /> View</Link>
+              <select value={selectedRole} onChange={(event) => onRoleChange(user.id, event.target.value)} disabled={busy} className="h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm outline-none disabled:opacity-60">
+                <option value="">Unassigned</option>
+                {roles.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
+              </select>
+              <div className="min-w-0">
+                <DashboardStatusBadge status={user.isActive ? "active" : "inactive"} />
+                <p className="mt-1 text-xs text-muted-foreground">Last updated {formatDate(user.lastActive)}</p>
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <Link href={tenantPath(`/roles/users/${user.id}`)}>
+                  <Eye />
+                  View
+                </Link>
+              </Button>
             </div>
           );
         })}
       </div>
-    </div>
+    </SectionCard>
   );
 }
 
@@ -331,14 +403,14 @@ function UserAvatar({ user }: { user: AccessUser }) {
       <img
         src={user.avatar}
         alt={`${user.fullName} profile`}
-        className="size-10 rounded-full border border-border object-cover"
+        className="size-10 shrink-0 rounded-lg border border-border object-cover"
         referrerPolicy="no-referrer"
       />
     );
   }
 
   return (
-    <div className="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-orange-600 text-sm font-semibold text-white">
+    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-sm font-semibold text-primary-soft-foreground">
       {initials(user.fullName)}
     </div>
   );

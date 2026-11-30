@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { PageHeader } from "@/components/ui";
 import { IntegrationManager } from "@/components/integrations/integration-manager";
 
 export default function IntegrationsPage() {
@@ -8,13 +9,12 @@ export default function IntegrationsPage() {
   const slug = params.slug;
 
   return (
-    <div className="container mx-auto space-y-6 py-8">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Integrations</h1>
-        <p className="text-muted-foreground">
-          Connect hospital-wide services with encrypted credentials and sync the verified configuration across the tenant.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Workspace administration"
+        title="Integrations"
+        subtitle="Connect hospital-wide services and sync verified configuration across the tenant."
+      />
 
       <IntegrationManager
         slug={slug}

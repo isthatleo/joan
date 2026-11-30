@@ -312,11 +312,11 @@ export function DashboardDefinitionList({
   return (
     <dl className={cn("divide-y divide-border", className)}>
       {items.map((item) => (
-        <div key={item.label} className="flex items-start justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
+        <div key={item.label} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <dt className="text-sm text-muted-foreground">{item.label}</dt>
           <dd
             className={cn(
-              "text-right text-sm font-medium text-foreground",
+              "break-words text-sm font-medium text-foreground sm:text-right",
               item.mono && "font-mono text-xs tabular-nums"
             )}
           >

@@ -3,6 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Activity, Flag, HeartPulse, PlusCircle, RefreshCw, ShieldAlert, ThermometerSun } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { PageHeader } from "@/components/PageHeader";
+import { SectionCard } from "@/components/SectionCard";
+import { StatCard } from "@/components/StatCard";
+import { DashboardDefinitionList, DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
 type HealthData = {
   latestVitals: { temperature?: string | null; bloodPressure?: string | null; heartRate?: string | null; respiratoryRate?: string | null; oxygenSaturation?: string | null; painScore?: number | null; recordedAt?: string | null; notes?: string | null } | null;
@@ -75,121 +82,132 @@ export default function MyHealthPage() {
   ], [latest]);
 
   if (loading || !data) {
-    return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading health workspace...</div>;
+    return (
+      <div className="flex min-h-64 items-center justify-center p-4">
+        <SectionCard title="My Health" description="Loading health workspace...">
+          <p className="text-sm text-muted-foreground">Loading health workspace...</p>
+        </SectionCard>
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-border bg-card p-6 shadow-sm">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">My Health</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Vitals, goals, and symptom tracking</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Updates here are fed from nurse-recorded vitals and your own health tracking entries.</p>
-        </div>
-        <button onClick={() => loadData()} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
-          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="My Health"
+        title="Vitals, goals, and symptom tracking"
+        subtitle="Updates here are fed from nurse-recorded vitals and your own health tracking entries."
+        actions={
+          <Button size="sm" onClick={() => loadData()}>
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        }
+      />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
-          <div key={card.label} className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">{card.label}</p>
-                <p className="mt-2 text-2xl font-semibold text-foreground">{card.value}</p>
-              </div>
-              <div className="rounded-2xl bg-primary/10 p-3 text-primary"><card.icon className="h-5 w-5" /></div>
-            </div>
-          </div>
+          <StatCard key={card.label} title={card.label} value={card.value} icon={card.icon} tone="primary" />
         ))}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.35fr_1fr]">
         <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-foreground">Vital sign history</h2>
-            <div className="mt-4 overflow-x-auto">
+          <SectionCard title="Vital sign history" description="Nurse-recorded measurements from recent visits." flush>
+            <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="text-left text-muted-foreground"><tr><th className="py-2">Recorded</th><th>Temperature</th><th>Blood Pressure</th><th>Heart Rate</th><th>SpO2</th></tr></thead>
-                <tbody>
+                <thead className="text-left text-muted-foreground">
+                  <tr>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Recorded</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Temperature</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Blood Pressure</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Heart Rate</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">SpO2</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
                   {data.vitalsHistory.map((vital) => (
-                    <tr key={vital.id} className="border-t border-border">
-                      <td className="py-3 text-foreground">{vital.recordedAt ? new Date(vital.recordedAt).toLocaleString() : "-"}</td>
-                      <td>{vital.temperature || "-"}</td>
-                      <td>{vital.bloodPressure || "-"}</td>
-                      <td>{vital.heartRate || "-"}</td>
-                      <td>{vital.oxygenSaturation || "-"}</td>
+                    <tr key={vital.id}>
+                      <td className="whitespace-nowrap px-4 py-3 text-foreground">{vital.recordedAt ? new Date(vital.recordedAt).toLocaleString() : "-"}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{vital.temperature || "-"}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{vital.bloodPressure || "-"}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{vital.heartRate || "-"}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{vital.oxygenSaturation || "-"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </div>
+          </SectionCard>
 
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-foreground">Health goals</h2>
-              <Flag className="h-5 w-5 text-muted-foreground" />
+          <SectionCard title="Health goals" description="Track targets and progress you want to maintain." leadIcon={<Flag className="h-4 w-4" />}>
+            <div className="space-y-5">
+              <div className="grid gap-3 lg:grid-cols-2">
+                <Input value={goalForm.title} onChange={(e) => setGoalForm((current) => ({ ...current, title: e.target.value }))} placeholder="Goal title" aria-label="Goal title" />
+                <Input value={goalForm.target} onChange={(e) => setGoalForm((current) => ({ ...current, target: e.target.value }))} placeholder="Target" aria-label="Goal target" />
+                <Input value={goalForm.unit} onChange={(e) => setGoalForm((current) => ({ ...current, unit: e.target.value }))} placeholder="Unit" aria-label="Goal unit" />
+                <Input type="date" value={goalForm.deadline} onChange={(e) => setGoalForm((current) => ({ ...current, deadline: e.target.value }))} aria-label="Goal deadline" />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={addGoal}>
+                  <PlusCircle className="h-4 w-4" />
+                  Add goal
+                </Button>
+              </div>
+              <div className="space-y-3">
+                {data.goals.length === 0 ? <p className="text-sm text-muted-foreground">No goals logged yet.</p> : data.goals.map((goal) => (
+                  <div key={goal.id} className="min-w-0 rounded-xl border border-border bg-background/70 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="break-words font-medium text-foreground">{goal.title}</p>
+                      <DashboardStatusBadge status={goal.status} />
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">Target: {goal.target} {goal.unit}</p>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
-              <input value={goalForm.title} onChange={(e) => setGoalForm((current) => ({ ...current, title: e.target.value }))} placeholder="Goal title" className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
-              <input value={goalForm.target} onChange={(e) => setGoalForm((current) => ({ ...current, target: e.target.value }))} placeholder="Target" className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
-              <input value={goalForm.unit} onChange={(e) => setGoalForm((current) => ({ ...current, unit: e.target.value }))} placeholder="Unit" className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
-              <input type="date" value={goalForm.deadline} onChange={(e) => setGoalForm((current) => ({ ...current, deadline: e.target.value }))} className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
-            </div>
-            <button onClick={addGoal} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"><PlusCircle className="h-4 w-4" />Add goal</button>
-            <div className="mt-4 space-y-3">
-              {data.goals.length === 0 ? <p className="text-sm text-muted-foreground">No goals logged yet.</p> : data.goals.map((goal) => (
-                <div key={goal.id} className="rounded-2xl border border-border bg-background p-4">
-                  <p className="font-medium text-foreground">{goal.title}</p>
-                  <p className="text-sm text-muted-foreground">Target: {goal.target} {goal.unit}</p>
-                  <p className="mt-2 text-xs uppercase tracking-wide text-muted-foreground">{goal.status}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+          </SectionCard>
         </div>
 
         <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-foreground">Symptom log</h2>
-            <div className="mt-4 space-y-3">
-              <input value={symptomForm.symptom} onChange={(e) => setSymptomForm((current) => ({ ...current, symptom: e.target.value }))} placeholder="Symptom" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
-              <select value={symptomForm.severity} onChange={(e) => setSymptomForm((current) => ({ ...current, severity: Number(e.target.value) }))} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground">
+          <SectionCard title="Symptom log" description="Record how you feel between visits.">
+            <div className="space-y-3">
+              <Input value={symptomForm.symptom} onChange={(e) => setSymptomForm((current) => ({ ...current, symptom: e.target.value }))} placeholder="Symptom" aria-label="Symptom" />
+              <select
+                aria-label="Symptom severity"
+                value={symptomForm.severity}
+                onChange={(e) => setSymptomForm((current) => ({ ...current, severity: Number(e.target.value) }))}
+                className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+              >
                 {[1,2,3,4,5].map((value) => <option key={value} value={value}>Severity {value}</option>)}
               </select>
-              <textarea value={symptomForm.notes} onChange={(e) => setSymptomForm((current) => ({ ...current, notes: e.target.value }))} placeholder="Notes" className="min-h-24 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
-              <button onClick={addSymptom} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">Log symptom</button>
+              <Textarea value={symptomForm.notes} onChange={(e) => setSymptomForm((current) => ({ ...current, notes: e.target.value }))} placeholder="Notes" aria-label="Symptom notes" className="min-h-24" />
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={addSymptom}>Log symptom</Button>
+              </div>
             </div>
-            <div className="mt-4 space-y-3">
+            <div className="mt-5 space-y-3">
               {data.symptoms.length === 0 ? <p className="text-sm text-muted-foreground">No symptoms logged.</p> : data.symptoms.map((symptom) => (
-                <div key={symptom.id} className="rounded-2xl border border-border bg-background p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="font-medium text-foreground">{symptom.symptom}</p>
-                    <span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">Severity {symptom.severity}</span>
+                <div key={symptom.id} className="min-w-0 rounded-xl border border-border bg-background/70 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="break-words font-medium text-foreground">{symptom.symptom}</p>
+                    <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">Severity {symptom.severity}</span>
                   </div>
-                  <p className="mt-2 text-sm text-muted-foreground">{symptom.notes || "No notes added"}</p>
+                  <p className="mt-2 break-words text-sm text-muted-foreground">{symptom.notes || "No notes added"}</p>
                   <p className="mt-2 text-xs text-muted-foreground">{new Date(symptom.recordedAt).toLocaleString()}</p>
                 </div>
               ))}
             </div>
-          </div>
+          </SectionCard>
 
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-foreground">Recorded risks</h2>
-            <div className="mt-4 space-y-4 text-sm">
-              <div>
-                <p className="font-medium text-foreground">Conditions</p>
-                <p className="text-muted-foreground">{data.conditions.join(", ") || "No conditions recorded"}</p>
-              </div>
-              <div>
-                <p className="font-medium text-foreground">Allergies</p>
-                <p className="text-muted-foreground">{data.allergies.join(", ") || "No allergies recorded"}</p>
-              </div>
-            </div>
-          </div>
+          <SectionCard title="Recorded risks" description="Conditions and allergies on file.">
+            <DashboardDefinitionList
+              items={[
+                { label: "Conditions", value: data.conditions.join(", ") || "No conditions recorded" },
+                { label: "Allergies", value: data.allergies.join(", ") || "No allergies recorded" },
+              ]}
+            />
+          </SectionCard>
         </div>
       </div>
     </div>

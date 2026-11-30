@@ -1,6 +1,7 @@
 "use client";
 
-import { PageHeader } from "@/components/ui";
+import { Card, PageHeader, SectionCard, StatCard } from "@/components/ui";
+import { DashboardDefinitionList, DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -103,74 +104,92 @@ export default function InvoiceDetailPage() {
         }
       />
 
-      <div ref={exportRef} className="rounded-2xl border border-border bg-card p-8 shadow-sm space-y-8">
-        <div className="flex flex-col gap-6 border-b border-border pb-6 md:flex-row md:items-start md:justify-between">
-          <div>
-            <p className="text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">Hospital Invoice</p>
-            <h2 className="mt-2 text-2xl font-bold text-foreground">Billing Statement</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Prepared for {invoice.patientName}</p>
-          </div>
-          <div className="grid gap-2 text-sm md:text-right">
-            <p><span className="text-muted-foreground">Invoice No:</span> <span className="font-semibold">{invoice.invoiceNumber || invoice.id}</span></p>
-            <p><span className="text-muted-foreground">Issue Date:</span> <span className="font-semibold">{invoice.createdAt ? new Date(invoice.createdAt).toLocaleDateString() : "-"}</span></p>
-            <p><span className="text-muted-foreground">Due Date:</span> <span className="font-semibold">{invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : "-"}</span></p>
-            <p><span className="text-muted-foreground">Status:</span> <span className="font-semibold uppercase">{invoice.status}</span></p>
-          </div>
-        </div>
+      <div ref={exportRef} className="flex flex-col gap-6">
+        <SectionCard
+          title="Billing Statement"
+          description="Invoice metadata and billing period."
+          actions={<DashboardStatusBadge status={invoice.status || "pending"} />}
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Hospital Invoice</p>
+          <p className="mt-1 text-sm text-muted-foreground">Prepared for {invoice.patientName}</p>
+          <DashboardDefinitionList
+            className="mt-4 sm:grid sm:grid-cols-2 sm:gap-x-8"
+            items={[
+              { label: "Invoice No", value: invoice.invoiceNumber || invoice.id, mono: true },
+              { label: "Issue Date", value: invoice.createdAt ? new Date(invoice.createdAt).toLocaleDateString() : "-", mono: true },
+              { label: "Due Date", value: invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : "-", mono: true },
+            ]}
+          />
+        </SectionCard>
 
         <div className="grid gap-6 md:grid-cols-2">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bill To</p>
-            <p className="mt-2 text-lg font-semibold text-foreground">{invoice.patientName}</p>
+          <SectionCard title="Bill To">
+            <p className="font-semibold text-foreground">{invoice.patientName}</p>
             <p className="text-sm text-muted-foreground">{invoice.patientEmail || "No email on file"}</p>
-          </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Terms</p>
-            <p className="mt-2 text-sm text-foreground">{invoice.paymentTerms || "Standard hospital billing terms"}</p>
+          </SectionCard>
+          <SectionCard title="Terms">
+            <p className="text-sm text-foreground">{invoice.paymentTerms || "Standard hospital billing terms"}</p>
             {invoice.notes ? <p className="mt-3 text-sm text-muted-foreground">{invoice.notes}</p> : null}
+          </SectionCard>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StatCard title="Invoice total" value={`$${invoice.totalAmount.toFixed(2)}`} subtitle="Billed amount" tone="primary" />
+          <StatCard title="Paid" value={`$${invoice.paidAmount.toFixed(2)}`} subtitle="Amount received" tone="success" />
+          <StatCard title="Amount due" value={`$${invoice.amountDue.toFixed(2)}`} subtitle="Outstanding balance" tone="warning" />
+        </div>
+
+        <SectionCard flush title="Line items" description="Services and charges recorded on this invoice.">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead className="bg-muted/40">
+                <tr>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Description</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Category</th>
+                  <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Qty</th>
+                  <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Unit Price</th>
+                  <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Line Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item, index) => {
+                  const qty = Number(item.quantity || 1);
+                  const unitPrice = Number(item.unitPrice ?? item.amount ?? 0);
+                  const lineTotal = Number(item.amount ?? qty * unitPrice);
+                  return (
+                    <tr key={`${item.description}-${index}`} className="border-t border-border">
+                      <td className="px-4 py-3 font-medium">{item.description}</td>
+                      <td className="px-4 py-3 text-muted-foreground capitalize">{item.category || "service"}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{qty}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">${unitPrice.toFixed(2)}</td>
+                      <td className="px-4 py-3 text-right font-semibold tabular-nums">${lineTotal.toFixed(2)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </div>
+        </SectionCard>
 
-        <div className="overflow-hidden rounded-xl border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50">
-              <tr>
-                <th className="px-4 py-3 text-left">Description</th>
-                <th className="px-4 py-3 text-left">Category</th>
-                <th className="px-4 py-3 text-right">Qty</th>
-                <th className="px-4 py-3 text-right">Unit Price</th>
-                <th className="px-4 py-3 text-right">Line Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item, index) => {
-                const qty = Number(item.quantity || 1);
-                const unitPrice = Number(item.unitPrice ?? item.amount ?? 0);
-                const lineTotal = Number(item.amount ?? qty * unitPrice);
-                return (
-                  <tr key={`${item.description}-${index}`} className="border-t border-border">
-                    <td className="px-4 py-3 font-medium">{item.description}</td>
-                    <td className="px-4 py-3 text-muted-foreground capitalize">{item.category || "service"}</td>
-                    <td className="px-4 py-3 text-right">{qty}</td>
-                    <td className="px-4 py-3 text-right">${unitPrice.toFixed(2)}</td>
-                    <td className="px-4 py-3 text-right font-semibold">${lineTotal.toFixed(2)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="ml-auto max-w-sm space-y-3 rounded-xl border border-border bg-background/50 p-5 text-sm">
-          <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>${invoice.totalAmount.toFixed(2)}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Paid</span><span>${invoice.paidAmount.toFixed(2)}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Outstanding</span><span>${invoice.amountDue.toFixed(2)}</span></div>
-          <div className="flex justify-between border-t border-border pt-3 text-base font-bold"><span>Total Due</span><span style={{ color: orange }}>${invoice.amountDue.toFixed(2)}</span></div>
-        </div>
-
-        <div className="rounded-xl bg-orange-500/5 p-4 text-sm text-muted-foreground">
-          <div className="mb-2 flex items-center gap-2 font-semibold text-foreground"><Receipt className="size-4 text-orange-500" />Hospital Billing Notice</div>
-          Please retain this invoice for your records. Prescription, procedure, and service charges shown above are generated from the live billing ledger for this patient account.
+        <div className="grid gap-6 md:grid-cols-2">
+          <SectionCard title="Payment summary" description="Amounts applied to this statement.">
+            <DashboardDefinitionList
+              items={[
+                { label: "Subtotal", value: `$${invoice.totalAmount.toFixed(2)}`, mono: true },
+                { label: "Paid", value: `$${invoice.paidAmount.toFixed(2)}`, mono: true },
+                { label: "Outstanding", value: `$${invoice.amountDue.toFixed(2)}`, mono: true },
+                {
+                  label: "Total Due",
+                  value: <span className="font-semibold" style={{ color: orange }}>${invoice.amountDue.toFixed(2)}</span>,
+                  mono: true,
+                },
+              ]}
+            />
+          </SectionCard>
+          <Card className="border-orange-200/70 bg-orange-50/50 p-4 text-sm text-muted-foreground">
+            <div className="mb-2 flex items-center gap-2 font-semibold text-foreground"><Receipt className="size-4 text-orange-500" />Hospital Billing Notice</div>
+            Please retain this invoice for your records. Prescription, procedure, and service charges shown above are generated from the live billing ledger for this patient account.
+          </Card>
         </div>
       </div>
     </div>

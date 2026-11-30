@@ -33,7 +33,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border bg-gradient-to-t from-primary/[0.03] to-card p-5 shadow-sm transition-shadow hover:shadow-md",
+        "rounded-2xl border border-border bg-gradient-to-t from-primary/[0.03] to-card p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5",
         className
       )}
     >

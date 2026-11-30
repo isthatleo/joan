@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import { eq, and, isNull } from "drizzle-orm";
-import { Badge, Building2 } from "lucide-react";
+import { Building2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { tenantSettings, tenants } from "@/lib/db/schema";
 import { getStaffRows } from "@/lib/tenant-staff";
+import { DashboardDefinitionList, DashboardStatusBadge } from "@/components/zyraos-dashboard";
+import { PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -39,47 +41,59 @@ export default async function StaffIdPublicView({ params, searchParams }: { para
   const cardNumber = card || `CARD-${member.id.slice(0, 8).toUpperCase()}`;
 
   return (
-    <main className="min-h-screen bg-slate-950 p-4 text-white md:p-10">
-      <div className="mx-auto max-w-2xl">
-        <div className="mb-6 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
-          Verified staff ID front view. Confirm the person holding the card matches the profile photo and active status.
-        </div>
-        <section className="overflow-hidden rounded-[2rem] border border-white/15 bg-slate-900 shadow-2xl">
-          <div className="p-7" style={{ background: `linear-gradient(135deg, ${accent}, transparent 58%)` }}>
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
-                {logoUrl ? <img src={logoUrl} alt="" className="size-14 rounded-2xl bg-white/15 object-contain p-2" /> : <div className="flex size-14 items-center justify-center rounded-2xl bg-white/15"><Building2 className="size-7" /></div>}
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/75">Official Staff ID</p>
-                  <h1 className="mt-1 text-xl font-black">{tenant.name}</h1>
+    <main className="min-h-screen bg-muted/40 p-4 text-foreground sm:p-6 lg:p-10">
+      <div className="mx-auto max-w-3xl space-y-4 sm:space-y-6">
+        <PageHeader
+          eyebrow="Verified Staff ID"
+          title="Staff ID Verification"
+          description="Verified staff ID front view. Confirm the person holding the card matches the profile photo and active status."
+        />
+
+        <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+          <div className="h-1 w-full" style={{ background: accent }} />
+          <div className="p-4 sm:p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+              <div className="flex min-w-0 items-center gap-3">
+                {logoUrl ? <img src={logoUrl} alt="" className="size-14 shrink-0 rounded-2xl border border-border bg-muted object-contain p-2" /> : <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-border bg-muted text-muted-foreground"><Building2 className="size-7" /></div>}
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-muted-foreground">Official Staff ID</p>
+                  <h2 className="mt-1 truncate text-xl font-black text-foreground sm:text-2xl">{tenant.name}</h2>
                 </div>
               </div>
-              <span className={`rounded-full px-3 py-1 text-xs font-bold ${member.isActive ? "bg-emerald-400/20 text-emerald-100" : "bg-red-400/20 text-red-100"}`}>{member.isActive ? "ACTIVE" : "INACTIVE"}</span>
+              <DashboardStatusBadge status={member.isActive ? "active" : "inactive"} />
             </div>
 
-            <div className="mt-8 grid gap-5 sm:grid-cols-[148px_1fr]">
-              {member.avatar ? <img src={member.avatar} alt={`${member.fullName} avatar`} className="size-36 rounded-[1.5rem] border border-white/30 object-cover" /> : <div className="flex size-36 items-center justify-center rounded-[1.5rem] border border-white/30 bg-white/15 text-4xl font-black">{initials(member.fullName)}</div>}
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-6">
+              {member.avatar ? (
+                <img src={member.avatar} alt={`${member.fullName} avatar`} className="size-36 max-w-full rounded-2xl border border-border object-cover" />
+              ) : (
+                <div className="flex size-36 max-w-full items-center justify-center rounded-2xl border border-border bg-muted text-4xl font-black text-muted-foreground">{initials(member.fullName)}</div>
+              )}
               <div className="min-w-0">
-                <p className="text-xs uppercase tracking-[0.2em] text-white/70">Employee</p>
-                <h2 className="mt-1 text-4xl font-black leading-tight">{member.fullName}</h2>
-                <p className="mt-2 text-lg font-bold text-white/90">{member.title || member.roleLabel}</p>
-                <p className="text-sm text-white/75">{member.department || "General Department"}</p>
-                <div className="mt-5 grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-white/12 p-3"><p className="text-white/65">Employee No.</p><p className="mt-1 font-mono font-black">{member.employeeId || member.id.slice(0, 8).toUpperCase()}</p></div>
-                  <div className="rounded-xl bg-white/12 p-3"><p className="text-white/65">Card No.</p><p className="mt-1 font-mono font-black">{cardNumber}</p></div>
-                  <div className="rounded-xl bg-white/12 p-3"><p className="text-white/65">License</p><p className="mt-1 font-mono font-black">{member.licenseNumber || "N/A"}</p></div>
-                  <div className="rounded-xl bg-white/12 p-3"><p className="text-white/65">Started</p><p className="mt-1 font-mono font-black">{formatDate(member.startDate || member.createdAt)}</p></div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Employee</p>
+                <h3 className="mt-1 break-words text-3xl font-black leading-tight text-foreground sm:text-4xl">{member.fullName}</h3>
+                <p className="mt-2 text-lg font-bold text-foreground/90">{member.title || member.roleLabel}</p>
+                <p className="text-sm text-muted-foreground">{member.department || "General Department"}</p>
+                <div className="mt-5 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                  <div className="min-w-0 rounded-xl border border-border bg-muted/30 p-3"><p className="text-muted-foreground">Employee No.</p><p className="mt-1 break-all font-mono font-bold tabular-nums text-foreground">{member.employeeId || member.id.slice(0, 8).toUpperCase()}</p></div>
+                  <div className="min-w-0 rounded-xl border border-border bg-muted/30 p-3"><p className="text-muted-foreground">Card No.</p><p className="mt-1 break-all font-mono font-bold tabular-nums text-foreground">{cardNumber}</p></div>
+                  <div className="min-w-0 rounded-xl border border-border bg-muted/30 p-3"><p className="text-muted-foreground">License</p><p className="mt-1 break-all font-mono font-bold text-foreground">{member.licenseNumber || "N/A"}</p></div>
+                  <div className="min-w-0 rounded-xl border border-border bg-muted/30 p-3"><p className="text-muted-foreground">Started</p><p className="mt-1 font-mono font-bold text-foreground">{formatDate(member.startDate || member.createdAt)}</p></div>
                 </div>
               </div>
             </div>
-          </div>
-          <div className="grid gap-3 border-t border-white/15 px-7 py-5 text-sm sm:grid-cols-3">
-            <div><p className="text-white/50">Email</p><p className="font-bold">{member.email}</p></div>
-            <div><p className="text-white/50">Phone</p><p className="font-bold">{member.phone || "Not recorded"}</p></div>
-            <div><p className="text-white/50">Role</p><p className="font-bold">{member.roleLabel}</p></div>
-            <div><p className="text-white/50">Emergency</p><p className="font-bold">{member.emergencyContact || "Not recorded"}</p></div>
-            <div><p className="text-white/50">Department</p><p className="font-bold">{member.department || "General"}</p></div>
-            <div><p className="text-white/50">Address</p><p className="font-bold">{member.address || "Not recorded"}</p></div>
+
+            <DashboardDefinitionList
+              className="mt-6 border-t border-border pt-4"
+              items={[
+                { label: "Email", value: member.email },
+                { label: "Phone", value: member.phone || "Not recorded" },
+                { label: "Role", value: member.roleLabel },
+                { label: "Emergency", value: member.emergencyContact || "Not recorded" },
+                { label: "Department", value: member.department || "General" },
+                { label: "Address", value: member.address || "Not recorded" },
+              ]}
+            />
           </div>
         </section>
       </div>
