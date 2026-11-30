@@ -184,8 +184,8 @@ export default function SuperAdminSettings() {
 
   if (!settings) {
     return (
-      <div className="space-y-6">
-        <PageHeader title="Platform Settings" subtitle="Configure platform-wide settings for every tenant and dashboard" />
+      <div className="flex flex-col gap-6">
+        <PageHeader className="mb-0" eyebrow="PLATFORM / SETTINGS" title="Platform Settings" subtitle="Configure platform-wide settings for every tenant and dashboard" />
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>{error || "Unable to load platform settings."}</AlertDescription>
@@ -197,8 +197,8 @@ export default function SuperAdminSettings() {
   const active = sections.find((section) => section.id === activeSection) || sections[0];
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Platform Settings" subtitle="System-wide settings synced across all tenant dashboards and platform surfaces" />
+    <div className="flex flex-col gap-6">
+      <PageHeader className="mb-0" eyebrow="PLATFORM / SETTINGS" title="Platform Settings" subtitle="System-wide settings synced across all tenant dashboards and platform surfaces" />
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Badge variant="outline">Sync v{settings.sync?.version || 1}</Badge>
@@ -274,7 +274,7 @@ export default function SuperAdminSettings() {
           </CardContent>
         </Card>
 
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           {activeSection !== "profile" && (
             <Card>
               <CardHeader>
@@ -344,7 +344,7 @@ function SectionRenderer({
       );
     case "branding":
       return (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           <Grid>
             <TextField label="Logo URL" value={settings.branding.logoUrl} onChange={(value) => updateSection("branding", { logoUrl: value })} />
             <TextField label="Favicon URL" value={settings.branding.faviconUrl} onChange={(value) => updateSection("branding", { faviconUrl: value })} />

@@ -6,8 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { AlertTriangle, Clock3, FilePlus2, FlaskConical, Loader2, RefreshCw, Search, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
-import { Topbar } from "@/components/Topbar";
 import { KPICard } from "@/components/KPICard";
+import { PageHeader, SectionCard, StatusPill } from "@/components/ui";
 
 type LabOrder = {
   id: string;
@@ -42,27 +42,27 @@ type OrdersResponse = {
 const priorities = ["all", "routine", "urgent", "critical"];
 const statuses = ["all", "ordered", "in_progress", "completed", "cancelled"];
 
-function badgeTone(status: string | null) {
+function statusTone(status: string | null): "success" | "info" | "destructive" | "warning" {
   switch (status) {
     case "completed":
-      return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "success";
     case "in_progress":
-      return "bg-blue-500/10 text-blue-700 dark:text-blue-300";
+      return "info";
     case "cancelled":
-      return "bg-rose-500/10 text-rose-700 dark:text-rose-300";
+      return "destructive";
     default:
-      return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
+      return "warning";
   }
 }
 
-function priorityTone(priority: string | null) {
+function priorityTone(priority: string | null): "destructive" | "warning" | "neutral" {
   switch (priority) {
     case "critical":
-      return "bg-rose-500/10 text-rose-700 dark:text-rose-300";
+      return "destructive";
     case "urgent":
-      return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
+      return "warning";
     default:
-      return "bg-muted text-muted-foreground";
+      return "neutral";
   }
 }
 
@@ -112,33 +112,31 @@ export default function LabOrdersPage() {
   const stats = ordersQuery.data?.stats;
 
   return (
-    <div className="space-y-6">
-      <Topbar breadcrumbs={[{ label: "Dashboard", href: "/doctor" }, { label: "Lab Orders" }]} />
-
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Lab Orders</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Create, monitor, and manage doctor-initiated lab work using live order data.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => ordersQuery.refetch()}
-            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground"
-          >
-            <RefreshCw className={`h-4 w-4 ${ordersQuery.isRefetching ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-          <Link
-            href="/lab-orders/new"
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          >
-            <FilePlus2 className="h-4 w-4" />
-            New Lab Order
-          </Link>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / LABORATORY"
+        title="Lab Orders"
+        subtitle="Create, monitor, and manage doctor-initiated lab work using live order data."
+        className="mb-0"
+        actions={
+          <>
+            <button
+              onClick={() => ordersQuery.refetch()}
+              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
+            >
+              <RefreshCw className={`h-4 w-4 ${ordersQuery.isRefetching ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+            <Link
+              href="/lab-orders/new"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              <FilePlus2 className="h-4 w-4" />
+              New Lab Order
+            </Link>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
         <KPICard title="Total Orders" value={stats?.total ?? 0} subtitle="Doctor scoped" tone="info" icon={FlaskConical} />
@@ -149,17 +147,16 @@ export default function LabOrdersPage() {
       </div>
 
       {ordersQuery.isError && (
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive-soft px-4 py-3 text-sm text-destructive-soft-foreground">
           {(ordersQuery.error as Error).message}
         </div>
       )}
 
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground">Order Worklist</h2>
-            <p className="text-sm text-muted-foreground">Filter by patient, status, priority, or test code.</p>
-          </div>
+      <SectionCard
+        title="Order Worklist"
+        description="Filter by patient, status, priority, or test code."
+        flush
+        actions={
           <div className="flex flex-col gap-2 sm:flex-row">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -193,100 +190,100 @@ export default function LabOrdersPage() {
               ))}
             </select>
           </div>
-        </div>
-
-        <div className="overflow-hidden rounded-xl border border-border">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-border text-sm">
-              <thead className="bg-muted/40 text-left text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Patient</th>
-                  <th className="px-4 py-3 font-medium">Test</th>
-                  <th className="px-4 py-3 font-medium">Priority</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Ordered</th>
-                  <th className="px-4 py-3 font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border bg-card">
-                {ordersQuery.isLoading ? (
+        }
+        >
+          <div className="overflow-hidden rounded-xl border border-border">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-border text-sm">
+                <thead className="bg-muted/40 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                   <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
-                      <Loader2 className="mx-auto h-5 w-5 animate-spin" />
-                    </td>
+                    <th className="px-4 py-3 font-medium">Patient</th>
+                    <th className="px-4 py-3 font-medium">Test</th>
+                    <th className="px-4 py-3 font-medium">Priority</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">Ordered</th>
+                    <th className="px-4 py-3 font-medium">Actions</th>
                   </tr>
-                ) : orders.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center">
-                      <FlaskConical className="mx-auto h-8 w-8 text-muted-foreground" />
-                      <p className="mt-3 text-sm font-medium text-foreground">No lab orders found.</p>
-                      <p className="mt-1 text-sm text-muted-foreground">Create a new order or adjust the active filters.</p>
-                    </td>
-                  </tr>
-                ) : (
-                  orders.map((order) => (
-                    <tr key={order.id}>
-                      <td className="px-4 py-3">
-                        <div className="space-y-1">
-                          <p className="font-medium text-foreground">{order.patientName}</p>
-                          <p className="text-xs text-muted-foreground">{order.globalPatientId || "No patient number"}</p>
-                          <p className="text-xs text-muted-foreground">{order.patientPhone || order.patientEmail || "No contact on file"}</p>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div>
-                          <p className="font-medium text-foreground">{order.testName || "Unnamed test"}</p>
-                          <p className="text-xs text-muted-foreground">{order.testCode || "No code"} · {order.category || "General"}</p>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${priorityTone(order.priority)}`}>
-                          {order.priority || "routine"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${badgeTone(order.status)}`}>
-                          {(order.status || "ordered").replace("_", " ")}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-foreground">
-                        <div>
-                          <p>{order.orderedAt ? format(new Date(order.orderedAt), "MMM dd, yyyy") : "-"}</p>
-                          <p className="text-xs text-muted-foreground">{order.dueDate ? `Due ${format(new Date(order.dueDate), "MMM dd, h:mm a")}` : "No due date"}</p>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-2">
-                          <Link
-                            href={`/lab-results?orderId=${order.id}`}
-                            className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground"
-                          >
-                            View Results
-                          </Link>
-                          {order.status === "ordered" && (
-                            <button
-                              onClick={() => orderAction.mutate({ id: order.id, nextStatus: "cancelled" })}
-                              className="rounded-lg border border-destructive/30 px-2.5 py-1.5 text-xs font-medium text-destructive"
-                            >
-                              Cancel
-                            </button>
-                          )}
-                          {order.priority === "critical" && (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-300">
-                              <ShieldAlert className="h-3 w-3" />
-                              Escalated
-                            </span>
-                          )}
-                        </div>
+                </thead>
+                <tbody className="divide-y divide-border bg-card">
+                  {ordersQuery.isLoading ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
+                        <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : orders.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-12 text-center">
+                        <FlaskConical className="mx-auto h-8 w-8 text-muted-foreground" />
+                        <p className="mt-3 text-sm font-medium text-foreground">No lab orders found.</p>
+                        <p className="mt-1 text-sm text-muted-foreground">Create a new order or adjust the active filters.</p>
+                      </td>
+                    </tr>
+                  ) : (
+                    orders.map((order) => (
+                      <tr key={order.id}>
+                        <td className="px-4 py-3">
+                          <div className="space-y-1">
+                            <p className="font-medium text-foreground">{order.patientName}</p>
+                            <p className="text-xs text-muted-foreground">{order.globalPatientId || "No patient number"}</p>
+                            <p className="text-xs text-muted-foreground">{order.patientPhone || order.patientEmail || "No contact on file"}</p>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div>
+                            <p className="font-medium text-foreground">{order.testName || "Unnamed test"}</p>
+                            <p className="text-xs text-muted-foreground">{order.testCode || "No code"} · {order.category || "General"}</p>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusPill tone={priorityTone(order.priority)} className="capitalize">
+                            {order.priority || "routine"}
+                          </StatusPill>
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusPill tone={statusTone(order.status)} className="capitalize">
+                            {(order.status || "ordered").replace("_", " ")}
+                          </StatusPill>
+                        </td>
+                        <td className="px-4 py-3 text-foreground">
+                          <div className="tabular-nums">
+                            <p>{order.orderedAt ? format(new Date(order.orderedAt), "MMM dd, yyyy") : "-"}</p>
+                            <p className="text-xs text-muted-foreground">{order.dueDate ? `Due ${format(new Date(order.dueDate), "MMM dd, h:mm a")}` : "No due date"}</p>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-2">
+                            <Link
+                              href={`/lab-results?orderId=${order.id}`}
+                              className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/40"
+                            >
+                              View Results
+                            </Link>
+                            {order.status === "ordered" && (
+                              <button
+                                onClick={() => orderAction.mutate({ id: order.id, nextStatus: "cancelled" })}
+                                className="rounded-lg border border-destructive/30 px-2.5 py-1.5 text-xs font-medium text-destructive hover:bg-destructive-soft"
+                              >
+                                Cancel
+                              </button>
+                            )}
+                            {order.priority === "critical" && (
+                              <StatusPill tone="destructive" withDot>
+                                <ShieldAlert className="h-3 w-3" />
+                                Escalated
+                              </StatusPill>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      </section>
+        </SectionCard>
     </div>
   );
 }

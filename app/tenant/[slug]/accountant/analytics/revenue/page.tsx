@@ -1,5 +1,8 @@
 "use client";
 
+import { PageHeader, SectionCard, KPICard } from "@/components/ui";
+
+
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import {
@@ -147,39 +150,38 @@ export default function AccountantRevenueTrackingPage() {
     chartPoints.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point[key]}`).join(" ");
 
   return (
-    <div ref={exportRef} className="space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Accountant Dashboard</p>
-          <h1 className="text-3xl font-bold text-foreground mt-1">Revenue Tracking</h1>
-          <p className="text-sm text-muted-foreground mt-1">Monitor revenue trends, sources, and financial performance.</p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all disabled:opacity-50"
-          >
-            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-          <button
-            onClick={() => exportRevenueReport("pdf")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
-          >
-            <Download className="size-4" />
-            Export PDF
-          </button>
-          <button
-            onClick={() => exportRevenueReport("png")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
-          >
-            <Eye className="size-4" />
-            Export PNG
-          </button>
-        </div>
-      </div>
+    <div ref={exportRef} className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Financial Operations"
+        title="Revenue Tracking"
+        subtitle="Monitor revenue trends, sources, and financial performance."
+        actions={
+          <div className="flex gap-2">
+            <button
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all disabled:opacity-50"
+            >
+              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+            <button
+              onClick={() => exportRevenueReport("pdf")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
+            >
+              <Download className="size-4" />
+              Export PDF
+            </button>
+            <button
+              onClick={() => exportRevenueReport("png")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
+            >
+              <Eye className="size-4" />
+              Export PNG
+            </button>
+          </div>
+        }
+      />
 
       {/* Time Range Selector */}
       <div className="bg-card border border-border rounded-xl p-4">
@@ -210,76 +212,45 @@ export default function AccountantRevenueTrackingPage() {
 
       {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Total Revenue</p>
-              <p className="text-2xl font-bold text-foreground">
-                {formatCurrency(metrics?.totalRevenue || 0)}
-              </p>
-              <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
-                <TrendingUp className="size-3" />
-                {formatPercentage(metrics?.monthlyGrowth || 0)} from last period
-              </p>
-            </div>
-            <div className="size-12 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-              <DollarSign className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Total Revenue"
+          value={<>{formatCurrency(metrics?.totalRevenue || 0)}</>}
+          subtitle={<><TrendingUp className="size-3" />
+{formatPercentage(metrics?.monthlyGrowth || 0)} from last period</>}
+          icon={DollarSign}
+          tone="success"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Avg Transaction</p>
-              <p className="text-2xl font-bold text-foreground">
-                {formatCurrency(metrics?.averageTransactionValue || 0)}
-              </p>
-              <p className="text-xs text-blue-600 mt-1">Per transaction</p>
-            </div>
-            <div className="size-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-              <Target className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Avg Transaction"
+          value={<>{formatCurrency(metrics?.averageTransactionValue || 0)}</>}
+          subtitle={<>Per transaction</>}
+          icon={Target}
+          tone="info"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Collection Rate</p>
-              <p className="text-2xl font-bold text-foreground">
-                {metrics?.collectionRate || 0}%
-              </p>
-              <p className="text-xs text-purple-600 mt-1">Payment success</p>
-            </div>
-            <div className="size-12 rounded-full bg-purple-50 flex items-center justify-center text-purple-600">
-              <Activity className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Collection Rate"
+          value={<>{metrics?.collectionRate || 0}%</>}
+          subtitle={<>Payment success</>}
+          icon={Activity}
+          tone="primary"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Projected Revenue</p>
-              <p className="text-2xl font-bold text-foreground">
-                {formatCurrency(metrics?.projectedRevenue || 0)}
-              </p>
-              <p className="text-xs text-orange-600 mt-1">Next month estimate</p>
-            </div>
-            <div className="size-12 rounded-full bg-orange-50 flex items-center justify-center text-orange-600">
-              <TrendingUp className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Projected Revenue"
+          value={<>{formatCurrency(metrics?.projectedRevenue || 0)}</>}
+          subtitle={<>Next month estimate</>}
+          icon={TrendingUp}
+          tone="warning"
+        />
       </div>
 
       {/* Revenue Chart */}
-      <div className="bg-card border border-border rounded-xl p-6">
+      <SectionCard title="Revenue Trends">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-4">
-            <h3 className="text-lg font-semibold text-foreground">Revenue Trends</h3>
-            <div className="flex gap-2">
+                        <div className="flex gap-2">
               <button
                 onClick={() => setChartType("line")}
                 className={`p-2 rounded-lg ${chartType === "line" ? "bg-orange-100 text-orange-700" : "text-muted-foreground hover:bg-muted"}`}
@@ -376,14 +347,13 @@ export default function AccountantRevenueTrackingPage() {
             </svg>
           </div>
         )}
-      </div>
+      </SectionCard>
 
       {/* Revenue Sources Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-card border border-border rounded-xl p-6">
+        <SectionCard title="Revenue Sources">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-foreground">Revenue Sources</h3>
-            <PieChart className="size-5 text-muted-foreground" />
+                        <PieChart className="size-5 text-muted-foreground" />
           </div>
           <div className="space-y-4">
             {breakdown.map(source => (
@@ -405,12 +375,11 @@ export default function AccountantRevenueTrackingPage() {
               </div>
             ))}
           </div>
-        </div>
+        </SectionCard>
 
-        <div className="bg-card border border-border rounded-xl p-6">
+        <SectionCard title="Revenue Insights">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-foreground">Revenue Insights</h3>
-            <Zap className="size-5 text-muted-foreground" />
+                        <Zap className="size-5 text-muted-foreground" />
           </div>
           <div className="space-y-4">
             <div className="p-4 bg-green-50 rounded-lg border border-green-200">
@@ -449,14 +418,13 @@ export default function AccountantRevenueTrackingPage() {
               </div>
             </div>
           </div>
-        </div>
+        </SectionCard>
       </div>
 
       {/* Revenue Data Table */}
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
+      <SectionCard flush title="Revenue Details">
         <div className="p-4 border-b border-border">
-          <h3 className="text-lg font-semibold text-foreground">Revenue Details</h3>
-        </div>
+                  </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 border-b border-border">
@@ -518,7 +486,7 @@ export default function AccountantRevenueTrackingPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }

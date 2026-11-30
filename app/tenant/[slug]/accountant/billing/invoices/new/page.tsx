@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader, SectionCard } from "@/components/ui";
+
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -198,38 +200,28 @@ export default function CreateInvoicePage() {
   const total = calculateTotal();
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-4">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Create Invoice"
+        title="New Invoice"
+        subtitle="Create a new invoice for a patient."
+        actions={
           <Link
             href={tenantPath("/accountant/billing/invoices")}
             className="p-2 rounded-lg hover:bg-muted transition-colors"
+            aria-label="Back to invoices"
           >
             <ArrowLeft className="size-5 text-muted-foreground" />
           </Link>
-          <div>
-            <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">
-              Create Invoice
-            </p>
-            <h1 className="text-3xl font-bold text-foreground mt-1">New Invoice</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Create a new invoice for a patient.
-            </p>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Form */}
       <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main Content */}
         <div className="lg:col-span-2 space-y-6">
           {/* Patient Selection */}
-          <div className="bg-card border border-border rounded-xl p-6">
-            <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-              <User className="size-5" />
-              Patient Information
-            </h2>
+          <SectionCard title="Patient Information">
 
             <div className="space-y-4">
               <div>
@@ -273,14 +265,10 @@ export default function CreateInvoicePage() {
                 </div>
               )}
             </div>
-          </div>
+          </SectionCard>
 
           {/* Invoice Details */}
-          <div className="bg-card border border-border rounded-xl p-6">
-            <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-              <Calendar className="size-5" />
-              Invoice Details
-            </h2>
+          <SectionCard title="Invoice Details">
 
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -348,14 +336,10 @@ export default function CreateInvoicePage() {
                 />
               </div>
             </div>
-          </div>
+          </SectionCard>
 
           {/* Invoice Items */}
-          <div className="bg-card border border-border rounded-xl p-6">
-            <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-              <FileText className="size-5" />
-              Invoice Items
-            </h2>
+          <SectionCard title="Invoice Items">
 
             <div className="space-y-3">
               {items.map((item, index) => (
@@ -456,11 +440,11 @@ export default function CreateInvoicePage() {
                 Add Item
               </button>
             </div>
-          </div>
+          </SectionCard>
         </div>
 
         {/* Sidebar */}
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           {/* Summary */}
           <div className="bg-card border border-border rounded-xl p-6 sticky top-6">
             <h3 className="text-lg font-semibold text-foreground mb-4">Invoice Summary</h3>
@@ -532,5 +516,3 @@ export default function CreateInvoicePage() {
     </div>
   );
 }
-
-

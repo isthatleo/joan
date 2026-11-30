@@ -100,8 +100,10 @@ export default function SuperAdminAnalytics()  {
   };
 
   return (
-    <div>
+    <div className="flex flex-col gap-6">
       <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / ANALYTICS"
         title="System Analytics"
         subtitle="Platform-wide performance and usage insights"
       />
@@ -132,7 +134,7 @@ export default function SuperAdminAnalytics()  {
 
       {/* Hospital Performance Tab */}
       {activeTab === "hospital" && (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           {/* KPIs */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
@@ -255,7 +257,7 @@ export default function SuperAdminAnalytics()  {
 
       {/* System Health Tab */}
       {activeTab === "system" && (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           {/* Health KPIs */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <Card>
@@ -416,7 +418,7 @@ export default function SuperAdminAnalytics()  {
 
       {/* Revenue Analytics Tab */}
       {activeTab === "revenue" && (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           {/* Revenue KPIs */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard

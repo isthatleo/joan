@@ -19,12 +19,12 @@ export default function Page() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-        <SectionCard title="Emma's Recent Records" description="Last 3">
+        <SectionCard title="Dependent A's Recent Records" description="Last 3">
           <div className="space-y-2">
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">Annual Physical — Dr. Lee</p>
+                <p className="text-sm font-medium text-foreground truncate">Annual Physical â€” Dr. Lee</p>
               </div>
               <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">Mar 14, 2026</span>
             </div>
@@ -38,18 +38,18 @@ export default function Page() {
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
-                <p className="text-sm font-medium text-foreground truncate">School Physical Form</p>
+                <p className="text-sm font-medium text-foreground truncate">Physical Examination Form</p>
               </div>
               <span className="rounded-md bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-soft-foreground shrink-0 ml-3">Mar 14, 2026</span>
             </div>
           </div>
         </SectionCard>
-        <SectionCard title="Liam's Recent Records" description="Last 3">
+        <SectionCard title="Dependent B's Recent Records" description="Last 3">
           <div className="space-y-2">
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">Flu Vaccine — Dr. Lee</p>
+                <p className="text-sm font-medium text-foreground truncate">Flu Vaccine â€” Dr. Lee</p>
               </div>
               <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">Apr 02, 2026</span>
             </div>

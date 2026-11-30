@@ -1,12 +1,12 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Clock3, Pill, Printer, RefreshCw, UserRound } from "lucide-react";
+import { Activity, AlertTriangle, ArrowLeft, CheckCircle2, Clock3, Pill, Printer, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { KPICard } from "@/components/KPICard";
-import { Topbar } from "@/components/Topbar";
+import { PageHeader, SectionCard, StatusPill } from "@/components/ui";
 
 function formatDate(value?: string | Date | null) {
   if (!value) return "-";
@@ -18,18 +18,18 @@ function formatDate(value?: string | Date | null) {
   });
 }
 
-function statusClasses(status?: string | null) {
+function statusTone(status?: string | null): "success" | "destructive" | "warning" | "info" {
   const normalized = String(status || "active").toLowerCase();
-  if (normalized === "completed") return "bg-success-soft text-success-soft-foreground";
-  if (normalized === "discontinued") return "bg-destructive-soft text-destructive-soft-foreground";
-  if (normalized === "pending") return "bg-warning-soft text-warning-soft-foreground";
-  return "bg-info-soft text-info-soft-foreground";
+  if (normalized === "completed") return "success";
+  if (normalized === "discontinued") return "destructive";
+  if (normalized === "pending") return "warning";
+  return "info";
 }
 
-function stockClasses(status?: string | null) {
-  if (status === "out_of_stock") return "bg-destructive-soft text-destructive-soft-foreground";
-  if (status === "low_stock") return "bg-warning-soft text-warning-soft-foreground";
-  return "bg-success-soft text-success-soft-foreground";
+function stockTone(status?: string | null): "destructive" | "warning" | "success" {
+  if (status === "out_of_stock") return "destructive";
+  if (status === "low_stock") return "warning";
+  return "success";
 }
 
 export default function PrescriptionDetailsPage() {
@@ -77,8 +77,13 @@ export default function PrescriptionDetailsPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <Topbar breadcrumbs={[{ label: "Dashboard", href: "/" }, { label: "Prescriptions", href: "/prescriptions" }, { label: "Loading..." }]} />
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          eyebrow="PHARMACY / MEDICATION ORDERS"
+          title="Prescription"
+          subtitle="Medication order details"
+          className="mb-0"
+        />
         <div className="rounded-xl border border-border bg-card px-5 py-8 text-sm text-muted-foreground shadow-sm">
           Loading prescription details...
         </div>
@@ -88,9 +93,14 @@ export default function PrescriptionDetailsPage() {
 
   if (isError || !data) {
     return (
-      <div className="space-y-6">
-        <Topbar breadcrumbs={[{ label: "Dashboard", href: "/" }, { label: "Prescriptions", href: "/prescriptions" }, { label: "Details" }]} />
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-5 py-8 text-sm text-destructive shadow-sm">
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          eyebrow="PHARMACY / MEDICATION ORDERS"
+          title="Prescription"
+          subtitle="Medication order details"
+          className="mb-0"
+        />
+        <div className="rounded-xl border border-destructive/20 bg-destructive-soft px-5 py-8 text-sm text-destructive-soft-foreground shadow-sm">
           Failed to load this prescription.
         </div>
       </div>
@@ -98,91 +108,85 @@ export default function PrescriptionDetailsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <Topbar breadcrumbs={[{ label: "Dashboard", href: "/" }, { label: "Prescriptions", href: "/prescriptions" }, { label: data.medication || "Details" }]} />
-
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <Link href="/prescriptions" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-foreground hover:bg-muted/40">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="PHARMACY / MEDICATION ORDERS"
+        title={data.medication || "Prescription"}
+        subtitle="Review medication order details, inventory status, and prescription actions."
+        className="mb-0"
+        actions={
+          <>
+            <StatusPill tone={statusTone(data.status)} className="capitalize">
+              {data.status || "active"}
+            </StatusPill>
+            <Link
+              href="/prescriptions"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted/40"
+              aria-label="Back to prescriptions"
+            >
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-3xl font-semibold text-foreground">{data.medication || "Prescription"}</h1>
-                <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusClasses(data.status)}`}>
-                  {data.status || "active"}
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {data.patientName} · {data.globalPatientId || data.patientId}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
-          >
-            <Printer className="h-4 w-4" />
-            Print
-          </button>
-          <button
-            type="button"
-            onClick={() => actionMutation.mutate({ action: "refill" })}
-            className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
-          >
-            <RefreshCw className="h-4 w-4" />
-            Renew
-          </button>
-          {data.status !== "completed" && (
             <button
               type="button"
-              onClick={() => actionMutation.mutate({ action: "complete" })}
-              className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
             >
-              <CheckCircle2 className="h-4 w-4" />
-              Complete
+              <Printer className="h-4 w-4" />
+              Print
             </button>
-          )}
-          {data.status !== "discontinued" && (
             <button
               type="button"
-              onClick={() => {
-                if (window.confirm("Discontinue this prescription?")) {
-                  actionMutation.mutate({ action: "discontinue" });
-                }
-              }}
-              className="inline-flex items-center gap-2 rounded-lg border border-destructive/30 px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/10"
+              onClick={() => actionMutation.mutate({ action: "refill" })}
+              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
             >
-              <AlertTriangle className="h-4 w-4" />
-              Discontinue
+              <RefreshCw className="h-4 w-4" />
+              Renew
             </button>
-          )}
-        </div>
-      </div>
+            {data.status !== "completed" && (
+              <button
+                type="button"
+                onClick={() => actionMutation.mutate({ action: "complete" })}
+                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Complete
+              </button>
+            )}
+            {data.status !== "discontinued" && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm("Discontinue this prescription?")) {
+                    actionMutation.mutate({ action: "discontinue" });
+                  }
+                }}
+                className="inline-flex items-center gap-2 rounded-lg border border-destructive/30 bg-card px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive-soft"
+              >
+                <AlertTriangle className="h-4 w-4" />
+                Discontinue
+              </button>
+            )}
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <KPICard title="Medication Count" value={data.items?.length ?? 0} subtitle="Line items" icon={Pill} tone="info" />
         <KPICard title="Refills Remaining" value={data.refillsRemaining ?? 0} subtitle="Primary order tracking" icon={RefreshCw} tone="warning" />
         <KPICard title="Prescribed" value={formatDate(data.prescribedAt)} subtitle={data.prescribedBy || "Doctor"} icon={Clock3} tone="primary" />
-        <KPICard title="Patient" value={data.patientName} subtitle={data.patientEmail || data.patientPhone || "No contact details"} icon={UserRound} tone="success" />
+        <KPICard title="Order Status" value={String(data.status || "active").replace("_", " ")} subtitle="Prescription lifecycle" icon={Activity} tone={statusTone(data.status)} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.3fr_0.7fr]">
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">Medication items</h2>
-          <div className="mt-4 overflow-x-auto">
+        <SectionCard title="Medication items">
+          <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/40">
+              <thead className="bg-muted/40 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Drug</th>
-                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Regimen</th>
-                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Refills</th>
-                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Stock</th>
+                  <th className="px-4 py-3 font-medium">Drug</th>
+                  <th className="px-4 py-3 font-medium">Regimen</th>
+                  <th className="px-4 py-3 font-medium">Refills</th>
+                  <th className="px-4 py-3 font-medium">Stock</th>
                 </tr>
               </thead>
               <tbody>
@@ -202,16 +206,16 @@ export default function PrescriptionDetailsPage() {
                       <p className="text-xs text-muted-foreground">
                         {item.frequency || "No frequency"} · {item.duration || "No duration"}
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-muted-foreground tabular-nums">
                         Qty {item.quantity || 0} {item.route ? `· ${item.route}` : ""}
                       </p>
                     </td>
-                    <td className="px-4 py-4 text-foreground">{item.refills ?? 0}</td>
+                    <td className="px-4 py-4 text-foreground tabular-nums">{item.refills ?? 0}</td>
                     <td className="px-4 py-4">
-                      <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${stockClasses(item.stockInfo?.status)}`}>
+                      <StatusPill tone={stockTone(item.stockInfo?.status)} className="capitalize">
                         {item.stockInfo?.status?.replaceAll("_", " ") || "not tracked"}
-                      </span>
-                      <p className="mt-2 text-xs text-muted-foreground">
+                      </StatusPill>
+                      <p className="mt-2 text-xs text-muted-foreground tabular-nums">
                         {item.stockInfo?.totalQuantity ?? 0} units available
                       </p>
                     </td>
@@ -220,12 +224,11 @@ export default function PrescriptionDetailsPage() {
               </tbody>
             </table>
           </div>
-        </div>
+        </SectionCard>
 
-        <div className="space-y-6">
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-foreground">Patient context</h2>
-            <dl className="mt-4 space-y-3 text-sm">
+        <div className="flex flex-col gap-6">
+          <SectionCard title="Patient context">
+            <dl className="space-y-3 text-sm">
               <div>
                 <dt className="text-muted-foreground">Patient</dt>
                 <dd className="font-medium text-foreground">{data.patientName}</dd>
@@ -247,11 +250,10 @@ export default function PrescriptionDetailsPage() {
                 <dd className="text-foreground">{data.visitReason || "Prescription review"}</dd>
               </div>
             </dl>
-          </div>
+          </SectionCard>
 
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-foreground">Clinical notes</h2>
-            <div className="mt-4 space-y-3 text-sm text-foreground">
+          <SectionCard title="Clinical notes">
+            <div className="space-y-3 text-sm text-foreground">
               <p>{data.notes || "No additional notes recorded."}</p>
               {Array.isArray(data.interactions) && data.interactions.length > 0 && (
                 <div>
@@ -274,7 +276,7 @@ export default function PrescriptionDetailsPage() {
                 </div>
               )}
             </div>
-          </div>
+          </SectionCard>
         </div>
       </div>
     </div>

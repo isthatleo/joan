@@ -4,9 +4,18 @@ import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, BedDouble, HeartPulse, Mail, Phone, RefreshCw, Search, ShieldAlert, UserRound } from "lucide-react";
-import { Badge, Button, Input, PageHeader, SectionCard, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton } from "@/components/ui";
+import { AlertTriangle, BedDouble, HeartPulse, Mail, Phone, RefreshCw, Search, ShieldAlert } from "lucide-react";
+import { Button, Input, PageHeader, SectionCard, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton, StatCard, StatusPill } from "@/components/ui";
 import { withTenantPrefix } from "@/lib/tenant-routing";
+
+function patientTone(status?: string | null): "neutral" | "success" | "warning" | "info" | "destructive" {
+  const normalized = String(status || "").toLowerCase();
+  if (normalized === "critical") return "destructive";
+  if (normalized === "declining") return "warning";
+  if (normalized === "improving") return "info";
+  if (normalized === "active") return "success";
+  return "neutral";
+}
 
 function toAge(dob?: string | Date | null) {
   if (!dob) return "-";
@@ -36,20 +45,22 @@ export default function NursePatientsPage() {
   const stats = data?.stats;
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow="NURSING / PATIENT ROSTER"
         title="Assigned Patients"
         subtitle="Live nursing roster with bed placement, allergies, condition flags, and doctor context."
+        className="mb-0"
         actions={<Button variant="outline" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />Refresh</Button>}
       />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {isLoading ? Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-28 w-full" />) : (
           <>
-            <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Roster Size</p><p className="mt-2 text-3xl font-semibold text-foreground">{stats?.total ?? 0}</p><p className="mt-2 text-xs text-muted-foreground">Patients currently visible to the nursing team.</p></div>
-            <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Critical Status</p><p className="mt-2 text-3xl font-semibold text-foreground">{stats?.critical ?? 0}</p><p className="mt-2 text-xs text-muted-foreground">Needs rapid review or escalated monitoring.</p></div>
-            <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Bed Occupancy</p><p className="mt-2 text-3xl font-semibold text-foreground">{stats?.occupiedBeds ?? 0}</p><p className="mt-2 text-xs text-muted-foreground">Patients with documented ward and bed assignments.</p></div>
-            <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Needs Review</p><p className="mt-2 text-3xl font-semibold text-foreground">{stats?.pendingReview ?? 0}</p><p className="mt-2 text-xs text-muted-foreground">Improving or declining cases to revisit this shift.</p></div>
+            <StatCard title="Roster Size" value={stats?.total ?? 0} subtitle="Patients visible to the nursing team." tone="neutral" />
+            <StatCard title="Critical Status" value={stats?.critical ?? 0} subtitle="Needs rapid review or escalated monitoring." tone="destructive" />
+            <StatCard title="Bed Occupancy" value={stats?.occupiedBeds ?? 0} subtitle="Documented ward and bed assignments." tone="info" />
+            <StatCard title="Needs Review" value={stats?.pendingReview ?? 0} subtitle="Cases to revisit this shift." tone="warning" />
           </>
         )}
       </div>
@@ -86,8 +97,8 @@ export default function NursePatientsPage() {
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-lg font-semibold text-foreground">{patient.fullName || `${patient.firstName || ""} ${patient.lastName || ""}`.trim()}</h3>
-                          <Badge variant="outline">MRN {patient.mrn || "Pending"}</Badge>
-                          <Badge variant={patient.currentStatus === "critical" ? "destructive" : "outline"}>{patient.currentStatus || "active"}</Badge>
+                          <StatusPill tone="neutral">MRN {patient.mrn || "Pending"}</StatusPill>
+                          <StatusPill tone={patientTone(patient.currentStatus)} withDot className="capitalize">{patient.currentStatus || "active"}</StatusPill>
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">{toAge(patient.dob)} years | {patient.gender || "Not set"} | {patient.ward || "Ward pending"} / Room {patient.room || "-"} / Bed {patient.bed || "-"}</p>
                       </div>
@@ -125,22 +136,13 @@ export default function NursePatientsPage() {
         </SectionCard>
 
         <SectionCard title="Roster Intelligence" description="Fast safety and continuity-of-care view for the current shift.">
-          <div className="space-y-3">
-            <div className="rounded-2xl border border-border bg-background p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground"><BedDouble className="h-4 w-4 text-blue-500" />Bed coverage</div>
-              <p className="mt-3 text-3xl font-semibold text-foreground">{stats?.occupiedBeds ?? 0}</p>
-              <p className="mt-2 text-xs text-muted-foreground">Patients with active bed placement and bedside documentation.</p>
-            </div>
-            <div className="rounded-2xl border border-border bg-background p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground"><AlertTriangle className="h-4 w-4 text-rose-500" />Clinical review</div>
-              <p className="mt-3 text-3xl font-semibold text-foreground">{stats?.critical ?? 0}</p>
-              <p className="mt-2 text-xs text-muted-foreground">Patients already flagged as critical in the nurse roster.</p>
-            </div>
-            <div className="rounded-2xl border border-border bg-background p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground"><UserRound className="h-4 w-4 text-amber-500" />Doctor coverage</div>
-              <p className="mt-3 text-sm text-muted-foreground">Every roster card includes the latest linked doctor from the patient encounter history so handoffs stay traceable.</p>
-            </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <StatCard title="Bed Coverage" value={stats?.occupiedBeds ?? 0} subtitle="Active bed placement and bedside documentation." icon={BedDouble} tone="info" />
+            <StatCard title="Clinical Review" value={stats?.critical ?? 0} subtitle="Flagged for rapid review this shift." icon={AlertTriangle} tone="destructive" />
           </div>
+          <SectionCard title="Doctor Coverage" className="mt-6">
+            <p className="text-sm text-muted-foreground">Every roster card includes the latest linked doctor from the patient encounter history so handoffs stay traceable.</p>
+          </SectionCard>
         </SectionCard>
       </div>
     </div>

@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
-  Settings, Save, Loader2, Bell, Eye, Package, Pill,
-  AlertCircle, ToggleLeft, Clock, Users, BarChart3
+  AlertCircle, Bell, Clock, Eye, Loader2, Package, Pill, Save,
 } from "lucide-react";
-
-const orange = "#F97316";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/PageHeader";
+import { SectionCard } from "@/components/SectionCard";
+import { StatusPill } from "@/components/StatusPill";
 
 interface PharmacistSettings {
   notificationsEnabled: boolean;
@@ -92,13 +95,33 @@ export default function SettingsPage() {
     setSettings(newSettings);
   };
 
+  const header = (
+    <PageHeader
+      eyebrow="Management"
+      title="Settings"
+      subtitle="Configure your pharmacy dashboard preferences."
+      actions={
+        message ? (
+          <StatusPill tone={message.type === "success" ? "success" : "destructive"} withDot>
+            {message.type === "success" ? "Saved" : "Action needed"}
+          </StatusPill>
+        ) : (
+          <StatusPill tone="neutral" withDot>Ready</StatusPill>
+        )
+      }
+    />
+  );
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <Loader2 className="size-6 text-orange-500 animate-spin" />
-          Loading settings...
-        </div>
+      <div className="flex flex-col gap-6">
+        {header}
+        <SectionCard>
+          <div className="flex items-center justify-center gap-3 py-16 text-sm text-muted-foreground">
+            <Loader2 className="size-6 animate-spin text-primary" />
+            Loading settings...
+          </div>
+        </SectionCard>
       </div>
     );
   }
@@ -111,322 +134,262 @@ export default function SettingsPage() {
     { id: "display", label: "Display", icon: Eye },
   ];
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Management</p>
-          <h1 className="text-3xl font-bold text-foreground mt-1">Settings</h1>
-          <p className="text-sm text-muted-foreground mt-1">Configure your pharmacy dashboard preferences.</p>
-        </div>
+  const ToggleRow = ({
+    label,
+    description,
+    checked,
+    onChange,
+  }: {
+    label: string;
+    description: string;
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+  }) => (
+    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-background p-4 transition-colors hover:bg-muted/50">
+      <div className="min-w-0">
+        <p className="font-medium text-foreground">{label}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
       </div>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-label={label}
+        className="size-4 shrink-0 accent-primary"
+      />
+    </label>
+  );
 
-      {/* Message */}
+  return (
+    <div className="flex flex-col gap-6">
+      {header}
+
       {message && (
-        <div className={`p-4 rounded-lg border ${
+        <div className={`rounded-xl border px-4 py-3 text-sm ${
           message.type === "success"
-            ? "bg-green-50 border-green-200"
-            : "bg-red-50 border-red-200"
+            ? "border-success/30 bg-success-soft text-success-soft-foreground"
+            : "border-destructive/30 bg-destructive-soft text-destructive-soft-foreground"
         }`}>
-          <p className={message.type === "success" ? "text-green-700" : "text-red-700"}>
-            {message.text}
-          </p>
+          {message.text}
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex gap-2 border-b border-border overflow-x-auto pb-0">
-        {tabs.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-4 py-3 border-b-2 font-medium text-sm transition-colors whitespace-nowrap ${
-              activeTab === tab.id
-                ? "border-orange-500 text-orange-600"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <tab.icon className="size-4" />
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        <nav className="flex gap-2 overflow-x-auto border-b border-border px-3 pt-2" aria-label="Settings sections">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 whitespace-nowrap rounded-t-lg border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+                  activeTab === tab.id
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                <Icon className="size-4" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
 
-      {/* Tab Content */}
-      <div className="bg-card border border-border rounded-xl p-6">
-        {/* Notifications Tab */}
-        {activeTab === "notifications" && settings && (
-          <div className="space-y-6">
-            <div className="pb-6 border-b border-border">
-              <h3 className="font-semibold text-foreground mb-4">Push Notifications</h3>
-              <label className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-muted/50 cursor-pointer">
-                <div>
-                  <p className="font-medium text-foreground">Enable Notifications</p>
-                  <p className="text-xs text-muted-foreground">Receive pharmacy alerts and updates</p>
-                </div>
-                <input
-                  type="checkbox"
+        <div className="p-5 sm:p-6">
+          {/* Notifications Tab */}
+          {activeTab === "notifications" && settings && (
+            <div className="space-y-5">
+              <SectionCard title="Push notifications" description="Workspace alerts that appear inside the pharmacy dashboard." leadIcon={<Bell className="size-4" />}>
+                <ToggleRow
+                  label="Enable Notifications"
+                  description="Receive pharmacy alerts and updates"
                   checked={settings.notificationsEnabled}
-                  onChange={e => handleSettingChange("notificationsEnabled", e.target.checked)}
-                  className="rounded"
+                  onChange={(value) => handleSettingChange("notificationsEnabled", value)}
                 />
-              </label>
-            </div>
+              </SectionCard>
 
-            <div className="pb-6 border-b border-border">
-              <h3 className="font-semibold text-foreground mb-4">Email Alerts</h3>
-              <label className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-muted/50 cursor-pointer">
-                <div>
-                  <p className="font-medium text-foreground">Stock Alerts via Email</p>
-                  <p className="text-xs text-muted-foreground">Get notified about low stock items</p>
-                </div>
-                <input
-                  type="checkbox"
+              <SectionCard title="Email alerts" description="Stock updates delivered to your inbox.">
+                <ToggleRow
+                  label="Stock Alerts via Email"
+                  description="Get notified about low stock items"
                   checked={settings.emailAlerts}
-                  onChange={e => handleSettingChange("emailAlerts", e.target.checked)}
-                  className="rounded"
+                  onChange={(value) => handleSettingChange("emailAlerts", value)}
                 />
-              </label>
-            </div>
+              </SectionCard>
 
-            <div>
-              <h3 className="font-semibold text-foreground mb-4">Notification Frequency</h3>
-              <div className="space-y-3">
-                <label className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-muted/50 cursor-pointer">
+              <SectionCard title="Notification frequency" description="Control how quickly the queue checks for changes.">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-background p-4">
                   <div>
                     <p className="font-medium text-foreground">Queue Refresh Rate</p>
-                    <p className="text-xs text-muted-foreground">How often to check for new items</p>
+                    <p className="mt-1 text-xs text-muted-foreground">How often to check for new items</p>
                   </div>
                   <select
                     value={settings.dispensingQueueRefresh}
-                    onChange={e => handleSettingChange("dispensingQueueRefresh", parseInt(e.target.value))}
-                    className="h-10 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none"
+                    onChange={(e) => handleSettingChange("dispensingQueueRefresh", parseInt(e.target.value))}
+                    aria-label="Queue refresh rate"
+                    className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none"
                   >
                     <option value={5}>Every 5 seconds</option>
                     <option value={10}>Every 10 seconds</option>
                     <option value={30}>Every 30 seconds</option>
                     <option value={60}>Every 1 minute</option>
                   </select>
-                </label>
-              </div>
+                </div>
+              </SectionCard>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Inventory Tab */}
-        {activeTab === "inventory" && settings && (
-          <div className="space-y-6">
-            <div className="pb-6 border-b border-border">
-              <h3 className="font-semibold text-foreground mb-4">Stock Thresholds</h3>
-              <div className="space-y-4">
-                <div>
-                  <label className="text-sm font-medium text-foreground">
-                    Low Stock Threshold (%)
-                  </label>
-                  <input
-                    type="number"
-                    value={settings.lowStockThreshold}
-                    onChange={e => handleSettingChange("lowStockThreshold", parseInt(e.target.value))}
-                    className="w-full mt-2 px-3 py-2 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:border-orange-300"
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Alert when stock below this percentage
-                  </p>
+          {/* Inventory Tab */}
+          {activeTab === "inventory" && settings && (
+            <div className="space-y-5">
+              <SectionCard title="Stock thresholds" description="Define when inventory is flagged for review." leadIcon={<Package className="size-4" />}>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="lowStockThreshold">Low Stock Threshold (%)</Label>
+                    <Input
+                      id="lowStockThreshold"
+                      type="number"
+                      value={settings.lowStockThreshold}
+                      onChange={(e) => handleSettingChange("lowStockThreshold", parseInt(e.target.value))}
+                    />
+                    <p className="text-xs text-muted-foreground">Alert when stock below this percentage</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="criticalStockThreshold">Critical Stock Threshold (%)</Label>
+                    <Input
+                      id="criticalStockThreshold"
+                      type="number"
+                      value={settings.criticalStockThreshold}
+                      onChange={(e) => handleSettingChange("criticalStockThreshold", parseInt(e.target.value))}
+                    />
+                    <p className="text-xs text-muted-foreground">Critical alert when below this level</p>
+                  </div>
                 </div>
+              </SectionCard>
 
-                <div>
-                  <label className="text-sm font-medium text-foreground">
-                    Critical Stock Threshold (%)
-                  </label>
-                  <input
-                    type="number"
-                    value={settings.criticalStockThreshold}
-                    onChange={e => handleSettingChange("criticalStockThreshold", parseInt(e.target.value))}
-                    className="w-full mt-2 px-3 py-2 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:border-orange-300"
+              <SectionCard title="Auto reorder" description="Let the workspace prepare purchase orders for low stock.">
+                <div className="space-y-4">
+                  <ToggleRow
+                    label="Enable Auto Reorder"
+                    description="Automatically create purchase orders"
+                    checked={settings.autoReorder}
+                    onChange={(value) => handleSettingChange("autoReorder", value)}
                   />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Critical alert when below this level
-                  </p>
+                  {settings.autoReorder && (
+                    <div className="space-y-2 rounded-xl border border-border bg-background p-4">
+                      <Label htmlFor="reorderLeadTime">Lead Time (days)</Label>
+                      <Input
+                        id="reorderLeadTime"
+                        type="number"
+                        value={settings.reorderLeadTime}
+                        onChange={(e) => handleSettingChange("reorderLeadTime", parseInt(e.target.value))}
+                      />
+                      <p className="text-xs text-muted-foreground">Days before estimated stock depletion</p>
+                    </div>
+                  )}
                 </div>
-              </div>
+              </SectionCard>
             </div>
+          )}
 
-            <div className="pb-6 border-b border-border">
-              <h3 className="font-semibold text-foreground mb-4">Auto Reorder</h3>
-              <label className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-muted/50 cursor-pointer mb-4">
-                <div>
-                  <p className="font-medium text-foreground">Enable Auto Reorder</p>
-                  <p className="text-xs text-muted-foreground">Automatically create purchase orders</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.autoReorder}
-                  onChange={e => handleSettingChange("autoReorder", e.target.checked)}
-                  className="rounded"
-                />
-              </label>
-
-              {settings.autoReorder && (
-                <div>
-                  <label className="text-sm font-medium text-foreground">
-                    Lead Time (days)
-                  </label>
-                  <input
-                    type="number"
-                    value={settings.reorderLeadTime}
-                    onChange={e => handleSettingChange("reorderLeadTime", parseInt(e.target.value))}
-                    className="w-full mt-2 px-3 py-2 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:border-orange-300"
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Days before estimated stock depletion
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Dispensing Tab */}
-        {activeTab === "dispensing" && settings && (
-          <div className="space-y-6">
-            <div>
-              <h3 className="font-semibold text-foreground mb-4">Working Hours</h3>
-              <div className="space-y-4">
-                <div>
-                  <label className="text-sm font-medium text-foreground">Start Time</label>
-                  <input
+          {/* Dispensing Tab */}
+          {activeTab === "dispensing" && settings && (
+            <SectionCard title="Working hours" description="Operational window for the pharmacy workspace." leadIcon={<Clock className="size-4" />}>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="startTime">Start Time</Label>
+                  <Input
+                    id="startTime"
                     type="time"
                     value={settings.workingHours.startTime}
-                    onChange={e => handleSettingChange("workingHours.startTime", e.target.value)}
-                    className="w-full mt-2 px-3 py-2 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:border-orange-300"
+                    onChange={(e) => handleSettingChange("workingHours.startTime", e.target.value)}
                   />
                 </div>
-
-                <div>
-                  <label className="text-sm font-medium text-foreground">End Time</label>
-                  <input
+                <div className="space-y-2">
+                  <Label htmlFor="endTime">End Time</Label>
+                  <Input
+                    id="endTime"
                     type="time"
                     value={settings.workingHours.endTime}
-                    onChange={e => handleSettingChange("workingHours.endTime", e.target.value)}
-                    className="w-full mt-2 px-3 py-2 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:border-orange-300"
+                    onChange={(e) => handleSettingChange("workingHours.endTime", e.target.value)}
                   />
                 </div>
               </div>
-            </div>
-          </div>
-        )}
+            </SectionCard>
+          )}
 
-        {/* Safety Tab */}
-        {activeTab === "safety" && settings && (
-          <div className="space-y-6">
-            <div className="pb-6 border-b border-border">
-              <h3 className="font-semibold text-foreground mb-4">Safety Checks</h3>
+          {/* Safety Tab */}
+          {activeTab === "safety" && settings && (
+            <SectionCard title="Safety checks" description="Controls applied during prescription review." leadIcon={<AlertCircle className="size-4" />}>
               <div className="space-y-3">
-                <label className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-muted/50 cursor-pointer">
-                  <div>
-                    <p className="font-medium text-foreground">Drug Interaction Checks</p>
-                    <p className="text-xs text-muted-foreground">Automatically check for interactions</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={settings.interactionChecks}
-                    onChange={e => handleSettingChange("interactionChecks", e.target.checked)}
-                    className="rounded"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-muted/50 cursor-pointer">
-                  <div>
-                    <p className="font-medium text-foreground">Prescription Validation</p>
-                    <p className="text-xs text-muted-foreground">Validate prescription format</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={settings.prescriptionValidation}
-                    onChange={e => handleSettingChange("prescriptionValidation", e.target.checked)}
-                    className="rounded"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-muted/50 cursor-pointer">
-                  <div>
-                    <p className="font-medium text-foreground">Require Second Verification</p>
-                    <p className="text-xs text-muted-foreground">High-risk medications require approval</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={settings.requireSecondVerification}
-                    onChange={e => handleSettingChange("requireSecondVerification", e.target.checked)}
-                    className="rounded"
-                  />
-                </label>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Display Tab */}
-        {activeTab === "display" && settings && (
-          <div className="space-y-6">
-            <div>
-              <h3 className="font-semibold text-foreground mb-4">Dashboard Layout</h3>
-              <div className="space-y-2">
-                {["compact", "default", "expanded"].map(layout => (
-                  <label key={layout} className="flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-muted/50 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="layout"
-                      value={layout}
-                      checked={settings.dashboardLayout === layout}
-                      onChange={e => handleSettingChange("dashboardLayout", e.target.value)}
-                      className="rounded-full"
-                    />
-                    <div>
-                      <p className="font-medium text-foreground capitalize">{layout} Layout</p>
-                      <p className="text-xs text-muted-foreground">
-                        {layout === "compact" && "Minimal view with key metrics"}
-                        {layout === "default" && "Standard view with all features"}
-                        {layout === "expanded" && "Full view with advanced options"}
-                      </p>
-                    </div>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <div className="pb-6 border-b border-border">
-              <h3 className="font-semibold text-foreground mb-4">Dashboard Features</h3>
-              <label className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-muted/50 cursor-pointer">
-                <div>
-                  <p className="font-medium text-foreground">Show Analytics</p>
-                  <p className="text-xs text-muted-foreground">Display analytics widgets</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.showAnalytics}
-                  onChange={e => handleSettingChange("showAnalytics", e.target.checked)}
-                  className="rounded"
+                <ToggleRow
+                  label="Drug Interaction Checks"
+                  description="Automatically check for interactions"
+                  checked={settings.interactionChecks}
+                  onChange={(value) => handleSettingChange("interactionChecks", value)}
                 />
-              </label>
+                <ToggleRow
+                  label="Prescription Validation"
+                  description="Validate prescription format"
+                  checked={settings.prescriptionValidation}
+                  onChange={(value) => handleSettingChange("prescriptionValidation", value)}
+                />
+                <ToggleRow
+                  label="Require Second Verification"
+                  description="High-risk medications require approval"
+                  checked={settings.requireSecondVerification}
+                  onChange={(value) => handleSettingChange("requireSecondVerification", value)}
+                />
+              </div>
+            </SectionCard>
+          )}
+
+          {/* Display Tab */}
+          {activeTab === "display" && settings && (
+            <div className="space-y-5">
+              <SectionCard title="Dashboard layout" description="Choose how much detail appears on the pharmacy dashboard." leadIcon={<Eye className="size-4" />}>
+                <div className="space-y-2">
+                  {["compact", "default", "expanded"].map((layout) => (
+                    <label key={layout} className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-background p-3 transition-colors hover:bg-muted/50">
+                      <input
+                        type="radio"
+                        name="layout"
+                        value={layout}
+                        checked={settings.dashboardLayout === layout}
+                        onChange={(e) => handleSettingChange("dashboardLayout", e.target.value)}
+                        className="size-4 accent-primary"
+                      />
+                      <div>
+                        <p className="font-medium text-foreground capitalize">{layout} Layout</p>
+                        <p className="text-xs text-muted-foreground">
+                          {layout === "compact" && "Minimal view with key metrics"}
+                          {layout === "default" && "Standard view with all features"}
+                          {layout === "expanded" && "Full view with advanced options"}
+                        </p>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </SectionCard>
+
+              <SectionCard title="Dashboard features" description="Optional widgets on the main dashboard.">
+                <ToggleRow
+                  label="Show Analytics"
+                  description="Display analytics widgets"
+                  checked={settings.showAnalytics}
+                  onChange={(value) => handleSettingChange("showAnalytics", value)}
+                />
+              </SectionCard>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Save Button */}
       <div className="flex justify-end gap-2">
-        <button
-          onClick={fetchSettings}
-          className="px-4 py-2 rounded-lg border border-border text-muted-foreground font-semibold text-sm hover:bg-muted transition-all"
-        >
-          Cancel
-        </button>
-        <button
-          onClick={handleSaveSettings}
-          disabled={saving}
-          className="px-4 py-2 rounded-lg bg-orange-500 text-white font-semibold text-sm hover:bg-orange-600 disabled:opacity-50 transition-all flex items-center gap-2"
-        >
+        <Button variant="outline" onClick={fetchSettings}>Cancel</Button>
+        <Button onClick={handleSaveSettings} disabled={saving}>
           {saving ? (
             <>
               <Loader2 className="size-4 animate-spin" />
@@ -438,9 +401,8 @@ export default function SettingsPage() {
               Save Settings
             </>
           )}
-        </button>
+        </Button>
       </div>
     </div>
   );
 }
-

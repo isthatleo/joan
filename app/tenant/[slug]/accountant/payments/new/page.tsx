@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader, SectionCard } from "@/components/ui";
+
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -174,38 +176,28 @@ export default function RecordPaymentPage() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-4">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Record Payment"
+        title="New Payment"
+        subtitle="Record a payment for an invoice."
+        actions={
           <Link
             href={tenantPath("/accountant/payments")}
             className="p-2 rounded-lg hover:bg-muted transition-colors"
+            aria-label="Back to payments"
           >
             <ArrowLeft className="size-5 text-muted-foreground" />
           </Link>
-          <div>
-            <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">
-              Record Payment
-            </p>
-            <h1 className="text-3xl font-bold text-foreground mt-1">New Payment</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Record a payment for an invoice.
-            </p>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Form */}
       <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main Content */}
         <div className="lg:col-span-2 space-y-6">
           {/* Invoice Selection */}
-          <div className="bg-card border border-border rounded-xl p-6">
-            <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-              <FileText className="size-5" />
-              Select Invoice
-            </h2>
+          <SectionCard title="Select Invoice">
 
             <div className="space-y-4">
               <div>
@@ -281,15 +273,11 @@ export default function RecordPaymentPage() {
                 <p className="text-xs text-red-500">{errors.invoiceId}</p>
               )}
             </div>
-          </div>
+          </SectionCard>
 
           {/* Payment Details */}
           {selectedInvoice && (
-            <div className="bg-card border border-border rounded-xl p-6">
-              <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-                <DollarSign className="size-5" />
-                Payment Details
-              </h2>
+            <SectionCard title="Payment Details">
 
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
@@ -415,12 +403,12 @@ export default function RecordPaymentPage() {
                   />
                 </div>
               </div>
-            </div>
+            </SectionCard>
           )}
         </div>
 
         {/* Sidebar */}
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           {/* Summary */}
           {selectedInvoice && (
             <div className="bg-card border border-border rounded-xl p-6 sticky top-6">
@@ -550,4 +538,3 @@ export default function RecordPaymentPage() {
     </div>
   );
 }
-

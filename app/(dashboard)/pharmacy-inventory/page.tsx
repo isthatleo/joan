@@ -1,5 +1,7 @@
 "use client";
-import { usePrescriptions, useInventory } from "@/hooks/use-queries";
+import { AlertCircle, ClipboardList, Package } from "lucide-react";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
+import { useInventory, usePrescriptions } from "@/hooks/use-queries";
 
 export default function PharmacyPage() {
   const { data: prescriptions } = usePrescriptions();
@@ -9,50 +11,65 @@ export default function PharmacyPage() {
   const lowStock = inventory?.filter((i: any) => parseInt(i.stock) < 10).length || 0;
 
   return (
-    <div>
-      <h1 className="text-3xl font-bold mb-6">Pharmacy</h1>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="OPERATIONS / PHARMACY"
+        title="Pharmacy"
+        subtitle="Prescription queue and current stock position"
+        className="mb-0"
+      />
 
-      <div className="grid grid-cols-3 gap-4 mb-6">
-        <div className="bg-white p-4 rounded-lg shadow">
-          <p className="text-gray-600">Pending Prescriptions</p>
-          <h2 className="text-2xl font-bold">{pending}</h2>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow">
-          <p className="text-gray-600">Low Stock Items</p>
-          <h2 className="text-2xl font-bold">{lowStock}</h2>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow">
-          <p className="text-gray-600">Total Inventory</p>
-          <h2 className="text-2xl font-bold">{inventory?.length || 0}</h2>
-        </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <StatCard
+          title="Pending Prescriptions"
+          value={pending}
+          icon={ClipboardList}
+          tone="warning"
+        />
+        <StatCard
+          title="Low Stock Items"
+          value={lowStock}
+          subtitle="Below reorder threshold"
+          icon={AlertCircle}
+          tone="destructive"
+        />
+        <StatCard
+          title="Total Inventory"
+          value={inventory?.length || 0}
+          icon={Package}
+          tone="info"
+        />
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-xl font-bold mb-4">Prescriptions</h2>
-          <div className="space-y-2">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <SectionCard title="Prescriptions" description="Most recent queue entries" flush>
+          <div className="divide-y divide-border">
             {prescriptions?.slice(0, 5).map((p: any) => (
-              <div key={p.id} className="flex justify-between items-center p-2 border-b">
-                <span>{p.id}</span>
-                <span className="text-sm text-gray-600">{p.status}</span>
+              <div key={p.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                <span className="font-mono text-xs text-foreground">{p.id}</span>
+                <StatusPill
+                  tone={p.status === "dispensed" ? "success" : p.status === "pending" ? "warning" : "info"}
+                  withDot
+                >
+                  {p.status}
+                </StatusPill>
               </div>
             ))}
           </div>
-        </div>
+        </SectionCard>
 
-        <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-xl font-bold mb-4">Inventory</h2>
-          <div className="space-y-2">
+        <SectionCard title="Inventory" description="Stock on hand" flush>
+          <div className="divide-y divide-border">
             {inventory?.slice(0, 5).map((item: any) => (
-              <div key={item.id} className="flex justify-between items-center p-2 border-b">
-                <span>{item.name}</span>
-                <span className={`text-sm ${parseInt(item.stock) < 10 ? "text-red-600" : "text-green-600"}`}>
+              <div key={item.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                <span className="truncate text-sm font-medium text-foreground">{item.name}</span>
+                <StatusPill tone={parseInt(item.stock) < 10 ? "destructive" : "success"} withDot>
                   {item.stock} units
-                </span>
+                </StatusPill>
               </div>
             ))}
           </div>
-        </div>
+        </SectionCard>
       </div>
     </div>
   );

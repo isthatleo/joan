@@ -11,6 +11,7 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { PhoneNumberInput } from "@/components/forms/PhoneNumberInput";
 import { AddressFields } from "@/components/forms/AddressFields";
 import { buildTenantUrl } from "@/lib/tenant-routing";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 
 type Tenant = {
   id: string;
@@ -91,14 +92,6 @@ function cadenceLabel(interval: string): string {
   return "/month";
 }
 
-const orange = "#F97316";
-
-const PLAN_CHIP: Record<string, string> = {
-  Basic: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  Standard: "bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400",
-  Premium: "bg-purple-50 text-purple-700 dark:bg-purple-900/20 dark:text-purple-400",
-};
-
 const STAGES = [
   { key: "validate", label: "Validating details" },
   { key: "slug", label: "Generating unique slug" },
@@ -145,20 +138,6 @@ function summarizeMeta(key: string, meta: any): string {
     return [meta.setupInvoiceNumber, meta.subscriptionInvoiceNumber].filter(Boolean).join(" · ");
   }
   return "";
-}
-
-function Stat({ icon: Icon, label, value }: any) {
-  return (
-    <div className="flex-1 min-w-[200px] bg-card border border-border rounded-xl p-4 flex items-start gap-3 shadow-sm">
-      <div className="size-10 rounded-full bg-orange-50 dark:bg-orange-500/10 flex items-center justify-center text-orange-500 shrink-0">
-        <Icon className="size-5" />
-      </div>
-      <div className="flex-1">
-        <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">{label}</p>
-        <p className="text-2xl font-semibold text-foreground mt-0.5">{value}</p>
-      </div>
-    </div>
-  );
 }
 
 // ---- Client validation ----
@@ -532,77 +511,85 @@ export default function TenantsPage() {
   const selectedSubscription = selectedPlan ? planPrice(selectedPlan, selectedInterval || "monthly") : 0;
 
   return (
-    <div className="min-h-screen bg-subtle -m-6 p-4 md:p-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">Tenant Registry</h1>
-            <p className="text-muted-foreground text-sm mt-1 font-medium">Provision and manage isolated hospital environments.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/tenants/deleted" className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-border bg-card text-sm font-semibold text-foreground shadow-sm hover:bg-muted transition-all active:scale-95">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / TENANT REGISTRY"
+        title="Tenant Registry"
+        subtitle="Provision and manage isolated hospital environments."
+        actions={
+          <>
+            <Link href="/tenants/deleted" className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-sm font-medium text-foreground shadow-sm transition hover:bg-muted">
               <Trash2 className="size-4" /> Deleted Tenants
             </Link>
-            <Link href="/tenants/subscription-plans" className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-border bg-card text-sm font-semibold text-foreground shadow-sm hover:bg-muted transition-all active:scale-95">
+            <Link href="/tenants/subscription-plans" className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-sm font-medium text-foreground shadow-sm transition hover:bg-muted">
               <CreditCard className="size-4" /> Subscription Plans
             </Link>
-            <button onClick={openWizard} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold shadow-md hover:opacity-90 transition-all active:scale-95" style={{ backgroundColor: orange }}>
+            <button onClick={openWizard} className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90">
               <Plus className="size-4" /> Provision New Tenant
             </button>
-          </div>
-        </div>
+          </>
+        }
+      />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <Stat icon={Building2} label="Total Tenants" value={stats.total} />
-          <Stat icon={Check} label="Active" value={stats.active} />
-          <Stat icon={CreditCard} label="Active Plans" value={stats.activePlans} />
-          <Stat icon={Building2} label="New This Month" value={stats.newThisMonth} />
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Total tenants" value={stats.total} subtitle="Registered workspaces" icon={Building2} tone="primary" />
+        <StatCard title="Active" value={stats.active} subtitle="Currently operational" icon={Check} tone="success" />
+        <StatCard title="Active plans" value={stats.activePlans} subtitle="Available tiers" icon={CreditCard} tone="info" />
+        <StatCard title="New this month" value={stats.newThisMonth} subtitle="Recently provisioned" icon={Building2} tone="neutral" />
+      </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          {/* Tenants table */}
-          <div className="lg:col-span-2 bg-card border border-border rounded-xl shadow-sm overflow-hidden">
-            <div className="p-4 md:p-5 border-b border-border">
-              <div className="flex flex-col lg:flex-row gap-3">
-                <div className="flex-1 relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                  <input
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    placeholder="Search tenants by name or slug..."
-                    className="w-full h-10 pl-10 pr-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:border-orange-300 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/20"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2 items-center">
-                  {selectedTenants.size > 0 && (
-                    <button
-                      onClick={handleBulkDelete}
-                      disabled={bulkDeleting}
-                      className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50 transition-colors"
-                    >
-                      {bulkDeleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-                      Archive {selectedTenants.size}
-                    </button>
-                  )}
-                  <select value={planFilter} onChange={e => setPlanFilter(e.target.value)} className="h-10 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:border-orange-300">
-                    <option value="all">All Plans</option>
-                    {plans.map((plan) => (
-                      <option key={plan.id} value={plan.name}>{plan.name}</option>
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Tenants table */}
+        <SectionCard
+          className="lg:col-span-2"
+          title="Workspaces"
+          description={`${tenants.length} workspace${tenants.length === 1 ? "" : "s"} in view`}
+          flush
+          actions={
+            selectedTenants.size > 0 ? (
+              <button
+                onClick={handleBulkDelete}
+                disabled={bulkDeleting}
+                className="inline-flex items-center gap-2 rounded-lg bg-destructive px-3 py-2 text-xs font-medium text-destructive-foreground transition hover:bg-destructive/90 disabled:opacity-50"
+              >
+                {bulkDeleting ? <Loader2 className="size-3 animate-spin" /> : <Trash2 className="size-3" />}
+                Archive {selectedTenants.size}
+              </button>
+            ) : undefined
+          }
+        >
+          <div className="border-b border-border p-4 md:p-5">
+            <div className="flex flex-col gap-3 lg:flex-row">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                <input
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder="Search tenants by name or slug..."
+                  className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select value={planFilter} onChange={e => setPlanFilter(e.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none">
+                  <option value="all">All Plans</option>
+                  {plans.map((plan) => (
+                    <option key={plan.id} value={plan.name}>{plan.name}</option>
+                  ))}
+                  {Array.from(new Set(tenants.map((tenant) => tenant.plan).filter(Boolean)))
+                    .filter((planName) => !plans.some((plan) => plan.name === planName))
+                    .map((planName) => (
+                      <option key={planName} value={planName}>{planName}</option>
                     ))}
-                    {Array.from(new Set(tenants.map((tenant) => tenant.plan).filter(Boolean)))
-                      .filter((planName) => !plans.some((plan) => plan.name === planName))
-                      .map((planName) => (
-                        <option key={planName} value={planName}>{planName}</option>
-                      ))}
-                  </select>
-                  <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="h-10 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:border-orange-300">
-                    <option value="all">All Status</option>
-                    <option value="true">Active</option>
-                    <option value="false">Inactive</option>
-                  </select>
-                </div>
+                </select>
+                <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none">
+                  <option value="all">All Status</option>
+                  <option value="true">Active</option>
+                  <option value="false">Inactive</option>
+                </select>
               </div>
             </div>
+          </div>
 
             <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <table className="w-full text-sm">
@@ -663,18 +650,15 @@ export default function TenantsPage() {
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap">
                         <div className="space-y-1">
-                          <span className="inline-flex px-2 py-1 rounded bg-muted border border-border text-foreground font-mono text-[10px]">{t.slug}</span>
+                          <span className="inline-flex rounded border border-border bg-muted px-2 py-1 font-mono text-[10px] text-foreground">{t.slug}</span>
                           <p className="max-w-[220px] truncate font-mono text-[10px] text-muted-foreground">{buildTenantUrl(t.slug)}</p>
                         </div>
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${PLAN_CHIP[t.plan] ?? "bg-muted text-foreground"}`}>{t.plan}</span>
+                        <StatusPill tone="neutral" className="uppercase">{t.plan}</StatusPill>
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${t.isActive ? "bg-emerald-50 text-emerald-700 border border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20" : "bg-muted text-muted-foreground border border-border"}`}>
-                          <div className={`size-1.5 rounded-full mr-1.5 ${t.isActive ? "bg-emerald-500" : "bg-slate-400"}`} />
-                          {t.isActive ? "Active" : "Inactive"}
-                        </span>
+                        <StatusPill tone={t.isActive ? "success" : "neutral"} withDot>{t.isActive ? "Active" : "Inactive"}</StatusPill>
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
@@ -712,37 +696,32 @@ export default function TenantsPage() {
                 </tbody>
               </table>
             </div>
-          </div>
+        </SectionCard>
 
-          {/* Recent provisions panel */}
-          <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-              <div>
-                <h3 className="font-semibold text-foreground">Recent Provisions</h3>
-                <p className="text-xs text-muted-foreground">Last {Math.min(runs.length, 6)} runs</p>
-              </div>
-              <button onClick={fetchRuns} className="text-xs text-muted-foreground hover:text-orange-600 inline-flex items-center gap-1">
-                <RotateCw className="size-3" /> Refresh
-              </button>
-            </div>
-            <div className="p-3 space-y-2 max-h-[480px] overflow-y-auto">
+        {/* Recent provisions panel */}
+        <SectionCard
+          title="Recent Provisions"
+          description={`Last ${Math.min(runs.length, 6)} runs`}
+          actions={
+            <button onClick={fetchRuns} className="inline-flex items-center gap-1 text-xs text-muted-foreground transition hover:text-primary">
+              <RotateCw className="size-3" /> Refresh
+            </button>
+          }
+        >
+          <div className="max-h-[480px] space-y-2 overflow-y-auto p-3">
               {runsLoading && <div className="text-center py-8"><Loader2 className="size-5 animate-spin text-orange-500 mx-auto" /></div>}
               {!runsLoading && runs.length === 0 && (
                 <div className="text-center py-8 text-xs text-muted-foreground">No provisioning runs yet.</div>
               )}
               {runs.map(r => {
                 const statusIcon = r.status === "completed"
-                  ? <CheckCircle2 className="size-4 text-emerald-500" />
+                  ? <CheckCircle2 className="size-4 text-success" />
                   : r.status === "failed"
-                  ? <XCircle className="size-4 text-red-500" />
-                  : <Loader2 className="size-4 text-orange-500 animate-spin" />;
-                const statusChip = r.status === "completed"
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-                  : r.status === "failed"
-                  ? "bg-red-50 text-red-700 border-red-100"
-                  : "bg-orange-50 text-orange-700 border-orange-100";
+                  ? <XCircle className="size-4 text-destructive" />
+                  : <Loader2 className="size-4 text-primary animate-spin" />;
+                const statusTone = r.status === "completed" ? "success" : r.status === "failed" ? "destructive" : "info";
                 return (
-                  <div key={r.id} className="rounded-lg border border-border p-3 hover:border-orange-200 transition-colors">
+                  <div key={r.id} className="rounded-lg border border-border p-3 transition hover:border-primary/30">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0 flex-1">
                         {statusIcon}
@@ -751,7 +730,7 @@ export default function TenantsPage() {
                           {r.tenant?.slug && <p className="text-[10px] font-mono text-muted-foreground truncate">{r.tenant.slug}</p>}
                         </div>
                       </div>
-                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${statusChip}`}>{r.status}</span>
+                      <StatusPill tone={statusTone as "success" | "destructive" | "info"} className="text-[10px] uppercase">{r.status}</StatusPill>
                     </div>
                     <div className="flex items-center justify-between gap-2 mt-2 text-[11px] text-muted-foreground">
                       <span className="inline-flex items-center gap-1 min-w-0 truncate"><Clock className="size-3 shrink-0" />{new Date(r.startedAt).toLocaleString()}</span>
@@ -782,9 +761,8 @@ export default function TenantsPage() {
                   </div>
                 );
               })}
-            </div>
           </div>
-        </div>
+        </SectionCard>
       </div>
 
       {/* Wizard / Loading dialog */}
@@ -809,7 +787,7 @@ export default function TenantsPage() {
               <div className="px-6 pt-4">
                 <div className="flex gap-1">
                   {Array.from({ length: totalSteps }).map((_, i) => (
-                    <div key={i} className={`h-1 flex-1 rounded-full ${i <= step ? "bg-orange-500" : "bg-muted"}`} />
+                    <div key={i} className={`h-1 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-muted"}`} />
                   ))}
                 </div>
               </div>
@@ -1031,11 +1009,11 @@ export default function TenantsPage() {
 
             <div className="px-6 py-4 border-t border-border flex items-center justify-between gap-2">
               {provisionResult ? (
-                <button onClick={() => { setWizardOpen(false); }} className="ml-auto px-4 py-2 rounded-lg text-white text-sm font-medium" style={{ backgroundColor: orange }}>Done</button>
+                <button onClick={() => { setWizardOpen(false); }} className="ml-auto rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90">Done</button>
               ) : provisionError ? (
                 <>
                   <button onClick={() => setWizardOpen(false)} className="px-4 py-2 rounded-lg border border-border text-sm text-foreground hover:bg-muted">Close</button>
-                  <button onClick={retryProvisioning} className="px-4 py-2 rounded-lg text-white text-sm font-medium inline-flex items-center gap-2" style={{ backgroundColor: orange }}>
+                  <button onClick={retryProvisioning} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90">
                     <RotateCw className="size-4" /> Retry Provisioning
                   </button>
                 </>
@@ -1047,11 +1025,11 @@ export default function TenantsPage() {
                     <ChevronLeft className="size-4" /> Back
                   </button>
                   {step < totalSteps - 1 ? (
-                    <button onClick={() => setStep(s => s + 1)} className="px-4 py-2 rounded-lg text-white text-sm font-medium inline-flex items-center gap-1" style={{ backgroundColor: orange }}>
+                    <button onClick={() => setStep(s => s + 1)} className="inline-flex items-center gap-1 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90">
                       Next <ChevronRight className="size-4" />
                     </button>
                   ) : (
-                    <button onClick={() => startProvisioning()} className="px-4 py-2 rounded-lg text-white text-sm font-medium" style={{ backgroundColor: orange }}>
+                    <button onClick={() => startProvisioning()} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90">
                       Provision Tenant
                     </button>
                   )}

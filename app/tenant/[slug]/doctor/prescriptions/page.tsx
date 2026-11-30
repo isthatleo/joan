@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Clock3, History, Pill, Plus, RefreshCw, Search, Stethoscope, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { KPICard } from "@/components/KPICard";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
 function formatDateTime(value?: string | Date | null) {
@@ -23,12 +23,13 @@ function formatDate(value?: string | Date | null) {
   return new Date(value).toLocaleDateString();
 }
 
-function statusClasses(status?: string | null) {
+function statusTone(status?: string | null): "neutral" | "success" | "warning" | "info" | "destructive" {
   const normalized = String(status || "active").toLowerCase();
-  if (normalized === "completed") return "bg-success-soft text-success-soft-foreground";
-  if (normalized === "discontinued") return "bg-destructive-soft text-destructive-soft-foreground";
-  if (normalized === "pending") return "bg-warning-soft text-warning-soft-foreground";
-  return "bg-info-soft text-info-soft-foreground";
+  if (normalized === "completed") return "success";
+  if (normalized === "discontinued") return "destructive";
+  if (normalized === "pending") return "warning";
+  if (normalized === "active") return "info";
+  return "neutral";
 }
 
 export default function PrescriptionsPage() {
@@ -99,41 +100,41 @@ export default function PrescriptionsPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Prescriptions</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Write, review, renew, and complete live medication orders using stocked inventory.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => queryClient.invalidateQueries({ queryKey: ["doctor-prescriptions"] })}
-            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground"
-          >
-            <RefreshCw className={`h-4 w-4 ${actionMutation.isPending ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-          <Link
-            href={tenantPath("/doctor/prescriptions/new")}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          >
-            <Plus className="h-4 w-4" />
-            New Prescription
-          </Link>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / MEDICATION ORDERS"
+        title="Prescriptions"
+        subtitle="Write, review, renew, and complete live medication orders using stocked inventory."
+        className="mb-0"
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => queryClient.invalidateQueries({ queryKey: ["doctor-prescriptions"] })}
+              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/40"
+            >
+              <RefreshCw className={`h-4 w-4 ${actionMutation.isPending ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+            <Link
+              href={tenantPath("/doctor/prescriptions/new")}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            >
+              <Plus className="h-4 w-4" />
+              New Prescription
+            </Link>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <KPICard title="Total Prescriptions" value={stats.total} subtitle="Loaded from live records" icon={Pill} tone="info" />
-        <KPICard title="Active Orders" value={stats.active} subtitle="Currently actionable" icon={Stethoscope} tone="primary" />
-        <KPICard title="Expiring Soon" value={stats.expiringSoon} subtitle="Within the next 7 days" icon={Clock3} tone="warning" />
-        <KPICard title="Needs Renewal" value={renewalCandidates || stats.lowRefills} subtitle="One refill or less remaining" icon={AlertTriangle} tone="destructive" />
+        <StatCard title="Total Prescriptions" value={stats.total} subtitle="Loaded from live records" icon={Pill} tone="info" />
+        <StatCard title="Active Orders" value={stats.active} subtitle="Currently actionable" icon={Stethoscope} tone="primary" />
+        <StatCard title="Expiring Soon" value={stats.expiringSoon} subtitle="Within the next 7 days" icon={Clock3} tone="warning" />
+        <StatCard title="Needs Renewal" value={renewalCandidates || stats.lowRefills} subtitle="One refill or less remaining" icon={AlertTriangle} tone="destructive" />
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+      <SectionCard title="Filters" description="Narrow medication orders by patient, medication, or status.">
         <div className="grid gap-3 md:grid-cols-[1fr_220px]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -156,7 +157,7 @@ export default function PrescriptionsPage() {
             <option value="discontinued">Discontinued</option>
           </select>
         </div>
-      </div>
+      </SectionCard>
 
       {isError && (
         <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -164,22 +165,21 @@ export default function PrescriptionsPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div className="border-b border-border px-5 py-4">
-          <h2 className="text-base font-semibold text-foreground">Medication Orders</h2>
-          <p className="text-sm text-muted-foreground">{prescriptions.length} prescription(s)</p>
-        </div>
-
+      <SectionCard
+        title="Medication Orders"
+        description={`${prescriptions.length} prescription(s)`}
+        flush
+      >
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/40">
               <tr>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Patient</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Medication</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Regimen</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Status</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Dates</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Actions</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Patient</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Medication</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Regimen</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Status</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Dates</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -241,19 +241,19 @@ export default function PrescriptionsPage() {
                     </td>
                     <td className="px-5 py-4">
                       <div className="space-y-2">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusClasses(prescription.status)}`}>
+                        <StatusPill tone={statusTone(prescription.status)} withDot className="capitalize">
                           {prescription.status || "active"}
-                        </span>
+                        </StatusPill>
                         {prescription.priority && (
                           <div className="text-xs uppercase tracking-wide text-muted-foreground">
                             {prescription.priority}
                           </div>
                         )}
                         {prescription.isEmergency && (
-                          <div className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
+                          <StatusPill tone="destructive" className="inline-flex items-center gap-1">
                             <AlertTriangle className="h-3.5 w-3.5" />
                             Emergency
-                          </div>
+                          </StatusPill>
                         )}
                       </div>
                     </td>
@@ -323,7 +323,7 @@ export default function PrescriptionsPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }

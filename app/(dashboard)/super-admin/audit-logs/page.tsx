@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   PageHeader,
   SectionCard,
+  StatCard,
   StatusPill,
   Skeleton,
 } from "@/components/ui";
@@ -204,8 +205,10 @@ export default function SuperAdminAuditLogs() {
   };
 
   return (
-    <div>
+    <div className="flex flex-col gap-6">
       <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / AUDIT"
         title="Audit Logs"
         subtitle="Complete trail of hospital-admin actions and privileged operations"
         actions={
@@ -222,7 +225,7 @@ export default function SuperAdminAuditLogs() {
               type="button"
               onClick={exportCsv}
               disabled={exporting || filteredLogs.length === 0}
-              className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-3 py-2 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-50 transition"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:opacity-50"
             >
               <Download className="h-4 w-4" />
               {exporting ? "Exporting" : "Export"}
@@ -231,30 +234,14 @@ export default function SuperAdminAuditLogs() {
         }
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Total Events</p>
-          <p className="text-3xl font-bold text-foreground">{stats.total.toLocaleString()}</p>
-          <p className="text-xs text-muted-foreground mt-1">Loaded audit rows</p>
-        </div>
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Critical</p>
-          <p className="text-3xl font-bold text-foreground">{stats.critical.toLocaleString()}</p>
-          <p className="text-xs text-muted-foreground mt-1">Deletion/error actions</p>
-        </div>
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Warnings</p>
-          <p className="text-3xl font-bold text-foreground">{stats.warnings.toLocaleString()}</p>
-          <p className="text-xs text-muted-foreground mt-1">Sensitive operational changes</p>
-        </div>
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Informational</p>
-          <p className="text-3xl font-bold text-foreground">{(stats.info + stats.success).toLocaleString()}</p>
-          <p className="text-xs text-muted-foreground mt-1">Routine activity</p>
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Total events" value={stats.total.toLocaleString()} subtitle="Loaded audit rows" icon={Activity} tone="primary" />
+        <StatCard title="Critical" value={stats.critical.toLocaleString()} subtitle="Deletion and error actions" icon={Shield} tone="destructive" />
+        <StatCard title="Warnings" value={stats.warnings.toLocaleString()} subtitle="Sensitive operations" icon={FileText} tone="warning" />
+        <StatCard title="Informational" value={(stats.info + stats.success).toLocaleString()} subtitle="Routine activity" icon={Database} tone="info" />
       </div>
 
-      <SectionCard className="mb-6">
+      <SectionCard>
         <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
           <div className="relative md:col-span-2">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

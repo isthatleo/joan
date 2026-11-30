@@ -1,5 +1,8 @@
 "use client";
 
+import { PageHeader, SectionCard, KPICard } from "@/components/ui";
+
+
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import {
@@ -247,117 +250,85 @@ export default function AccountantInvoicesPage() {
   };
 
   return (
-    <div ref={exportRef} className="space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Accountant Dashboard</p>
-          <h1 className="text-3xl font-bold text-foreground mt-1">Invoice Management</h1>
-          <p className="text-sm text-muted-foreground mt-1">Create, track, and manage all patient invoices.</p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => exportInvoices("pdf")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
-          >
-            <Download className="size-4" />
-            Export PDF
-          </button>
-          <button
-            onClick={() => exportInvoices("png")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
-          >
-            <Eye className="size-4" />
-            Export PNG
-          </button>
-          <button
-            onClick={() => exportInvoices("csv")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
-          >
-            <FileText className="size-4" />
-            Export CSV
-          </button>
-          <Link
-            href={tenantPath("/accountant/billing/invoices/new")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold shadow-sm hover:opacity-90"
-            style={{ backgroundColor: orange }}
-          >
-            <Plus className="size-4" />
-            New Invoice
-          </Link>
-        </div>
-      </div>
+    <div ref={exportRef} className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Financial Operations"
+        title="Invoice Management"
+        subtitle="Create, track, and manage all patient invoices."
+        actions={
+          <div className="flex gap-2">
+            <button
+              onClick={() => exportInvoices("pdf")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
+            >
+              <Download className="size-4" />
+              Export PDF
+            </button>
+            <button
+              onClick={() => exportInvoices("png")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
+            >
+              <Eye className="size-4" />
+              Export PNG
+            </button>
+            <button
+              onClick={() => exportInvoices("csv")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
+            >
+              <FileText className="size-4" />
+              Export CSV
+            </button>
+            <Link
+              href={tenantPath("/accountant/billing/invoices/new")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold shadow-sm hover:opacity-90"
+              style={{ backgroundColor: orange }}
+            >
+              <Plus className="size-4" />
+              New Invoice
+            </Link>
+          </div>
+        }
+      />
 
       {/* Invoice Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Total Invoices</p>
-              <p className="text-2xl font-bold text-foreground">
-                {stats?.totalInvoices || 0}
-              </p>
-            </div>
-            <div className="size-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-              <Receipt className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Total Invoices"
+          value={<>{stats?.totalInvoices || 0}</>}
+          icon={Receipt}
+          tone="info"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Paid Invoices</p>
-              <p className="text-2xl font-bold text-foreground">
-                {stats?.paidInvoices || 0}
-              </p>
-              <p className="text-xs text-green-600 mt-1">
-                {stats?.totalInvoices ? Math.round((stats.paidInvoices / stats.totalInvoices) * 100) : 0}% of total
-              </p>
-            </div>
-            <div className="size-12 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-              <CheckCircle className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Paid Invoices"
+          value={<>{stats?.paidInvoices || 0}</>}
+          subtitle={<>{stats?.totalInvoices ? Math.round((stats.paidInvoices / stats.totalInvoices) * 100) : 0}% of total</>}
+          icon={CheckCircle}
+          tone="success"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Pending Payment</p>
-              <p className="text-2xl font-bold text-foreground">
-                {stats?.pendingInvoices || 0}
-              </p>
-              <p className="text-xs text-yellow-600 mt-1">Awaiting payment</p>
-            </div>
-            <div className="size-12 rounded-full bg-yellow-50 flex items-center justify-center text-yellow-600">
-              <Clock className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Pending Payment"
+          value={<>{stats?.pendingInvoices || 0}</>}
+          subtitle={<>Awaiting payment</>}
+          icon={Clock}
+          tone="warning"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Overdue</p>
-              <p className="text-2xl font-bold text-foreground">
-                {stats?.overdueInvoices || 0}
-              </p>
-              <p className="text-xs text-red-600 mt-1">Require attention</p>
-            </div>
-            <div className="size-12 rounded-full bg-red-50 flex items-center justify-center text-red-600">
-              <AlertCircle className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Overdue"
+          value={<>{stats?.overdueInvoices || 0}</>}
+          subtitle={<>Require attention</>}
+          icon={AlertCircle}
+          tone="destructive"
+        />
       </div>
 
       {/* Revenue Summary */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-card border border-border rounded-xl p-6">
+        <SectionCard title="Revenue Summary">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-foreground">Revenue Summary</h3>
-            <TrendingUp className="size-5 text-green-600" />
+                        <TrendingUp className="size-5 text-green-600" />
           </div>
           <div className="space-y-3">
             <div className="flex justify-between items-center">
@@ -373,12 +344,11 @@ export default function AccountantInvoicesPage() {
               </span>
             </div>
           </div>
-        </div>
+        </SectionCard>
 
-        <div className="bg-card border border-border rounded-xl p-6">
+        <SectionCard title="Quick Actions">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-foreground">Quick Actions</h3>
-            <Settings className="size-5 text-muted-foreground" />
+                        <Settings className="size-5 text-muted-foreground" />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Link
@@ -396,7 +366,7 @@ export default function AccountantInvoicesPage() {
               <p className="text-xs font-medium">Print Batch</p>
             </button>
           </div>
-        </div>
+        </SectionCard>
       </div>
 
       {/* Filters and Search */}
@@ -493,7 +463,7 @@ export default function AccountantInvoicesPage() {
       )}
 
       {/* Invoices Table */}
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
+      <SectionCard flush title="Invoices Table">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 border-b border-border">
@@ -641,7 +611,7 @@ export default function AccountantInvoicesPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }

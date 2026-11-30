@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Clock3, Pill, Plus, RefreshCw, Search, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
 import { KPICard } from "@/components/KPICard";
-import { Topbar } from "@/components/Topbar";
+import { PageHeader, SectionCard, StatusPill } from "@/components/ui";
 
 function formatDateTime(value?: string | Date | null) {
   if (!value) return "-";
@@ -23,12 +23,12 @@ function formatDate(value?: string | Date | null) {
   return new Date(value).toLocaleDateString();
 }
 
-function statusClasses(status?: string | null) {
+function statusTone(status?: string | null): "success" | "destructive" | "warning" | "info" {
   const normalized = String(status || "active").toLowerCase();
-  if (normalized === "completed") return "bg-success-soft text-success-soft-foreground";
-  if (normalized === "discontinued") return "bg-destructive-soft text-destructive-soft-foreground";
-  if (normalized === "pending") return "bg-warning-soft text-warning-soft-foreground";
-  return "bg-info-soft text-info-soft-foreground";
+  if (normalized === "completed") return "success";
+  if (normalized === "discontinued") return "destructive";
+  if (normalized === "pending") return "warning";
+  return "info";
 }
 
 export default function PrescriptionsPage() {
@@ -94,24 +94,22 @@ export default function PrescriptionsPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <Topbar breadcrumbs={[{ label: "Dashboard", href: "/" }, { label: "Prescriptions" }]} />
-
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Prescriptions</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Write, review, renew, and complete live medication orders using stocked inventory.
-          </p>
-        </div>
-        <Link
-          href="/prescriptions/new"
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-        >
-          <Plus className="h-4 w-4" />
-          New Prescription
-        </Link>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="PHARMACY / MEDICATION ORDERS"
+        title="Prescriptions"
+        subtitle="Write, review, renew, and complete live medication orders using stocked inventory."
+        className="mb-0"
+        actions={
+          <Link
+            href="/prescriptions/new"
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            <Plus className="h-4 w-4" />
+            New Prescription
+          </Link>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <KPICard title="Total Prescriptions" value={stats.total} subtitle="Loaded from live records" icon={Pill} tone="info" />
@@ -120,7 +118,7 @@ export default function PrescriptionsPage() {
         <KPICard title="Needs Renewal" value={renewalCandidates || stats.lowRefills} subtitle="One refill or less remaining" icon={AlertTriangle} tone="destructive" />
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+      <SectionCard title="Find Orders" description="Search and filter medication orders.">
         <div className="grid gap-3 md:grid-cols-[1fr_220px]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -128,13 +126,13 @@ export default function PrescriptionsPage() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search by patient, medication, generic name, or patient ID"
-              className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm text-foreground"
+              className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm text-foreground outline-none"
             />
           </div>
           <select
             value={status}
             onChange={(event) => setStatus(event.target.value)}
-            className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none"
           >
             <option value="all">All statuses</option>
             <option value="active">Active</option>
@@ -143,157 +141,158 @@ export default function PrescriptionsPage() {
             <option value="discontinued">Discontinued</option>
           </select>
         </div>
-      </div>
+      </SectionCard>
 
       {isError && (
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive-soft px-4 py-3 text-sm text-destructive-soft-foreground">
           Failed to load prescriptions.
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div className="border-b border-border px-5 py-4">
-          <h2 className="text-base font-semibold text-foreground">Medication Orders</h2>
-          <p className="text-sm text-muted-foreground">{prescriptions.length} prescription(s)</p>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40">
-              <tr>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Patient</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Medication</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Regimen</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Status</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Dates</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                Array.from({ length: 6 }).map((_, index) => (
-                  <tr key={index} className="border-t border-border">
-                    <td colSpan={6} className="px-5 py-4 text-muted-foreground">Loading prescriptions...</td>
-                  </tr>
-                ))
-              ) : prescriptions.length === 0 ? (
-                <tr className="border-t border-border">
-                  <td colSpan={6} className="px-5 py-10 text-center">
-                    <Pill className="mx-auto h-10 w-10 text-muted-foreground" />
-                    <p className="mt-3 text-base font-medium text-foreground">No prescriptions found</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Adjust your filters or write a new prescription from stocked medications.
-                    </p>
-                    <Link
-                      href="/prescriptions/new"
-                      className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Write Prescription
-                    </Link>
-                  </td>
+      <SectionCard
+        title="Medication Orders"
+        description={`${prescriptions.length} prescription(s)`}
+        flush
+      >
+        <div className="overflow-hidden rounded-xl border border-border">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/40 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                <tr>
+                  <th className="px-5 py-3 font-medium">Patient</th>
+                  <th className="px-5 py-3 font-medium">Medication</th>
+                  <th className="px-5 py-3 font-medium">Regimen</th>
+                  <th className="px-5 py-3 font-medium">Status</th>
+                  <th className="px-5 py-3 font-medium">Dates</th>
+                  <th className="px-5 py-3 font-medium">Actions</th>
                 </tr>
-              ) : (
-                prescriptions.map((prescription: any) => (
-                  <tr key={prescription.id} className="border-t border-border align-top">
-                    <td className="px-5 py-4">
-                      <div>
-                        <p className="font-medium text-foreground">{prescription.patientName || "Unknown patient"}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {prescription.globalPatientId || prescription.patientId}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {prescription.patientEmail || prescription.patientPhone || "No contact details"}
-                        </p>
-                      </div>
+              </thead>
+              <tbody>
+                {isLoading ? (
+                  Array.from({ length: 6 }).map((_, index) => (
+                    <tr key={index} className="border-t border-border">
+                      <td colSpan={6} className="px-5 py-4 text-muted-foreground">Loading prescriptions...</td>
+                    </tr>
+                  ))
+                ) : prescriptions.length === 0 ? (
+                  <tr className="border-t border-border">
+                    <td colSpan={6} className="px-5 py-10 text-center">
+                      <Pill className="mx-auto h-10 w-10 text-muted-foreground" />
+                      <p className="mt-3 text-base font-medium text-foreground">No prescriptions found</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Adjust your filters or write a new prescription from stocked medications.
+                      </p>
+                      <Link
+                        href="/prescriptions/new"
+                        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Write Prescription
+                      </Link>
                     </td>
-                    <td className="px-5 py-4">
-                      <div>
-                        <p className="font-medium text-foreground">{prescription.medication || "Untitled medication"}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {prescription.genericName || prescription.strength || "No generic metadata"}
-                        </p>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="space-y-1">
-                        <p className="text-foreground">{prescription.dosage || "-"}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {prescription.frequency || "Frequency not set"} · {prescription.duration || "Duration not set"}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Qty {prescription.quantity || 0} · Refills left {prescription.refillsRemaining ?? 0}
-                        </p>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="space-y-2">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusClasses(prescription.status)}`}>
-                          {prescription.status || "active"}
-                        </span>
-                        {prescription.priority && (
-                          <div className="text-xs uppercase tracking-wide text-muted-foreground">
-                            {prescription.priority}
-                          </div>
-                        )}
-                        {prescription.isEmergency && (
-                          <div className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
-                            <AlertTriangle className="h-3.5 w-3.5" />
-                            Emergency
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="space-y-1 text-xs text-muted-foreground">
-                        <p>Prescribed: {formatDateTime(prescription.prescribedAt)}</p>
-                        <p>Expires: {formatDate(prescription.expiresAt || prescription.validUntil)}</p>
-                        {prescription.filledAt && <p>Completed: {formatDateTime(prescription.filledAt)}</p>}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex flex-wrap gap-2">
-                        <Link
-                          href={`/prescriptions/${prescription.id}`}
-                          className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/40"
-                        >
-                          View
-                        </Link>
-                        {prescription.status !== "completed" && (
-                          <button
-                            onClick={() => actionMutation.mutate({ id: prescription.id, action: "complete" })}
+                  </tr>
+                ) : (
+                  prescriptions.map((prescription: any) => (
+                    <tr key={prescription.id} className="border-t border-border align-top">
+                      <td className="px-5 py-4">
+                        <div>
+                          <p className="font-medium text-foreground">{prescription.patientName || "Unknown patient"}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {prescription.globalPatientId || prescription.patientId}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {prescription.patientEmail || prescription.patientPhone || "No contact details"}
+                          </p>
+                        </div>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div>
+                          <p className="font-medium text-foreground">{prescription.medication || "Untitled medication"}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {prescription.genericName || prescription.strength || "No generic metadata"}
+                          </p>
+                        </div>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="space-y-1">
+                          <p className="text-foreground">{prescription.dosage || "-"}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {prescription.frequency || "Frequency not set"} · {prescription.duration || "Duration not set"}
+                          </p>
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            Qty {prescription.quantity || 0} · Refills left {prescription.refillsRemaining ?? 0}
+                          </p>
+                        </div>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="space-y-2">
+                          <StatusPill tone={statusTone(prescription.status)} className="capitalize">
+                            {prescription.status || "active"}
+                          </StatusPill>
+                          {prescription.priority && (
+                            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                              {prescription.priority}
+                            </div>
+                          )}
+                          {prescription.isEmergency && (
+                            <StatusPill tone="destructive" withDot>
+                              <AlertTriangle className="h-3 w-3" />
+                              Emergency
+                            </StatusPill>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="space-y-1 text-xs text-muted-foreground tabular-nums">
+                          <p>Prescribed: {formatDateTime(prescription.prescribedAt)}</p>
+                          <p>Expires: {formatDate(prescription.expiresAt || prescription.validUntil)}</p>
+                          {prescription.filledAt && <p>Completed: {formatDateTime(prescription.filledAt)}</p>}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex flex-wrap gap-2">
+                          <Link
+                            href={`/prescriptions/${prescription.id}`}
                             className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/40"
                           >
-                            Complete
-                          </button>
-                        )}
-                        <button
-                          onClick={() => actionMutation.mutate({ id: prescription.id, action: "refill" })}
-                          className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/40"
-                        >
-                          <span className="inline-flex items-center gap-1"><RefreshCw className="h-3.5 w-3.5" /> Renew</span>
-                        </button>
-                        {prescription.status !== "discontinued" && (
+                            View
+                          </Link>
+                          {prescription.status !== "completed" && (
+                            <button
+                              onClick={() => actionMutation.mutate({ id: prescription.id, action: "complete" })}
+                              className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/40"
+                            >
+                              Complete
+                            </button>
+                          )}
                           <button
-                            onClick={() => {
-                              if (window.confirm("Discontinue this prescription?")) {
-                                actionMutation.mutate({ id: prescription.id, action: "discontinue" });
-                              }
-                            }}
-                            className="rounded-lg border border-destructive/30 px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10"
+                            onClick={() => actionMutation.mutate({ id: prescription.id, action: "refill" })}
+                            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/40"
                           >
-                            Discontinue
+                            <span className="inline-flex items-center gap-1"><RefreshCw className="h-3.5 w-3.5" /> Renew</span>
                           </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                          {prescription.status !== "discontinued" && (
+                            <button
+                              onClick={() => {
+                                if (window.confirm("Discontinue this prescription?")) {
+                                  actionMutation.mutate({ id: prescription.id, action: "discontinue" });
+                                }
+                              }}
+                              className="rounded-lg border border-destructive/30 px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive-soft"
+                            >
+                              Discontinue
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Topbar } from "@/components/Topbar";
+import { PageHeader, SectionCard } from "@/components/ui";
 
 type Patient = {
   id: string;
@@ -85,29 +85,25 @@ export default function NewLabOrderPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <Topbar breadcrumbs={[{ label: "Dashboard", href: "/doctor" }, { label: "Lab Orders", href: "/lab-orders" }, { label: "New" }]} />
-
-      <div className="flex items-center gap-3">
-        <button
-          onClick={() => router.push("/lab-orders")}
-          className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back
-        </button>
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">New Lab Order</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Create a real lab request and push it to the lab team.</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / LABORATORY"
+        title="New Lab Order"
+        subtitle="Create a real lab request and push it to the lab team."
+        className="mb-0"
+        actions={
+          <button
+            onClick={() => router.push("/lab-orders")}
+            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </button>
+        }
+      />
 
       <form onSubmit={onSubmit} className="grid gap-6 xl:grid-cols-[1.1fr_1.4fr]">
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground">Patient Selection</h2>
-            <p className="text-sm text-muted-foreground">Find the patient to attach this order to.</p>
-          </div>
+        <SectionCard title="Patient Selection" description="Find the patient to attach this order to.">
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -137,14 +133,9 @@ export default function NewLabOrderPage() {
               ))
             )}
           </div>
-        </section>
+        </SectionCard>
 
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground">Order Details</h2>
-            <p className="text-sm text-muted-foreground">Define the requested test, urgency, and lab instructions.</p>
-          </div>
-
+        <SectionCard title="Order Details" description="Define the requested test, urgency, and lab instructions.">
           <div className="grid gap-4 md:grid-cols-2">
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">Patient</label>
@@ -241,7 +232,7 @@ export default function NewLabOrderPage() {
             <button
               type="button"
               onClick={() => router.push("/lab-orders")}
-              className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground"
+              className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
             >
               Cancel
             </button>
@@ -254,7 +245,7 @@ export default function NewLabOrderPage() {
               Create Lab Order
             </button>
           </div>
-        </section>
+        </SectionCard>
       </form>
     </div>
   );

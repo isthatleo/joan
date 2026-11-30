@@ -159,8 +159,8 @@ export default function SystemHealthPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <PageHeader title="System Health" subtitle="Platform-wide infrastructure, tenant telemetry, and operational monitoring" />
+      <div className="flex flex-col gap-6">
+        <PageHeader className="mb-0" eyebrow="PLATFORM / SYSTEM HEALTH" title="System Health" subtitle="Platform-wide infrastructure, tenant telemetry, and operational monitoring" />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
           {[0, 1, 2, 3].map((item) => (
             <Card key={item} className="animate-pulse">
@@ -177,8 +177,8 @@ export default function SystemHealthPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="System Health" subtitle="Platform-wide infrastructure, tenant telemetry, runtime performance, and operational alerts" />
+    <div className="flex flex-col gap-6">
+      <PageHeader className="mb-0" eyebrow="PLATFORM / SYSTEM HEALTH" title="System Health" subtitle="Platform-wide infrastructure, tenant telemetry, runtime performance, and operational alerts" />
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant={autoRefresh ? "default" : "outline"} onClick={() => setAutoRefresh((value) => !value)}>

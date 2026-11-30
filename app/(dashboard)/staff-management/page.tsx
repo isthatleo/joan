@@ -1,8 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, Filter, Upload, UserPlus, ArrowUpDown, MoreHorizontal, Users as UsersIcon, UserCheck, UserX, UserPlus2, PieChart, Check, Loader2, X } from "lucide-react";
+import {
+  ArrowUpDown,
+  Check,
+  Filter,
+  Loader2,
+  MoreHorizontal,
+  PieChart,
+  Search,
+  Upload,
+  UserCheck,
+  UserPlus,
+  UserPlus2,
+  Users as UsersIcon,
+  UserX,
+  X,
+} from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
+import { Button, PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 
 interface StaffUser {
   id: string;
@@ -16,30 +32,18 @@ interface StaffUser {
   avatar?: string | null;
 }
 
-const orange = "#F97316";
-
-function Stat({ icon: Icon, label, value, sub }: any) {
-  return (
-    <div className="flex-1 min-w-[180px] bg-white border border-slate-200 rounded-xl p-4 flex items-start gap-3">
-      <div className="size-10 rounded-full bg-orange-50 flex items-center justify-center text-orange-500 shrink-0">
-        <Icon className="size-5" />
-      </div>
-      <div className="flex-1">
-        <p className="text-xs text-slate-500 font-medium uppercase tracking-wide">{label}</p>
-        <p className="text-2xl font-semibold text-slate-900 mt-0.5">{value}</p>
-        {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
-      </div>
-    </div>
-  );
-}
+const avatarTones = [
+  "bg-primary-soft text-primary-soft-foreground",
+  "bg-info-soft text-info-soft-foreground",
+  "bg-success-soft text-success-soft-foreground",
+  "bg-warning-soft text-warning-soft-foreground",
+];
 
 function initials(name?: string | null, email?: string) {
   const src = (name || email || "?").trim();
   const parts = src.split(/\s+/);
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "U";
 }
-
-const palette = ["#F97316", "#FB923C", "#FDBA74", "#F59E0B", "#FACC15"];
 
 export default function StaffManagementPage() {
   const [users, setUsers] = useState<StaffUser[]>([]);
@@ -134,154 +138,150 @@ export default function StaffManagementPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 -m-6 p-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-start justify-between mb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900">Staff Directory</h1>
-            <p className="text-slate-500 text-sm mt-1">Comprehensive staff records and real-time status.</p>
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setBulkInviteOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50"
-            >
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="ADMINISTRATION / STAFF"
+        title="Staff Directory"
+        subtitle="Comprehensive staff records and real-time status."
+        className="mb-0"
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setBulkInviteOpen(true)}>
               <UserPlus2 className="size-4" /> Bulk Invite
-            </button>
-            <button
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-medium shadow-sm hover:opacity-90"
-              style={{ backgroundColor: orange }}
-            >
+            </Button>
+            <Button>
               <UserPlus className="size-4" /> New Staff
-            </button>
-          </div>
-        </div>
+            </Button>
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap gap-3 mb-6">
-          <Stat icon={UsersIcon} label="Total Staff" value={stats.total} />
-          <Stat icon={UserCheck} label="Active" value={stats.active} />
-          <Stat icon={UserX} label="Inactive" value={stats.inactive} />
-          <Stat icon={UserPlus2} label="New This Month" value={stats.newThis} />
-          <Stat icon={PieChart} label="Gender Ratio" value={`${stats.male}M / ${stats.female}F`} />
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard title="Total Staff" value={stats.total} icon={UsersIcon} tone="primary" />
+        <StatCard title="Active" value={stats.active} icon={UserCheck} tone="success" />
+        <StatCard title="Inactive" value={stats.inactive} icon={UserX} tone="neutral" />
+        <StatCard title="New This Month" value={stats.newThis} icon={UserPlus2} tone="info" />
+        <StatCard title="Gender Ratio" value={`${stats.male}M / ${stats.female}F`} icon={PieChart} tone="primary" />
+      </div>
 
-        <div className="flex flex-wrap gap-3 mb-4">
-          <div className="flex-1 min-w-[260px] relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
-            <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search by name, email or role..."
-              className="w-full h-10 pl-10 pr-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-orange-300 focus:ring-2 focus:ring-orange-100"
-            />
-          </div>
-          <select
-            value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value as any)}
-            className="h-10 px-4 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 inline-flex items-center gap-2"
-          >
-            <option value="all">All Status</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
-          <select
-            value={roleFilter}
-            onChange={e => setRoleFilter(e.target.value)}
-            className="h-10 px-4 rounded-lg border border-slate-200 bg-white text-sm text-slate-700"
-          >
-            <option value="all">All Roles</option>
-            {roles.map(r => <option key={r} value={r}>{r}</option>)}
-          </select>
-          <button className="h-10 px-4 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 inline-flex items-center gap-2 hover:bg-slate-50">
-            <Filter className="size-4" /> Filters
-          </button>
-          <button className="h-10 px-4 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 inline-flex items-center gap-2 hover:bg-slate-50">
-            <Upload className="size-4" /> Import
-          </button>
+      <div className="flex flex-wrap gap-3">
+        <div className="min-w-[260px] flex-1 relative">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search by name, email or role..."
+            className="h-10 w-full rounded-lg border border-border bg-card pl-10 pr-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+          />
         </div>
+        <select
+          value={statusFilter}
+          onChange={e => setStatusFilter(e.target.value as any)}
+          className="h-10 rounded-lg border border-border bg-card px-4 text-sm text-foreground shadow-sm"
+        >
+          <option value="all">All Status</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+        <select
+          value={roleFilter}
+          onChange={e => setRoleFilter(e.target.value)}
+          className="h-10 rounded-lg border border-border bg-card px-4 text-sm text-foreground shadow-sm"
+        >
+          <option value="all">All Roles</option>
+          {roles.map(r => <option key={r} value={r}>{r}</option>)}
+        </select>
+        <Button variant="outline" className="h-10">
+          <Filter className="size-4" /> Filters
+        </Button>
+        <Button variant="outline" className="h-10">
+          <Upload className="size-4" /> Import
+        </Button>
+      </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <SectionCard title="Staff Records" description="Directory and account status" flush>
+        <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200">
-              <tr className="text-slate-500 text-xs uppercase tracking-wide">
-                <th className="text-left p-4 w-12"><input type="checkbox" checked={selectedUsers.size === filtered.length && filtered.length > 0} onChange={toggleSelectAll} className="rounded border-slate-300" /></th>
-                <th className="text-left p-4">Photo</th>
-                <th className="text-left p-4 cursor-pointer" onClick={() => toggleSort("id")}><span className="inline-flex items-center gap-1">Staff ID <ArrowUpDown className="size-3" /></span></th>
-                <th className="text-left p-4 cursor-pointer" onClick={() => toggleSort("fullName")}><span className="inline-flex items-center gap-1">Full Name <ArrowUpDown className="size-3" /></span></th>
-                <th className="text-left p-4">Role</th>
-                <th className="text-left p-4 cursor-pointer" onClick={() => toggleSort("email")}><span className="inline-flex items-center gap-1">Email <ArrowUpDown className="size-3" /></span></th>
-                <th className="text-left p-4">Phone</th>
-                <th className="text-left p-4 cursor-pointer" onClick={() => toggleSort("createdAt")}><span className="inline-flex items-center gap-1">Joined <ArrowUpDown className="size-3" /></span></th>
-                <th className="text-left p-4">Status</th>
-                <th className="p-4 w-12"></th>
+            <thead className="border-y border-border bg-muted/40">
+              <tr className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                <th className="w-12 px-4 py-3 text-left"><input type="checkbox" checked={selectedUsers.size === filtered.length && filtered.length > 0} onChange={toggleSelectAll} className="rounded border-border" /></th>
+                <th className="px-4 py-3 text-left">Photo</th>
+                <th className="cursor-pointer px-4 py-3 text-left" onClick={() => toggleSort("id")}><span className="inline-flex items-center gap-1">Staff ID <ArrowUpDown className="size-3" /></span></th>
+                <th className="cursor-pointer px-4 py-3 text-left" onClick={() => toggleSort("fullName")}><span className="inline-flex items-center gap-1">Full Name <ArrowUpDown className="size-3" /></span></th>
+                <th className="px-4 py-3 text-left">Role</th>
+                <th className="cursor-pointer px-4 py-3 text-left" onClick={() => toggleSort("email")}><span className="inline-flex items-center gap-1">Email <ArrowUpDown className="size-3" /></span></th>
+                <th className="px-4 py-3 text-left">Phone</th>
+                <th className="cursor-pointer px-4 py-3 text-left" onClick={() => toggleSort("createdAt")}><span className="inline-flex items-center gap-1">Joined <ArrowUpDown className="size-3" /></span></th>
+                <th className="px-4 py-3 text-left">Status</th>
+                <th className="w-12 px-4 py-3"></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border">
               {loading && (
-                <tr><td colSpan={10} className="p-12 text-center text-slate-400">Loading staff...</td></tr>
+                <tr><td colSpan={10} className="p-12 text-center text-sm text-muted-foreground">Loading staff...</td></tr>
               )}
               {!loading && filtered.length === 0 && (
-                <tr><td colSpan={10} className="p-12 text-center text-slate-400">No staff found.</td></tr>
+                <tr><td colSpan={10} className="p-12 text-center text-sm text-muted-foreground">No staff found.</td></tr>
               )}
               {filtered.map((u, i) => {
-                const color = palette[i % palette.length];
+                const toneClass = avatarTones[i % avatarTones.length];
                 const rowKey = u.id || `staff-${i}`;
                 return (
-                  <tr key={rowKey} className={`border-b border-slate-100 hover:bg-slate-50/60 transition-colors ${selectedUsers.has(u.id) ? "bg-orange-50/30" : ""}`}>
-                    <td className="p-4"><input type="checkbox" checked={selectedUsers.has(u.id)} onChange={() => toggleSelect(u.id)} className="rounded border-slate-300" /></td>
-                    <td className="p-4">
+                  <tr key={rowKey} className={`transition-colors hover:bg-muted/30 ${selectedUsers.has(u.id) ? "bg-primary-soft/30" : ""}`}>
+                    <td className="px-4 py-3"><input type="checkbox" checked={selectedUsers.has(u.id)} onChange={() => toggleSelect(u.id)} className="rounded border-border" /></td>
+                    <td className="px-4 py-3">
                       {u.avatar ? (
                         <img src={u.avatar} alt={u.fullName || ""} className="size-9 rounded-full object-cover" />
                       ) : (
-                        <div className="size-9 rounded-full text-white font-medium text-xs flex items-center justify-center" style={{ backgroundColor: color }}>
+                        <div className={`flex size-9 items-center justify-center rounded-full text-xs font-medium ${toneClass}`}>
                           {initials(u.fullName, u.email)}
                         </div>
                       )}
                     </td>
-                    <td className="p-4 text-slate-500 font-mono text-xs">S-{u.id.slice(0, 4).toUpperCase()}</td>
-                    <td className="p-4 font-medium text-slate-900">{u.fullName || "—"}</td>
-                    <td className="p-4 text-slate-600">{u.role || "Staff"}</td>
-                    <td className="p-4 text-slate-600">{u.email}</td>
-                    <td className="p-4 text-slate-600">{u.phone || "—"}</td>
-                    <td className="p-4 text-slate-600">{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}</td>
-                    <td className="p-4">
-                      <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium ${u.isActive ? "bg-orange-100 text-orange-700" : "bg-slate-100 text-slate-500"}`}>
+                    <td className="px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">S-{u.id.slice(0, 4).toUpperCase()}</td>
+                    <td className="px-4 py-3 font-medium text-foreground">{u.fullName || "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{u.role || "Staff"}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{u.email}</td>
+                    <td className="px-4 py-3 tabular-nums text-muted-foreground">{u.phone || "—"}</td>
+                    <td className="px-4 py-3 tabular-nums text-muted-foreground">{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}</td>
+                    <td className="px-4 py-3">
+                      <StatusPill tone={u.isActive ? "success" : "neutral"} withDot>
                         {u.isActive ? "Active" : "Inactive"}
-                      </span>
+                      </StatusPill>
                     </td>
-                    <td className="p-4 text-slate-400"><MoreHorizontal className="size-4" /></td>
+                    <td className="px-4 py-3 text-muted-foreground"><MoreHorizontal className="size-4" /></td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
 
       {/* Bulk Invite Modal */}
       {bulkInviteOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-slate-900">Bulk Invite Staff</h2>
-              <button onClick={() => setBulkInviteOpen(false)} className="text-slate-400 hover:text-slate-600"><X className="size-5" /></button>
+          <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+            <div className="flex items-center justify-between border-b border-border bg-gradient-to-r from-primary/[0.03] to-transparent px-6 py-4">
+              <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-foreground">Bulk Invite Staff</h2>
+              <button onClick={() => setBulkInviteOpen(false)} className="text-muted-foreground hover:text-foreground"><X className="size-5" /></button>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="space-y-4 p-6">
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1.5">Email Addresses (one per line)</label>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Email Addresses (one per line)</label>
                 <textarea
                   value={bulkList}
                   onChange={e => setBulkList(e.target.value)}
                   placeholder="doctor.smith@hospital.com&#10;nurse.jane@hospital.com"
-                  className="w-full h-32 p-3 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:border-orange-300 focus:ring-2 focus:ring-orange-100 resize-none"
+                  className="h-32 w-full resize-none rounded-lg border border-border bg-card p-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1.5">Assign Role</label>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Assign Role</label>
                 <select
                   value={bulkRole}
                   onChange={e => setBulkRole(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm"
+                  className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground shadow-sm"
                 >
                   <option value="doctor">Doctor</option>
                   <option value="nurse">Nurse</option>
@@ -291,16 +291,11 @@ export default function StaffManagementPage() {
                 </select>
               </div>
             </div>
-            <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-slate-50/50">
-              <button onClick={() => setBulkInviteOpen(false)} className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900">Cancel</button>
-              <button
-                onClick={startBulkInvite}
-                disabled={!bulkList.trim() || inviting}
-                className="px-4 py-2 rounded-lg text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50"
-                style={{ backgroundColor: orange }}
-              >
+            <div className="flex items-center justify-end gap-3 border-t border-border bg-muted/30 px-6 py-4">
+              <Button variant="ghost" onClick={() => setBulkInviteOpen(false)}>Cancel</Button>
+              <Button onClick={startBulkInvite} disabled={!bulkList.trim() || inviting}>
                 {inviting ? <><Loader2 className="size-4 animate-spin" /> Sending...</> : <><Check className="size-4" /> Send Invites</>}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

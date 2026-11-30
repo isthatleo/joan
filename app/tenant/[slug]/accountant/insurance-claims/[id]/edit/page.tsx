@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader } from "@/components/ui";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -60,11 +62,14 @@ export default function EditInsuranceClaimPage() {
   if (!form) return <div className="flex h-full items-center justify-center"><Loader2 className="size-5 animate-spin" /></div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Link href={tenantPath(`/accountant/insurance-claims/${id}`)} className="rounded-lg border border-border p-2 hover:bg-muted"><ArrowLeft className="size-4" /></Link>
-        <div><p className="text-xs uppercase tracking-wider text-muted-foreground">Edit Claim</p><h1 className="text-3xl font-bold">Update claim</h1></div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Edit Claim"
+        title="Update claim"
+        actions={
+          <Link href={tenantPath(`/accountant/insurance-claims/${id}`)} className="rounded-lg border border-border p-2 hover:bg-muted" aria-label="Back to claim"><ArrowLeft className="size-4" /></Link>
+        }
+      />
       <div className="grid gap-4 rounded-xl border border-border bg-card p-6 md:grid-cols-2">
         <label className="space-y-2 text-sm"><span>Insurance Provider</span><input value={form.insuranceProvider || ""} onChange={(e) => setForm({ ...form, insuranceProvider: e.target.value })} className="h-10 rounded-lg border border-border px-3" /></label>
         <label className="space-y-2 text-sm"><span>Policy Number</span><input value={form.policyNumber || ""} onChange={(e) => setForm({ ...form, policyNumber: e.target.value })} className="h-10 rounded-lg border border-border px-3" /></label>

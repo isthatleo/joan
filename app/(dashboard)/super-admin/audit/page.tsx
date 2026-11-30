@@ -3,9 +3,10 @@
 import { useState, useEffect, useMemo } from "react";
 import { useAuthStore, type AppRole } from "@/stores/auth";
 import {
-  Activity, Download, Settings, Search, RotateCw, AlertTriangle, FileText, Check, AlertCircle, Plus, Edit3, Trash2, Lock, ExternalLink
+  Activity, Download, Settings, Search, RotateCw, FileText, Plus, Edit3, Trash2, Lock, ExternalLink, Building2, Clock
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 
 interface AuditLog {
   id: string;
@@ -197,101 +198,61 @@ export default function SystemAuditPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
-      {/* Hero */}
-      <div className="border-b border-border bg-card overflow-hidden">
-        <div className="px-6 py-7 lg:px-10">
-          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-2">
-            <Activity className="size-3.5 text-orange-500" />
-            <span>System Administration</span>
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground mb-1">
-            System Audit Logs
-          </h1>
-          <p className="text-sm text-muted-foreground max-w-2xl">
-            Complete system-wide activity logs across all hospitals. Track all user actions, system changes, and security events.
-          </p>
-        </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / AUDIT"
+        title="System Audit Logs"
+        subtitle="Complete system-wide activity logs across all hospitals. Track all user actions, system changes, and security events."
+        actions={
+          <>
+            <button
+              onClick={handleRefresh}
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-sm font-medium text-foreground shadow-sm transition hover:bg-muted disabled:opacity-60"
+              title="Refresh logs"
+            >
+              <RotateCw className={`size-4 ${loading ? "animate-spin" : ""}`} /> Refresh
+            </button>
+            <button
+              onClick={handleExportCSV}
+              disabled={exporting || filteredLogs.length === 0}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:opacity-60"
+            >
+              <Download className="size-4" /> Export
+            </button>
+          </>
+        }
+      />
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Total Events" value={filteredLogs.length} subtitle={`${auditLogs.length} in system`} icon={Activity} tone="primary" />
+        <StatCard title="Hospitals" value={uniqueTenants.length} subtitle="Active tenants" icon={Building2} tone="info" />
+        <StatCard title="Action Types" value={actionCategories.length} subtitle="Categories" icon={Settings} tone="warning" />
+        <StatCard title="Time Range" value={(new Date().getDate() - new Date(dateRange.start).getDate()) || 30} subtitle="Days of data" icon={Clock} tone="neutral" />
       </div>
 
-      <div className="px-6 lg:px-10 py-8">
-        {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-          <div className="rounded-xl border border-border bg-card p-5">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-              Total Events
-            </p>
-            <p className="text-3xl font-bold text-foreground">{filteredLogs.length}</p>
-            <p className="text-xs text-muted-foreground mt-1">{auditLogs.length} in system</p>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-5">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-              Hospitals
-            </p>
-            <p className="text-3xl font-bold text-foreground">{uniqueTenants.length}</p>
-            <p className="text-xs text-muted-foreground mt-1">Active tenants</p>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-5">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-              Action Types
-            </p>
-            <p className="text-3xl font-bold text-foreground">{actionCategories.length}</p>
-            <p className="text-xs text-muted-foreground mt-1">Categories</p>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-5">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-              Time Range
-            </p>
-            <p className="text-3xl font-bold text-foreground">{(new Date().getDate() - new Date(dateRange.start).getDate()) || 30}</p>
-            <p className="text-xs text-muted-foreground mt-1">Days of data</p>
-          </div>
-        </div>
-
-        {/* Main Card */}
-        <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-gradient-to-r from-card to-muted/30 flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-bold text-foreground">Audit Trail</h2>
-              <p className="text-sm text-muted-foreground">System-wide activity and event logs</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleRefresh}
-                disabled={loading}
-                className="p-2 rounded-lg border border-border hover:bg-muted disabled:opacity-50 transition"
-                title="Refresh logs"
-              >
-                <RotateCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-              </button>
-              <button
-                onClick={handleExportCSV}
-                disabled={exporting || filteredLogs.length === 0}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold transition"
-              >
-                <Download className="size-3.5" />
-                Export
-              </button>
-              <button
-                onClick={() => setShowFilters(!showFilters)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-semibold text-xs transition ${
-                  showFilters
-                    ? "bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-500/30"
-                    : "border-border text-foreground hover:bg-muted"
-                }`}
-              >
-                <Settings className="size-3.5" />
-                {showFilters ? "Hide" : "Show"} Filters
-              </button>
-            </div>
-          </div>
-
-          <div className="p-6">
+      {/* Main Card */}
+        <SectionCard
+          title="Audit Trail"
+          description="System-wide activity and event logs"
+          actions={
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                showFilters
+                  ? "border-primary/30 bg-primary-soft text-primary-soft-foreground"
+                  : "border-border text-foreground hover:bg-muted"
+              }`}
+            >
+              <Settings className="size-3.5" />
+              {showFilters ? "Hide" : "Show"} Filters
+            </button>
+          }
+        >
             {/* Filters */}
             {showFilters && (
-              <div className="mb-6 p-4 rounded-lg bg-muted/30 border border-border space-y-4">
+              <div className="mb-6 space-y-4 rounded-xl border border-border bg-muted/20 p-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-foreground mb-1.5">Search</label>
@@ -302,7 +263,7 @@ export default function SystemAuditPage() {
                         placeholder="Search..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+                        className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
                       />
                     </div>
                   </div>
@@ -312,7 +273,7 @@ export default function SystemAuditPage() {
                     <select
                       value={selectedActionType}
                       onChange={(e) => setSelectedActionType(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+                      className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
                     >
                       <option value="all">All Types</option>
                       {actionCategories.map((cat) => (
@@ -328,7 +289,7 @@ export default function SystemAuditPage() {
                     <select
                       value={selectedTenant}
                       onChange={(e) => setSelectedTenant(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+                      className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
                     >
                       <option value="all">All Hospitals</option>
                       {uniqueTenants.map((tenant) => (
@@ -344,7 +305,7 @@ export default function SystemAuditPage() {
                     <select
                       value={selectedSeverity}
                       onChange={(e) => setSelectedSeverity(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+                      className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
                     >
                       <option value="all">All Levels</option>
                       <option value="info">Info</option>
@@ -360,14 +321,14 @@ export default function SystemAuditPage() {
                         type="date"
                         value={dateRange.start}
                         onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-                        className="flex-1 px-2 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+                        className="flex-1 px-2 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
                       />
                       <span className="text-muted-foreground">—</span>
                       <input
                         type="date"
                         value={dateRange.end}
                         onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-                        className="flex-1 px-2 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+                        className="flex-1 px-2 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
                       />
                     </div>
                   </div>
@@ -388,7 +349,7 @@ export default function SystemAuditPage() {
                         end: new Date().toISOString().split("T")[0],
                       });
                     }}
-                    className="ml-auto text-xs text-orange-600 hover:text-orange-700 font-medium transition"
+                    className="ml-auto text-xs font-medium text-primary transition hover:text-primary/80"
                   >
                     Reset All Filters
                   </button>
@@ -399,7 +360,7 @@ export default function SystemAuditPage() {
             {/* Table */}
             {loading ? (
               <div className="flex flex-col items-center justify-center py-12">
-                <div className="h-3 w-3 animate-pulse rounded-full bg-orange-500 mb-2" />
+                <div className="mb-2 h-3 w-3 animate-pulse rounded-full bg-primary" />
                 <p className="text-sm text-muted-foreground">Loading audit logs...</p>
               </div>
             ) : filteredLogs.length === 0 ? (
@@ -412,16 +373,16 @@ export default function SystemAuditPage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto border border-border rounded-lg">
+                <div className="overflow-x-auto rounded-xl border border-border">
                   <table className="w-full text-sm">
-                    <thead className="bg-muted/50 border-b border-border">
+                    <thead className="border-b border-border bg-muted/50 text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
                       <tr>
-                        <th className="px-4 py-3 text-left font-semibold text-foreground">Timestamp</th>
-                        <th className="px-4 py-3 text-left font-semibold text-foreground">Hospital</th>
-                        <th className="px-4 py-3 text-left font-semibold text-foreground">Action</th>
-                        <th className="px-4 py-3 text-left font-semibold text-foreground">Entity</th>
-                        <th className="px-4 py-3 text-left font-semibold text-foreground">Actor</th>
-                        <th className="px-4 py-3 text-left font-semibold text-foreground">Severity</th>
+                        <th className="px-4 py-3 text-left">Timestamp</th>
+                        <th className="px-4 py-3 text-left">Hospital</th>
+                        <th className="px-4 py-3 text-left">Action</th>
+                        <th className="px-4 py-3 text-left">Entity</th>
+                        <th className="px-4 py-3 text-left">Actor</th>
+                        <th className="px-4 py-3 text-left">Severity</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -432,31 +393,31 @@ export default function SystemAuditPage() {
                           </td>
                           <td className="px-4 py-3">
                             <span className="inline-flex items-center gap-2 text-foreground font-medium">
-                              <span className="size-2 rounded-full bg-orange-500" />
+                              <span className="size-2 rounded-full bg-primary" />
                               {log.tenantName}
                             </span>
                           </td>
                           <td className="px-4 py-3">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 text-xs font-medium">
+                            <StatusPill tone="info">
                               {getAuditActionIcon(log.action)}
                               {log.action.replace(/_/g, " ")}
-                            </span>
+                            </StatusPill>
                           </td>
                           <td className="px-4 py-3 text-foreground">{log.entity || "—"}</td>
                           <td className="px-4 py-3 text-foreground">{log.actor}</td>
                           <td className="px-4 py-3">
-                            <span
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                            <StatusPill
+                              tone={
                                 log.type === "warning"
-                                  ? "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                                  ? "warning"
                                   : log.type === "error"
-                                  ? "bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400"
-                                  : "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                              }`}
+                                    ? "destructive"
+                                    : "success"
+                              }
+                              withDot
                             >
-                              {log.type === "warning" ? <AlertCircle className="size-3" /> : log.type === "error" ? <AlertTriangle className="size-3" /> : <Check className="size-3" />}
                               {log.type.toUpperCase()}
-                            </span>
+                            </StatusPill>
                           </td>
                         </tr>
                       ))}
@@ -496,7 +457,7 @@ export default function SystemAuditPage() {
                               onClick={() => setCurrentPage(pageNum)}
                               className={`px-2.5 py-1.5 rounded-lg text-sm font-medium transition ${
                                 currentPage === pageNum
-                                  ? "bg-orange-500 text-white"
+                                  ? "bg-primary text-primary-foreground"
                                   : "border border-border hover:bg-muted"
                               }`}
                             >
@@ -517,9 +478,7 @@ export default function SystemAuditPage() {
                 )}
               </>
             )}
-          </div>
-        </div>
-      </div>
+        </SectionCard>
     </div>
   );
 }

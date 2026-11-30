@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, Plus, Search, Trash2, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { Topbar } from "@/components/Topbar";
+import { PageHeader, SectionCard } from "@/components/ui";
 
 type Patient = {
   id: string;
@@ -211,33 +211,26 @@ export default function NewPrescriptionPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <Topbar
-        breadcrumbs={[
-          { label: "Dashboard", href: "/" },
-          { label: "Prescriptions", href: "/prescriptions" },
-          { label: "New" },
-        ]}
-      />
-
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-3">
-          <Link href="/prescriptions" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-foreground hover:bg-muted/40">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="PHARMACY / MEDICATION ORDERS"
+        title="Write Prescription"
+        subtitle="Search live inventory, compose the regimen, and dispatch the order to pharmacy."
+        className="mb-0"
+        actions={
+          <Link
+            href="/prescriptions"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted/40"
+            aria-label="Back to prescriptions"
+          >
             <ArrowLeft className="h-4 w-4" />
           </Link>
-          <div>
-            <h1 className="text-3xl font-semibold text-foreground">Write Prescription</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Search live inventory, compose the regimen, and dispatch the order to pharmacy.
-            </p>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
-      <form onSubmit={submit} className="space-y-6">
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">Patient and order details</h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <form onSubmit={submit} className="flex flex-col gap-6">
+        <SectionCard title="Patient and order details" description="Select the patient and capture order context.">
+          <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <label className="text-sm font-medium text-foreground">Find patient</label>
               <input
@@ -320,14 +313,12 @@ export default function NewPrescriptionPage() {
             <input type="checkbox" checked={isEmergency} onChange={(event) => setIsEmergency(event.target.checked)} />
             Mark this prescription as urgent / emergency
           </label>
-        </div>
+        </SectionCard>
 
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-foreground">Medications</h2>
-              <p className="text-sm text-muted-foreground">Search live inventory and build the prescription line by line.</p>
-            </div>
+        <SectionCard
+          title="Medications"
+          description="Search live inventory and build the prescription line by line."
+          actions={
             <button
               type="button"
               onClick={addItem}
@@ -336,9 +327,9 @@ export default function NewPrescriptionPage() {
               <Plus className="h-4 w-4" />
               Add Medication
             </button>
-          </div>
-
-          <div className="mt-4 space-y-5">
+          }
+        >
+          <div className="space-y-5">
             {items.map((item, index) => (
               <div key={index} className="rounded-xl border border-border bg-background/40 p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -518,7 +509,7 @@ export default function NewPrescriptionPage() {
               </div>
             ))}
           </div>
-        </div>
+        </SectionCard>
 
         <div className="flex items-center justify-end gap-3">
           <Link href="/prescriptions" className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted/40">

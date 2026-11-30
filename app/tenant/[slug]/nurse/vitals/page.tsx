@@ -4,7 +4,15 @@ import { useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, HeartPulse, RefreshCw, Search, Stethoscope } from "lucide-react";
-import { Badge, Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, PageHeader, SectionCard, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton, Textarea } from "@/components/ui";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, PageHeader, SectionCard, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton, StatCard, StatusPill, Textarea } from "@/components/ui";
+
+function vitalsTone(status?: string | null): "neutral" | "success" | "warning" | "destructive" {
+  const normalized = String(status || "").toLowerCase();
+  if (normalized === "critical") return "destructive";
+  if (normalized === "warning") return "warning";
+  if (normalized === "normal") return "success";
+  return "neutral";
+}
 
 export default function NurseVitalsPage() {
   const params = useParams();
@@ -75,10 +83,12 @@ export default function NurseVitalsPage() {
   }, [stats]);
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow="NURSING / OBSERVATIONS"
         title="Vitals Monitoring"
         subtitle="Capture bedside observations, surface abnormal readings, and keep the doctor handoff current."
+        className="mb-0"
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={() => vitalsQuery.refetch()} disabled={vitalsQuery.isFetching}><RefreshCw className={`mr-2 h-4 w-4 ${vitalsQuery.isFetching ? "animate-spin" : ""}`} />Refresh</Button>
@@ -88,19 +98,23 @@ export default function NurseVitalsPage() {
       />
 
       {alertBanner ? (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
-          <div className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4" />Critical observation alert</div>
-          <p className="mt-1">{alertBanner}</p>
-        </div>
+        <SectionCard
+          title="Critical Observation Alert"
+          description={alertBanner}
+          className="border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+          leadIcon={<AlertTriangle className="h-4 w-4" />}
+        >
+          <p className="text-sm">Review flagged readings before the next handoff.</p>
+        </SectionCard>
       ) : null}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {vitalsQuery.isLoading ? Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-28 w-full" />) : (
           <>
-            <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Latest Readings</p><p className="mt-2 text-3xl font-semibold text-foreground">{stats?.total ?? 0}</p><p className="mt-2 text-xs text-muted-foreground">Most recent reading per patient.</p></div>
-            <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Critical</p><p className="mt-2 text-3xl font-semibold text-foreground">{stats?.critical ?? 0}</p><p className="mt-2 text-xs text-muted-foreground">Immediate review or escalation required.</p></div>
-            <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Warning</p><p className="mt-2 text-3xl font-semibold text-foreground">{stats?.warning ?? 0}</p><p className="mt-2 text-xs text-muted-foreground">Repeat observation or monitor closely.</p></div>
-            <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Stable</p><p className="mt-2 text-3xl font-semibold text-foreground">{stats?.normal ?? 0}</p><p className="mt-2 text-xs text-muted-foreground">Within expected bedside thresholds.</p></div>
+            <StatCard title="Latest Readings" value={stats?.total ?? 0} subtitle="Most recent reading per patient." tone="neutral" />
+            <StatCard title="Critical" value={stats?.critical ?? 0} subtitle="Immediate review or escalation required." tone="destructive" />
+            <StatCard title="Warning" value={stats?.warning ?? 0} subtitle="Repeat observation or monitor closely." tone="warning" />
+            <StatCard title="Stable" value={stats?.normal ?? 0} subtitle="Within expected bedside thresholds." tone="success" />
           </>
         )}
       </div>
@@ -132,7 +146,7 @@ export default function NurseVitalsPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <h3 className="text-lg font-semibold text-foreground">{reading.patientName}</h3>
-                      <Badge variant={reading.status === "critical" ? "destructive" : "outline"}>{reading.status}</Badge>
+                      <StatusPill tone={vitalsTone(reading.status)} withDot className="capitalize">{reading.status}</StatusPill>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">Room {reading.patientRoom || "-"} | Recorded {new Date(reading.recordedAt).toLocaleString()}</p>
                   </div>
@@ -213,7 +227,7 @@ export default function NurseVitalsPage() {
 }
 
 function VitalMetric({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-2 text-lg font-semibold text-foreground">{value}</p></div>;
+  return <StatCard title={label} value={value} tone="neutral" />;
 }
 
 function FormField({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {

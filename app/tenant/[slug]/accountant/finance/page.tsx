@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader } from "@/components/ui";
+
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { DollarSign, FileText, Loader2, Pencil, Plus, Receipt, Trash2, TrendingDown, Wallet } from "lucide-react";
@@ -241,22 +243,21 @@ export default function AccountantFinancePage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-6">
-      <header className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Finance Operations</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage expenses, payables, budgets, ledger, and tax records with live tenant data.
-          </p>
-        </div>
-        <button
-          onClick={startCreate}
-          className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-        >
-          <Plus className="h-4 w-4" />
-          New {tabs.find((item) => item.id === tab)?.label}
-        </button>
-      </header>
+    <div className="mx-auto flex max-w-7xl flex-col gap-6 p-6">
+      <PageHeader
+        eyebrow="Financial Operations"
+        title="Finance Operations"
+        subtitle="Manage expenses, payables, budgets, ledger, and tax records with live tenant data."
+        actions={
+          <button
+            onClick={startCreate}
+            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          >
+            <Plus className="h-4 w-4" />
+            New {tabs.find((item) => item.id === tab)?.label}
+          </button>
+        }
+      />
 
       <nav className="flex flex-wrap gap-2 border-b">
         {tabs.map((item) => {

@@ -24,35 +24,35 @@ export default function Page() {
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-destructive" />
-                <p className="text-sm font-medium text-foreground truncate">Warfarin + Aspirin — Major</p>
+                <p className="text-sm font-medium text-foreground truncate">Warfarin + Aspirin â€” Major</p>
               </div>
-              <span className="rounded-md bg-destructive-soft px-2 py-0.5 text-xs font-medium text-destructive-soft-foreground shrink-0 ml-3">Patient: J. Doe</span>
+              <span className="rounded-md bg-destructive-soft px-2 py-0.5 text-xs font-medium text-destructive-soft-foreground shrink-0 ml-3">Patient: Patient A</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-destructive" />
-                <p className="text-sm font-medium text-foreground truncate">Simvastatin + Erythromycin — Severe</p>
+                <p className="text-sm font-medium text-foreground truncate">Simvastatin + Erythromycin â€” Severe</p>
               </div>
               <span className="rounded-md bg-destructive-soft px-2 py-0.5 text-xs font-medium text-destructive-soft-foreground shrink-0 ml-3">Patient: M. Chen</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-                <p className="text-sm font-medium text-foreground truncate">Metformin + Contrast — Moderate</p>
+                <p className="text-sm font-medium text-foreground truncate">Metformin + Contrast â€” Moderate</p>
               </div>
               <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">Patient: S. Johnson</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-                <p className="text-sm font-medium text-foreground truncate">SSRI + NSAID — Moderate</p>
+                <p className="text-sm font-medium text-foreground truncate">SSRI + NSAID â€” Moderate</p>
               </div>
               <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">Patient: E. Davis</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-info" />
-                <p className="text-sm font-medium text-foreground truncate">ACE-I + K-sparing — Minor</p>
+                <p className="text-sm font-medium text-foreground truncate">ACE-I + K-sparing â€” Minor</p>
               </div>
               <span className="rounded-md bg-info-soft px-2 py-0.5 text-xs font-medium text-info-soft-foreground shrink-0 ml-3">Patient: J. Wilson</span>
             </div>

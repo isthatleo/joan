@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Search, ShieldPlus } from "lucide-react";
+import { Search, ShieldPlus, UserPlus } from "lucide-react";
+import { PageHeader, SectionCard } from "@/components/ui";
 
 type SearchResult = {
   id: string;
@@ -81,20 +82,18 @@ export default function GuardianAddChildPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-3xl border border-border bg-card p-6 shadow-sm">
-        <Link href={`/tenant/${slug}/guardian/children`} className="text-sm font-medium text-muted-foreground hover:text-foreground">
-          Back to child profiles
-        </Link>
-        <p className="mt-4 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">Add Child</p>
-        <h1 className="mt-1 text-3xl font-semibold text-foreground">Link a child profile</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Search existing patient records in this tenant and assign guardian permissions for records, booking, and emergency contact use.
-        </p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Child Profiles"
+        title="Link a child profile"
+        subtitle="Search existing patient records in this tenant and assign guardian permissions for records, booking, and emergency contact use."
+        actions={
+          <Link href={`/tenant/${slug}/guardian/children`} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted">Back to child profiles</Link>
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+        <SectionCard title="Profile search" description="Find an existing record to link" leadIcon={<Search className="h-4 w-4" />}>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -114,8 +113,8 @@ export default function GuardianAddChildPage() {
                 key={item.id}
                 type="button"
                 onClick={() => setSelected(item.id)}
-                className={`w-full rounded-2xl border p-4 text-left shadow-sm transition ${
-                  selected === item.id ? "border-primary bg-primary/5" : "border-border bg-background hover:bg-muted/60"
+                className={`w-full rounded-xl border p-4 text-left shadow-sm transition ${
+                  selected === item.id ? "border-primary bg-primary-soft/40" : "border-border bg-background hover:bg-muted/60"
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -137,14 +136,10 @@ export default function GuardianAddChildPage() {
               </button>
             ))}
           </div>
-        </div>
+        </SectionCard>
 
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <div className="flex items-center gap-2">
-            <ShieldPlus className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-semibold text-foreground">Guardian permissions</h2>
-          </div>
-          <div className="mt-4 space-y-4">
+        <SectionCard title="Guardian permissions" description="Choose how this profile can be used" leadIcon={<ShieldPlus className="h-4 w-4" />}>
+          <div className="space-y-4">
             <label className="flex items-start gap-3 rounded-xl border border-border bg-background p-4">
               <input type="checkbox" checked={canViewRecords} onChange={(event) => setCanViewRecords(event.target.checked)} className="mt-1" />
               <div>
@@ -172,11 +167,12 @@ export default function GuardianAddChildPage() {
             type="button"
             onClick={linkChild}
             disabled={!selected || saving}
-            className="mt-6 w-full rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
+            <UserPlus className="h-4 w-4" />
             {saving ? "Linking child..." : "Link child profile"}
           </button>
-        </div>
+        </SectionCard>
       </div>
     </div>
   );

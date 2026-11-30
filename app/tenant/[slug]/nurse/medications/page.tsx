@@ -1,12 +1,21 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, RefreshCw, Search, SkipForward, UserRound } from "lucide-react";
-import { Badge, Button, Input, PageHeader, SectionCard, Skeleton } from "@/components/ui";
+import { Button, Input, PageHeader, SectionCard, Skeleton, StatCard, StatusPill } from "@/components/ui";
 import { withTenantPrefix } from "@/lib/tenant-routing";
+
+function medicationTone(status?: string | null): "neutral" | "success" | "warning" | "info" | "destructive" {
+  const normalized = String(status || "").toLowerCase();
+  if (normalized === "administered") return "success";
+  if (normalized === "pending") return "warning";
+  if (normalized === "reaction") return "destructive";
+  if (normalized === "missed" || normalized === "skipped" || normalized === "cancelled") return "destructive";
+  return normalized ? "info" : "neutral";
+}
 
 export default function NurseMedicationsPage() {
   const params = useParams();
@@ -71,20 +80,22 @@ export default function NurseMedicationsPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow="NURSING / MEDICATION ROUND"
         title="Medication Administration"
         subtitle="Doctor-prescribed medication schedule with completion tracking shared across nursing and doctor views."
+        className="mb-0"
         actions={<Button variant="outline" onClick={() => medicationsQuery.refetch()} disabled={medicationsQuery.isFetching}><RefreshCw className={`mr-2 h-4 w-4 ${medicationsQuery.isFetching ? "animate-spin" : ""}`} />Refresh</Button>}
       />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {medicationsQuery.isLoading ? Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-28 w-full" />) : (
           <>
-            <MetricTile title="Medication Lines" value={stats?.total ?? 0} subtitle="All scheduled administrations on the current roster." />
-            <MetricTile title="Pending" value={stats?.pending ?? 0} subtitle="Still due or waiting to be administered." />
-            <MetricTile title="Administered" value={stats?.administered ?? 0} subtitle="Successfully given and documented by nursing." />
-            <MetricTile title="Missed, Skipped, Reaction" value={(stats?.missed ?? 0) + (stats?.skipped ?? 0) + (stats?.reactions ?? 0)} subtitle="Needs follow-up, explanation, or rescheduling." />
+            <StatCard title="Medication Lines" value={stats?.total ?? 0} subtitle="All scheduled administrations on the current roster." tone="neutral" />
+            <StatCard title="Pending" value={stats?.pending ?? 0} subtitle="Still due or waiting to be administered." tone="warning" />
+            <StatCard title="Administered" value={stats?.administered ?? 0} subtitle="Successfully given and documented by nursing." tone="success" />
+            <StatCard title="Follow-up Required" value={(stats?.missed ?? 0) + (stats?.skipped ?? 0) + (stats?.reactions ?? 0)} subtitle="Needs review, explanation, or rescheduling." tone="destructive" />
           </>
         )}
       </div>
@@ -133,9 +144,9 @@ export default function NurseMedicationsPage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-lg font-semibold text-foreground">{medication.medication || "Medication"}</h3>
-                      <Badge variant={medication.status === "pending" ? "outline" : medication.status === "administered" ? "secondary" : "destructive"}>{medication.status}</Badge>
-                      {isClosed && <Badge variant="destructive">Prescription closed</Badge>}
-                      <Badge variant="outline">{medication.dueTime ? new Date(medication.dueTime).toLocaleString() : "Due now"}</Badge>
+                      <StatusPill tone={medicationTone(medication.status)} withDot className="capitalize">{medication.status}</StatusPill>
+                      {isClosed && <StatusPill tone="destructive" withDot>Prescription closed</StatusPill>}
+                      <StatusPill tone="neutral">{medication.dueTime ? new Date(medication.dueTime).toLocaleString() : "Due now"}</StatusPill>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{medication.patientName} | Room {medication.patientRoom || "-"}</p>
                     <p className="mt-2 text-sm text-muted-foreground">{medication.dosage || "Dose pending"} | {medication.route || "Route pending"} | {medication.frequency || "Schedule pending"}</p>
@@ -160,8 +171,4 @@ export default function NurseMedicationsPage() {
       </SectionCard>
     </div>
   );
-}
-
-function MetricTile({ title, value, subtitle }: { title: string; value: number; subtitle: string }) {
-  return <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">{title}</p><p className="mt-2 text-3xl font-semibold text-foreground">{value}</p><p className="mt-2 text-xs text-muted-foreground">{subtitle}</p></div>;
 }

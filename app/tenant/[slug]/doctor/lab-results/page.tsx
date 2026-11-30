@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { AlertTriangle, CheckCircle2, Download, Eye, FlaskConical, History, Loader2, RefreshCw, Search, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { KPICard } from "@/components/KPICard";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
 type LabResultRow = {
@@ -51,27 +51,26 @@ type ResultsResponse = {
 const statuses = ["all", "pending_review", "accepted"];
 const flags = ["all", "normal", "high", "low", "critical", "abnormal"];
 
-function flagTone(flag: string) {
+function flagTone(flag: string): "neutral" | "success" | "warning" | "info" | "destructive" {
   switch (flag) {
     case "critical":
-      return "bg-rose-500/10 text-rose-700 dark:text-rose-300";
+      return "destructive";
     case "high":
-      return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
-    case "low":
-      return "bg-blue-500/10 text-blue-700 dark:text-blue-300";
     case "abnormal":
-      return "bg-yellow-500/10 text-yellow-700 dark:text-yellow-300";
+      return "warning";
+    case "low":
+      return "info";
     default:
-      return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "success";
   }
 }
 
-function statusTone(status: string) {
+function statusTone(status: string): "warning" | "success" {
   switch (status) {
     case "accepted":
-      return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "success";
     default:
-      return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
+      return "warning";
   }
 }
 
@@ -131,29 +130,29 @@ export default function LabResultsPage() {
   const stats = resultsQuery.data?.stats;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Lab Results</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Review published results, accept completed findings, and request follow-up testing.
-          </p>
-        </div>
-        <button
-          onClick={() => resultsQuery.refetch()}
-          className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground"
-        >
-          <RefreshCw className={`h-4 w-4 ${resultsQuery.isRefetching ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / LABORATORY"
+        title="Lab Results"
+        subtitle="Review published results, accept completed findings, and request follow-up testing."
+        className="mb-0"
+        actions={
+          <button
+            onClick={() => resultsQuery.refetch()}
+            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/40"
+          >
+            <RefreshCw className={`h-4 w-4 ${resultsQuery.isRefetching ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <KPICard title="Total Results" value={stats?.total ?? 0} subtitle="Doctor scoped" tone="info" icon={FlaskConical} />
-        <KPICard title="Pending Review" value={stats?.pendingReview ?? 0} subtitle="Awaiting doctor acceptance" tone="warning" icon={AlertTriangle} />
-        <KPICard title="Accepted" value={stats?.accepted ?? 0} subtitle="Cleared by you" tone="success" icon={CheckCircle2} />
-        <KPICard title="Critical" value={stats?.critical ?? 0} subtitle="Immediate attention" tone="danger" icon={AlertTriangle} />
-        <KPICard title="Abnormal" value={stats?.abnormal ?? 0} subtitle="Out-of-range results" tone="primary" icon={FlaskConical} />
+        <StatCard title="Total Results" value={stats?.total ?? 0} subtitle="Doctor scoped" tone="info" icon={FlaskConical} />
+        <StatCard title="Pending Review" value={stats?.pendingReview ?? 0} subtitle="Awaiting doctor acceptance" tone="warning" icon={AlertTriangle} />
+        <StatCard title="Accepted" value={stats?.accepted ?? 0} subtitle="Cleared by you" tone="success" icon={CheckCircle2} />
+        <StatCard title="Critical" value={stats?.critical ?? 0} subtitle="Immediate attention" tone="destructive" icon={AlertTriangle} />
+        <StatCard title="Abnormal" value={stats?.abnormal ?? 0} subtitle="Out-of-range results" tone="primary" icon={FlaskConical} />
       </div>
 
       {resultsQuery.isError && (
@@ -162,13 +161,12 @@ export default function LabResultsPage() {
         </div>
       )}
 
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground">Result Worklist</h2>
-            <p className="text-sm text-muted-foreground">Filter and act on newly published lab results.</p>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
+      <SectionCard
+        title="Result Worklist"
+        description="Filter and act on newly published lab results."
+        contentClassName="space-y-4"
+      >
+        <div className="flex flex-col gap-2 sm:flex-row">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -201,19 +199,18 @@ export default function LabResultsPage() {
               ))}
             </select>
           </div>
-        </div>
 
         <div className="overflow-hidden rounded-xl border border-border">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-border text-sm">
               <thead className="bg-muted/40 text-left text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Patient</th>
-                  <th className="px-4 py-3 font-medium">Result</th>
-                  <th className="px-4 py-3 font-medium">Flag</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Performed</th>
-                  <th className="px-4 py-3 font-medium">Actions</th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Patient</th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Result</th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Flag</th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Status</th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Performed</th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border bg-card">
@@ -249,14 +246,14 @@ export default function LabResultsPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${flagTone(result.flag)}`}>
+                        <StatusPill tone={flagTone(result.flag)} withDot className="capitalize">
                           {result.flag}
-                        </span>
+                        </StatusPill>
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusTone(result.status)}`}>
+                        <StatusPill tone={statusTone(result.status)} withDot className="capitalize">
                           {result.status.replace("_", " ")}
-                        </span>
+                        </StatusPill>
                       </td>
                       <td className="px-4 py-3 text-foreground">
                         <div>
@@ -317,7 +314,7 @@ export default function LabResultsPage() {
             </table>
           </div>
         </div>
-      </section>
+      </SectionCard>
     </div>
   );
 }

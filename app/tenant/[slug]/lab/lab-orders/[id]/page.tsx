@@ -13,9 +13,11 @@ import {
   MapPin,
   Microscope,
   RefreshCw,
-  Upload, // Import Upload icon
+  Upload,
 } from "lucide-react";
-import { useAuthStore } from "@/stores/auth"; // Import useAuthStore
+import { useAuthStore } from "@/stores/auth";
+import { PageHeader, SectionCard, StatusPill } from "@/components/ui";
+import { DashboardDefinitionList } from "@/components/zyraos-dashboard";
 
 function formatDate(value?: string) {
   if (!value) return "-";
@@ -23,30 +25,19 @@ function formatDate(value?: string) {
   return Number.isNaN(date.getTime()) ? "-" : date.toLocaleString();
 }
 
-function statusClass(status: string) {
-  switch (status) {
-    case "completed":
-      return "border-green-200 bg-green-50 text-green-700";
-    case "in-progress":
-    case "collected":
-      return "border-blue-200 bg-blue-50 text-blue-700";
-    case "cancelled":
-      return "border-slate-200 bg-slate-100 text-slate-700";
-    default:
-      return "border-orange-200 bg-orange-50 text-orange-700";
-  }
+function statusTone(status: string) {
+  const value = String(status || "").toLowerCase();
+  if (value === "completed") return "success" as const;
+  if (value === "in-progress" || value === "collected") return "info" as const;
+  if (value === "cancelled") return "neutral" as const;
+  return "warning" as const;
 }
 
-function priorityClass(priority: string) {
-  switch (priority) {
-    case "critical":
-    case "stat":
-      return "border-red-200 bg-red-50 text-red-700";
-    case "urgent":
-      return "border-orange-200 bg-orange-50 text-orange-700";
-    default:
-      return "border-slate-200 bg-slate-100 text-slate-700";
-  }
+function priorityTone(priority: string) {
+  const value = String(priority || "").toLowerCase();
+  if (value === "critical" || value === "stat") return "destructive" as const;
+  if (value === "urgent") return "warning" as const;
+  return "neutral" as const;
 }
 
 export default function LabOrderDetailPage() {
@@ -55,7 +46,7 @@ export default function LabOrderDetailPage() {
   const id = params?.id as string;
   const hostname = typeof window !== "undefined" ? window.location.hostname : null;
   const path = (value: string) => withTenantPrefix(value, slug, hostname);
-  const { user } = useAuthStore(); // Get user from auth store
+  const { user } = useAuthStore();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -89,101 +80,89 @@ export default function LabOrderDetailPage() {
   const isHospitalAdmin = user?.role === "hospital_admin";
 
   if (loading) {
-    return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-orange-500" /></div>;
+    return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
 
   if (!order) {
     return (
-      <div className="space-y-4">
-        <Link href={path("/lab")} className="inline-flex items-center gap-2 text-sm text-orange-600 hover:underline"><ArrowLeft className="h-4 w-4" />Back to lab operations</Link>
-        {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-        <p className="text-sm text-muted-foreground">Lab order not found.</p>
+      <div className="flex flex-col gap-6">
+        <Link href={path("/lab")} className="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-primary"><ArrowLeft className="h-4 w-4" />Back to lab operations</Link>
+        <PageHeader eyebrow="Laboratory Workflow" title="Lab order not found" subtitle="The requested order is not available in this workspace." className="mb-0" />
+      {error && <div className="rounded-xl border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-soft-foreground">{error}</div>}
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href={path("/lab")} className="inline-flex items-center gap-2 text-sm text-orange-600 hover:underline">
-          <ArrowLeft className="h-4 w-4" />
-          Back to lab operations
-        </Link>
-        <button onClick={() => load(true)} disabled={refreshing} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-60">
-          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
+    <div className="flex flex-col gap-6">
+      <Link href={path("/lab")} className="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-primary"><ArrowLeft className="h-4 w-4" />Back to lab operations</Link>
+      <PageHeader
+        eyebrow={isHospitalAdmin ? "Hospital Admin Order Detail" : "Lab Technician Order Detail"}
+        title={order.testName}
+        subtitle={`Code ${order.testCode || "-"} • ${order.category}`}
+        className="mb-0"
+        actions={
+          <>
+            <button onClick={() => load(true)} disabled={refreshing} className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2 text-sm font-medium text-foreground transition hover:bg-muted disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />Refresh</button>
+            {order.result?.id && (
+              <Link href={path(`/lab/lab-results/${order.result.id}`)} className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2 text-sm font-medium text-foreground transition hover:bg-muted"><Microscope className="h-4 w-4" />View Result</Link>
+            )}
+            {isLabTechnician && !order.result?.id && (
+              <Link href={path(`/lab/lab-results/upload?orderId=${order.id}`)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90"><Upload className="h-4 w-4" />Upload Results</Link>
+            )}
+          </>
+        }
+      />
+
+      {error && <div className="rounded-xl border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-soft-foreground">{error}</div>}
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SectionCard title="Patient" description="Authorized order association."><p className="font-medium text-foreground">{order.patientName}</p><p className="mt-1 text-xs text-muted-foreground">{order.patientPhone || order.patientEmail || "No contact"}</p></SectionCard>
+        <SectionCard title="Doctor" description="Ordering clinician."><p className="font-medium text-foreground">{order.doctorName || "-"}</p></SectionCard>
+        <SectionCard title="Status" description="Current processing state."><StatusPill tone={statusTone(order.status)} withDot>{String(order.status || "pending").replace("-", " ")}</StatusPill></SectionCard>
+        <SectionCard title="Priority" description="Assigned handling priority."><StatusPill tone={priorityTone(order.priority)} withDot>{order.priority}</StatusPill></SectionCard>
       </div>
 
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <SectionCard title="Timeline" description="Order lifecycle timestamps." leadIcon={<CalendarClock className="h-4 w-4" />}>
+          <DashboardDefinitionList items={[
+            { label: "Ordered", value: formatDate(order.orderedAt) },
+            { label: "Collected", value: formatDate(order.collectedAt) },
+            { label: "Completed", value: formatDate(order.completedAt) },
+            { label: "Due", value: <span className={order.overdue ? "font-medium text-destructive" : ""}>{formatDate(order.dueDate)}</span> },
+            ...(typeof order.turnaroundHours === "number" ? [{ label: "Turnaround", value: `${order.turnaroundHours}h`, mono: true }] : []),
+          ]} />
+        </SectionCard>
+        <SectionCard title="Location and notes" description="Lab location and order context." leadIcon={<MapPin className="h-4 w-4" />}>
+          <DashboardDefinitionList items={[
+            { label: "Location", value: order.labLocation || "Main Laboratory" },
+            { label: "Notes", value: <span className="whitespace-pre-wrap">{order.notes || "No order notes added."}</span> },
+          ]} />
+        </SectionCard>
+      </div>
 
-      <div className="rounded-2xl border border-border bg-card p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      {order.result ? (
+        <div className="flex items-start gap-3 rounded-2xl border border-success/30 bg-success-soft p-4 text-sm text-success-soft-foreground">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-              {isHospitalAdmin ? "Hospital Admin Lab Order Detail" : "Lab Technician Lab Order Detail"}
-            </p>
-            <h1 className="mt-1 text-3xl font-bold text-foreground">{order.testName}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Code {order.testCode || "-"} • {order.category}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {order.result?.id && (
-              <Link href={path(`/lab/lab-results/${order.result.id}`)} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">
-                <Microscope className="h-4 w-4" />
-                View Result
-              </Link>
-            )}
-            {isLabTechnician && !order.result?.id && ( // Show Upload Results button only for Lab Technicians if no result exists
-              <Link href={path(`/lab/lab-results/upload?orderId=${order.id}`)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-                <Upload className="h-4 w-4" />
-                Upload Results
-              </Link>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-xl bg-background p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Patient</p><p className="mt-2 font-medium text-foreground">{order.patientName}</p><p className="text-xs text-muted-foreground">{order.patientPhone || order.patientEmail || "No contact"}</p></div>
-          <div className="rounded-xl bg-background p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Doctor</p><p className="mt-2 font-medium text-foreground">{order.doctorName || "-"}</p></div>
-          <div className="rounded-xl bg-background p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Status</p><span className={`mt-2 inline-flex rounded-full border px-2 py-1 text-xs font-semibold capitalize ${statusClass(order.status)}`}>{order.status.replace("-", " ")}</span></div>
-          <div className="rounded-xl bg-background p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Priority</p><span className={`mt-2 inline-flex rounded-full border px-2 py-1 text-xs font-semibold capitalize ${priorityClass(order.priority)}`}>{order.priority}</span></div>
-        </div>
-
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-xl border border-border bg-background p-4">
-            <div className="mb-3 flex items-center gap-2 font-medium text-foreground"><CalendarClock className="h-4 w-4" />Timeline</div>
-            <div className="space-y-2 text-sm text-muted-foreground">
-              <p>Ordered: {formatDate(order.orderedAt)}</p>
-              <p>Collected: {formatDate(order.collectedAt)}</p>
-              <p>Completed: {formatDate(order.completedAt)}</p>
-              <p className={order.overdue ? "font-semibold text-red-600" : ""}>Due: {formatDate(order.dueDate)}</p>
-              {typeof order.turnaroundHours === "number" && <p>Turnaround: {order.turnaroundHours}h</p>}
-            </div>
-          </div>
-          <div className="rounded-xl border border-border bg-background p-4">
-            <div className="mb-3 flex items-center gap-2 font-medium text-foreground"><MapPin className="h-4 w-4" />Location and notes</div>
-            <p className="text-sm text-muted-foreground">Location: {order.labLocation || "Main Laboratory"}</p>
-            <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{order.notes || "No order notes added."}</p>
-          </div>
-        </div>
-
-        {order.result ? (
-          <div className="mt-6 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
-            <div className="mb-2 flex items-center gap-2 font-semibold"><CheckCircle2 className="h-4 w-4" />Result available</div>
-            <p>{order.result.summary || "A result has been attached to this lab order."}</p>
+            <div className="flex items-center gap-2"><p className="font-medium">Result available</p><StatusPill tone="success" withDot>Attached</StatusPill></div>
+            <p className="mt-1">{order.result.summary || "A result has been attached to this lab order."}</p>
             {order.result.fileUrl && <a href={order.result.fileUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex font-semibold hover:underline">Open result file</a>}
           </div>
-        ) : (
-          <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800">
-            <div className="mb-2 flex items-center gap-2 font-semibold"><AlertCircle className="h-4 w-4" />Result pending</div>
-            <p>
+        </div>
+      ) : (
+        <div className="flex items-start gap-3 rounded-2xl border border-warning/30 bg-warning-soft p-4 text-sm text-warning-soft-foreground">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <div className="flex items-center gap-2"><p className="font-medium">Result pending</p><StatusPill tone="warning" withDot>Open</StatusPill></div>
+            <p className="mt-1">
               {isHospitalAdmin
                 ? "Hospital admins can monitor this order, but lab technicians are responsible for uploading results."
                 : "Upload results once the lab analysis is complete."}
             </p>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

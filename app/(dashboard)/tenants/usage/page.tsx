@@ -165,8 +165,10 @@ export default function TenantUsagePage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-8">
+      <div className="flex flex-col gap-6">
         <PageHeader
+          className="mb-0"
+          eyebrow="PLATFORM / USAGE"
           title="Tenant Usage Analytics"
           subtitle="Monitor resource consumption across all hospitals"
         />
@@ -188,8 +190,10 @@ export default function TenantUsagePage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="flex flex-col gap-6">
       <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / USAGE"
         title="Tenant Usage Analytics"
         subtitle="Monitor resource consumption across all hospitals"
         actions={
@@ -197,7 +201,7 @@ export default function TenantUsagePage() {
             <button onClick={() => refetch()} disabled={isFetching} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-60">
               <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} /> Refresh
             </button>
-            <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white">
+            <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90">
               <Download className="size-4" /> Export CSV
             </button>
           </div>

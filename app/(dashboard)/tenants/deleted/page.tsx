@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Building2, Loader2, RotateCcw, Search, Trash2, XCircle } from "lucide-react";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 
 type DeletedTenant = {
   id: string;
@@ -223,62 +224,65 @@ export default function DeletedTenantsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-subtle -m-6 p-4 md:p-8">
-      <div className="mx-auto max-w-7xl space-y-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div>
-            <Link href="/tenants" className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / TENANT REGISTRY"
+        title="Deleted Tenants"
+        subtitle="Archived tenants can be restored during the grace period or permanently deleted immediately by a super admin."
+        actions={
+          <>
+            <Link href="/tenants" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground">
               <ArrowLeft className="size-4" /> Back to tenants
             </Link>
-            <h1 className="text-3xl font-bold text-foreground">Deleted Tenants</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Archived tenants can be restored during the grace period or permanently deleted immediately by a super admin.</p>
+            <button onClick={loadDeletedTenants} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground shadow-sm transition hover:bg-muted">
+              <RotateCcw className="size-4" /> Refresh
+            </button>
+          </>
+        }
+      />
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <StatCard title="Archived" value={stats.total} subtitle="Deleted workspaces" icon={Trash2} tone="neutral" />
+        <StatCard title="Still Restorable" value={stats.inGrace} subtitle="Within grace window" icon={RotateCcw} tone="success" />
+        <StatCard title="Permanent Delete Available" value={stats.purgeReady} subtitle="Ready for purge" icon={XCircle} tone="warning" />
+      </div>
+
+      <SectionCard title="Archived Workspaces" description="Restore or permanently delete archived tenant records.">
+        <div className="space-y-3">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void loadDeletedTenants();
+              }}
+              placeholder="Search deleted tenants..."
+              className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
           </div>
-          <button onClick={loadDeletedTenants} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-muted">
-            <RotateCcw className="size-4" /> Refresh
-          </button>
-        </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Stat label="Archived" value={stats.total} />
-          <Stat label="Still Restorable" value={stats.inGrace} />
-          <Stat label="Permanent Delete Available" value={stats.purgeReady} />
-        </div>
-
-        <div className="rounded-xl border border-border bg-card shadow-sm">
-          <div className="space-y-3 border-b border-border p-4">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") void loadDeletedTenants();
-                }}
-                placeholder="Search deleted tenants..."
-                className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm text-foreground focus:border-orange-300 focus:outline-none"
-              />
-            </div>
-
-            {selected.size > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 p-3">
-                <p className="text-sm font-semibold text-foreground">{selected.size} tenant(s) selected</p>
-                <div className="flex flex-wrap gap-2">
-                  <button onClick={restoreSelected} disabled={!!bulkAction} className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-background px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">
-                    {bulkAction === "restore" ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4" />} Restore Selected
-                  </button>
-                  <button onClick={purgeSelected} disabled={!!bulkAction} className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-background px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                    {bulkAction === "purge" ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />} Permanently Delete Selected
-                  </button>
-                </div>
+          {selected.size > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 p-3">
+              <p className="text-sm font-medium text-foreground">{selected.size} tenant(s) selected</p>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={restoreSelected} disabled={!!bulkAction} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-success-soft-foreground transition hover:bg-success-soft disabled:opacity-50">
+                  {bulkAction === "restore" ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4" />} Restore Selected
+                </button>
+                <button onClick={purgeSelected} disabled={!!bulkAction} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-destructive transition hover:bg-destructive/10 disabled:opacity-50">
+                  {bulkAction === "purge" ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />} Permanently Delete Selected
+                </button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
+        </div>
 
-          {error && <div className="m-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+          {error && <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
 
-          <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="mt-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <table className="w-full text-sm">
-              <thead className="border-b border-border bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="border-b border-border bg-muted/50 text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3 text-left">
                     <input
@@ -297,7 +301,7 @@ export default function DeletedTenantsPage() {
               <tbody className="divide-y divide-border">
                 {loading && (
                   <tr>
-                    <td colSpan={5} className="py-16 text-center"><Loader2 className="mx-auto size-6 animate-spin text-orange-500" /></td>
+                    <td colSpan={5} className="py-16 text-center"><Loader2 className="mx-auto size-6 animate-spin text-primary" /></td>
                   </tr>
                 )}
                 {!loading && tenants.length === 0 && (
@@ -333,17 +337,16 @@ export default function DeletedTenantsPage() {
                       </td>
                       <td className="px-5 py-4 text-muted-foreground">{tenant.deletedAt ? new Date(tenant.deletedAt).toLocaleString() : "Archived"}</td>
                       <td className="px-5 py-4">
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${remainingDays === 0 ? "bg-red-50 text-red-700" : "bg-orange-50 text-orange-700"}`}>
-                          <XCircle className="size-3" />
+                        <StatusPill tone={remainingDays === 0 ? "destructive" : "warning"} withDot>
                           {remainingDays === 0 ? "Grace expired" : `${remainingDays} day(s) restorable`}
-                        </span>
+                        </StatusPill>
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex flex-wrap gap-2">
-                          <button onClick={() => restoreTenant(tenant)} disabled={actionId === tenant.id || !!bulkAction} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">
+                          <button onClick={() => restoreTenant(tenant)} disabled={actionId === tenant.id || !!bulkAction} className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-success-soft-foreground transition hover:bg-success-soft disabled:opacity-50">
                             {actionId === tenant.id ? <Loader2 className="size-3 animate-spin" /> : <RotateCcw className="size-3" />} Restore
                           </button>
-                          <button onClick={() => purgeTenant(tenant)} disabled={actionId === tenant.id || !!bulkAction} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                          <button onClick={() => purgeTenant(tenant)} disabled={actionId === tenant.id || !!bulkAction} className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-destructive transition hover:bg-destructive/10 disabled:opacity-50">
                             {actionId === tenant.id ? <Loader2 className="size-3 animate-spin" /> : <Trash2 className="size-3" />} Permanently Delete
                           </button>
                         </div>
@@ -354,19 +357,18 @@ export default function DeletedTenantsPage() {
               </tbody>
             </table>
           </div>
-        </div>
-      </div>
+      </SectionCard>
 
       {confirmation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl">
-            <h2 className="text-xl font-bold text-foreground">{confirmation.title}</h2>
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-lg">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">{confirmation.title}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{confirmation.description}</p>
-            <div className="mt-4 rounded-lg border border-border bg-muted/40 p-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Required confirmation</p>
-              <p className="mt-1 font-mono text-sm font-semibold text-foreground">{confirmation.expectedText}</p>
+            <div className="mt-4 rounded-xl border border-border bg-muted/40 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Required confirmation</p>
+              <p className="mt-1 font-mono text-sm font-medium text-foreground">{confirmation.expectedText}</p>
             </div>
-            <label className="mt-4 block text-sm font-semibold text-foreground">
+            <label className="mt-4 block text-sm font-medium text-foreground">
               Type confirmation text
               <input
                 value={confirmationText}
@@ -374,12 +376,12 @@ export default function DeletedTenantsPage() {
                   setConfirmationText(event.target.value);
                   setConfirmationError(null);
                 }}
-                className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-orange-300 focus:outline-none"
+                className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 autoFocus
               />
             </label>
             {confirmationError && (
-              <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              <div className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
                 {confirmationError}
               </div>
             )}
@@ -387,15 +389,15 @@ export default function DeletedTenantsPage() {
               <button
                 onClick={() => setConfirmation(null)}
                 disabled={confirming}
-                className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 onClick={runConfirmedAction}
                 disabled={confirming || confirmationText !== confirmation.expectedText}
-                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${
-                  confirmation.actionTone === "danger" ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-sm transition disabled:opacity-50 ${
+                  confirmation.actionTone === "danger" ? "bg-destructive hover:bg-destructive/90" : "bg-success-soft-foreground hover:opacity-90"
                 }`}
               >
                 {confirming && <Loader2 className="size-4 animate-spin" />}
@@ -419,13 +421,4 @@ async function purgeOne(tenant: DeletedTenant) {
   const response = await fetch(`/api/tenants/${tenant.slug}?purge=true&force=true`, { method: "DELETE" });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.details || data?.error || `Failed to permanently delete ${tenant.name}`);
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-foreground">{value}</p>
-    </div>
-  );
 }

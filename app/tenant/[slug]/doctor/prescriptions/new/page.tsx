@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, Plus, Search, Trash2, XCircle } from "lucide-react";
+import { PageHeader, SectionCard, StatusPill } from "@/components/ui";
 import { toast } from "sonner";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
@@ -212,25 +213,27 @@ export default function NewPrescriptionPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-3">
-          <Link href={tenantPath("/doctor/prescriptions")} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-foreground hover:bg-muted/40">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / MEDICATION ORDERS"
+        title="Write Prescription"
+        subtitle="Search live inventory, compose the regimen, and dispatch the order to pharmacy."
+        className="mb-0"
+        actions={
+          <Link href={tenantPath("/doctor/prescriptions")} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/40">
             <ArrowLeft className="h-4 w-4" />
+            Back to Prescriptions
           </Link>
-          <div>
-            <h1 className="text-3xl font-semibold text-foreground">Write Prescription</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Search live inventory, compose the regimen, and dispatch the order to pharmacy.
-            </p>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
-      <form onSubmit={submit} className="space-y-6">
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">Patient and order details</h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <form onSubmit={submit} className="flex flex-col gap-6">
+        <SectionCard
+          title="Patient and Order Details"
+          description="Select the patient and capture the clinical context for this medication order."
+          contentClassName="space-y-4"
+        >
+          <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <label className="text-sm font-medium text-foreground">Find patient</label>
               <input
@@ -309,18 +312,16 @@ export default function NewPrescriptionPage() {
               />
             </div>
           </div>
-          <label className="mt-4 inline-flex items-center gap-2 text-sm text-foreground">
+          <label className="inline-flex items-center gap-2 text-sm text-foreground">
             <input type="checkbox" checked={isEmergency} onChange={(event) => setIsEmergency(event.target.checked)} />
             Mark this prescription as urgent / emergency
           </label>
-        </div>
+        </SectionCard>
 
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-foreground">Medications</h2>
-              <p className="text-sm text-muted-foreground">Search live inventory and build the prescription line by line.</p>
-            </div>
+        <SectionCard
+          title="Medications"
+          description="Search live inventory and build the prescription line by line."
+          actions={
             <button
               type="button"
               onClick={addItem}
@@ -329,9 +330,9 @@ export default function NewPrescriptionPage() {
               <Plus className="h-4 w-4" />
               Add Medication
             </button>
-          </div>
-
-          <div className="mt-4 space-y-5">
+          }
+        >
+          <div className="space-y-5">
             {items.map((item, index) => (
               <div key={index} className="rounded-xl border border-border bg-background/40 p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -512,12 +513,12 @@ export default function NewPrescriptionPage() {
               </div>
             ))}
           </div>
-        </div>
+        </SectionCard>
 
         <div className="flex items-center justify-end gap-3">
-            <Link href={tenantPath("/doctor/prescriptions")} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted/40">
-              Cancel
-            </Link>
+          <Link href={tenantPath("/doctor/prescriptions")} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/40">
+            Cancel
+          </Link>
           <button
             type="submit"
             disabled={createMutation.isPending}

@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader, SectionCard } from "@/components/ui";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -71,15 +73,15 @@ export default function EditInvoicePage() {
   if (!form) return <div className="flex h-full items-center justify-center"><Loader2 className="size-5 animate-spin" /></div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Link href={tenantPath(`/accountant/billing/invoices/${id}`)} className="rounded-lg border border-border p-2 hover:bg-muted"><ArrowLeft className="size-4" /></Link>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Edit Invoice</p>
-          <h1 className="text-3xl font-bold">Update invoice</h1>
-        </div>
-      </div>
-      <div className="space-y-6 rounded-xl border border-border bg-card p-6">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Edit Invoice"
+        title="Update invoice"
+        actions={
+          <Link href={tenantPath(`/accountant/billing/invoices/${id}`)} className="rounded-lg border border-border p-2 hover:bg-muted" aria-label="Back to invoice"><ArrowLeft className="size-4" /></Link>
+        }
+      />
+      <SectionCard title="Invoice Items">
         <div className="grid gap-4 md:grid-cols-2">
           <label className="space-y-2 text-sm"><span>Patient</span><input value={form.patientName || ""} readOnly className="h-10 w-full rounded-lg border border-border bg-muted px-3" /></label>
           <label className="space-y-2 text-sm"><span>Status</span><select value={form.status || "draft"} onChange={(e) => setForm({ ...form, status: e.target.value })} className="h-10 w-full rounded-lg border border-border px-3"><option value="draft">Draft</option><option value="sent">Sent</option><option value="viewed">Viewed</option><option value="partial">Partial</option><option value="paid">Paid</option><option value="overdue">Overdue</option></select></label>
@@ -90,7 +92,7 @@ export default function EditInvoicePage() {
         </div>
 
         <div className="space-y-3">
-          <div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Invoice Items</h2><button type="button" onClick={addItem} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted"><Plus className="size-4" />Add Item</button></div>
+          <div className="flex items-center justify-between"><button type="button" onClick={addItem} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted"><Plus className="size-4" />Add Item</button></div>
           {items.map((item, index) => (
             <div key={index} className="grid gap-3 rounded-lg border border-border p-4 md:grid-cols-[2fr_100px_140px_140px_auto]">
               <input value={item.description || ""} onChange={(e) => updateItem(index, "description", e.target.value)} placeholder="Description" className="h-10 rounded-lg border border-border px-3" />
@@ -101,7 +103,7 @@ export default function EditInvoicePage() {
             </div>
           ))}
         </div>
-      </div>
+      </SectionCard>
       <div className="flex items-center justify-between rounded-xl border border-border bg-card p-4">
         <div className="text-sm text-muted-foreground">Updated invoice total</div>
         <div className="text-xl font-bold">${totalAmount.toFixed(2)}</div>

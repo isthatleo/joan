@@ -3,7 +3,8 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { PageHeader, SectionCard } from "@/components/ui";
 import { toast } from "sonner";
 import { useTenantPath } from "@/hooks/useTenantPath";
 import { PhoneNumberInput } from "@/components/forms/PhoneNumberInput";
@@ -48,15 +49,26 @@ export default function PatientRegistrationPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-semibold text-foreground">New Patient</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Register a patient record for appointments, consultations, and follow-up care.
-        </p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / PATIENT ROSTER"
+        title="New Patient"
+        subtitle="Register a patient record for appointments, consultations, and follow-up care."
+        className="mb-0"
+        actions={
+          <button
+            type="button"
+            onClick={() => router.push(tenantPath("/doctor/patients"))}
+            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/40"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Patients
+          </button>
+        }
+      />
 
-      <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-card p-6 shadow-sm">
+      <form onSubmit={handleSubmit}>
+        <SectionCard title="Patient Details" description="Enter the core demographics and contact information for the new record.">
         <div className="grid gap-4 md:grid-cols-2">
           <label className="space-y-2 text-sm">
             <span className="font-medium text-foreground">First Name</span>
@@ -123,25 +135,19 @@ export default function PatientRegistrationPage() {
               className="min-h-24 w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground"
             />
           </label>
-        </div>
+          </div>
 
-        <div className="mt-6 flex flex-wrap justify-end gap-3">
-          <button
-            type="button"
-            onClick={() => router.push(tenantPath("/doctor/patients"))}
-            className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={createPatientMutation.isPending}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
-          >
-            {createPatientMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            Create Patient
-          </button>
-        </div>
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <button
+              type="submit"
+              disabled={createPatientMutation.isPending}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+            >
+              {createPatientMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Create Patient
+            </button>
+          </div>
+        </SectionCard>
       </form>
     </div>
   );

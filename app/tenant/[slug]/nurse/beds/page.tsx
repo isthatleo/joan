@@ -4,7 +4,14 @@ import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, RefreshCw } from "lucide-react";
-import { Badge, Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, PageHeader, SectionCard, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton, Textarea } from "@/components/ui";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, PageHeader, SectionCard, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton, StatCard, StatusPill, Textarea } from "@/components/ui";
+
+function bedTone(status?: string | null): "neutral" | "success" | "info" | "destructive" {
+  if (status === "occupied") return "info";
+  if (status === "maintenance") return "destructive";
+  if (status === "available") return "success";
+  return "neutral";
+}
 
 export default function NurseBedsPage() {
   const params = useParams();
@@ -74,10 +81,12 @@ export default function NurseBedsPage() {
   const patients = patientsQuery.data?.patients || [];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow="NURSING / WARD OPERATIONS"
         title="Bed Management"
         subtitle="Ward capacity, occupancy, maintenance status, bedside assignment, and bed creation workflow."
+        className="mb-0"
         actions={
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => bedsQuery.refetch()} disabled={bedsQuery.isFetching}><RefreshCw className={`mr-2 h-4 w-4 ${bedsQuery.isFetching ? "animate-spin" : ""}`} />Refresh</Button>
@@ -89,10 +98,10 @@ export default function NurseBedsPage() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {bedsQuery.isLoading ? Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-28 w-full" />) : (
           <>
-            <Tile title="Total Beds" value={stats?.total ?? 0} hint="Beds configured in the current tenant scope." />
-            <Tile title="Available" value={stats?.available ?? 0} hint="Ready for admission or transfer." />
-            <Tile title="Occupied" value={stats?.occupied ?? 0} hint="Actively assigned to admitted patients." />
-            <Tile title="Maintenance" value={stats?.maintenance ?? 0} hint="Unavailable until engineering clears the bed." />
+            <StatCard title="Total Beds" value={stats?.total ?? 0} subtitle="Beds configured in the current tenant scope." tone="neutral" />
+            <StatCard title="Available" value={stats?.available ?? 0} subtitle="Ready for admission or transfer." tone="success" />
+            <StatCard title="Occupied" value={stats?.occupied ?? 0} subtitle="Actively assigned to admitted patients." tone="info" />
+            <StatCard title="Maintenance" value={stats?.maintenance ?? 0} subtitle="Unavailable until engineering clears the bed." tone="destructive" />
           </>
         )}
       </div>
@@ -108,7 +117,7 @@ export default function NurseBedsPage() {
                       <h3 className="text-lg font-semibold text-foreground">Ward {bed.ward || "-"}</h3>
                       <p className="mt-1 text-sm text-muted-foreground">Room {bed.room || "-"} | Bed {bed.bedNumber}</p>
                     </div>
-                    <Badge variant={bed.status === "occupied" ? "secondary" : bed.status === "maintenance" ? "destructive" : "outline"}>{bed.status}</Badge>
+                    <StatusPill tone={bedTone(bed.status)} withDot className="capitalize">{bed.status}</StatusPill>
                   </div>
                   <div className="mt-4 rounded-xl border border-border bg-background p-4 text-sm">
                     <p className="font-medium text-foreground">{bed.patientName || "No patient assigned"}</p>
@@ -122,22 +131,10 @@ export default function NurseBedsPage() {
         </SectionCard>
 
         <SectionCard title="Capacity Guidance" description="Quick operational guidance for charge-nurse level bed decisions.">
-          <div className="space-y-3">
-            <div className="rounded-2xl border border-border bg-background p-4">
-              <p className="text-sm font-semibold text-foreground">Admissions ready</p>
-              <p className="mt-2 text-3xl font-semibold text-foreground">{stats?.available ?? 0}</p>
-              <p className="mt-2 text-xs text-muted-foreground">Open beds available for incoming admissions or transfers.</p>
-            </div>
-            <div className="rounded-2xl border border-border bg-background p-4">
-              <p className="text-sm font-semibold text-foreground">Beds under maintenance</p>
-              <p className="mt-2 text-3xl font-semibold text-foreground">{stats?.maintenance ?? 0}</p>
-              <p className="mt-2 text-xs text-muted-foreground">Coordinate with engineering before returning these beds to service.</p>
-            </div>
-            <div className="rounded-2xl border border-border bg-background p-4">
-              <p className="text-sm font-semibold text-foreground">Occupied census</p>
-              <p className="mt-2 text-3xl font-semibold text-foreground">{stats?.occupied ?? 0}</p>
-              <p className="mt-2 text-xs text-muted-foreground">Current occupied bed count across the ward board.</p>
-            </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <StatCard title="Admissions Ready" value={stats?.available ?? 0} subtitle="Open beds for admissions or transfers." tone="success" />
+            <StatCard title="Under Maintenance" value={stats?.maintenance ?? 0} subtitle="Coordinate before returning to service." tone="destructive" />
+            <StatCard title="Occupied Census" value={stats?.occupied ?? 0} subtitle="Occupied beds across the ward board." tone="info" />
           </div>
         </SectionCard>
       </div>
@@ -182,9 +179,6 @@ export default function NurseBedsPage() {
   );
 }
 
-function Tile({ title, value, hint }: { title: string; value: number; hint: string }) {
-  return <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">{title}</p><p className="mt-2 text-3xl font-semibold text-foreground">{value}</p><p className="mt-2 text-xs text-muted-foreground">{hint}</p></div>;
-}
 
 function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
   return <div className={`space-y-2 ${className}`}><label className="text-sm font-medium text-foreground">{label}</label>{children}</div>;

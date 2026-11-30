@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus2, Download, FileText, History, RefreshCw, Search, TriangleAlert, UserRound } from "lucide-react";
-import { KPICard } from "@/components/KPICard";
+import { PageHeader, SectionCard, KPICard, StatusPill } from "@/components/ui";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
 function formatDate(value?: string | null) {
@@ -54,23 +54,23 @@ export default function DoctorPatientHistoryPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Patient History</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Search your patient panel and open full medical histories with export actions.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => queryClient.invalidateQueries({ queryKey: ["doctor-patient-history-roster"] })}
-          className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground"
-        >
-          <RefreshCw className="h-4 w-4" />
-          Refresh
-        </button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / PATIENT HISTORY"
+        title="Patient History"
+        subtitle="Search your patient panel and open full medical histories with export actions."
+        className="mb-0"
+        actions={
+          <button
+            type="button"
+            onClick={() => queryClient.invalidateQueries({ queryKey: ["doctor-patient-history-roster"] })}
+            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/40"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </button>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
         <KPICard title="Patients" value={stats.totalPatients} subtitle="In this history panel" icon={UserRound} tone="info" />
@@ -80,7 +80,7 @@ export default function DoctorPatientHistoryPage() {
         <KPICard title="Needs Attention" value={stats.needsAttention} subtitle="Flagged from current filters" icon={TriangleAlert} tone="destructive" />
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+      <SectionCard title="Filters" description="Narrow the roster by patient, status, and risk view.">
         <div className="grid gap-3 md:grid-cols-[1fr_180px_180px]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -101,7 +101,7 @@ export default function DoctorPatientHistoryPage() {
             <option value="attention">Needs attention</option>
           </select>
         </div>
-      </div>
+      </SectionCard>
 
       {isError && (
         <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -109,20 +109,20 @@ export default function DoctorPatientHistoryPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div className="border-b border-border px-5 py-4">
-          <h2 className="text-base font-semibold text-foreground">Patient history roster</h2>
-          <p className="text-sm text-muted-foreground">{patients.length} patient record(s)</p>
-        </div>
+      <SectionCard
+        title="Patient History Roster"
+        description={`${patients.length} patient record(s)`}
+        flush
+      >
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/40">
               <tr>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Patient</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">History Summary</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Clinical Load</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Latest Activity</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Actions</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Patient</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">History Summary</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Clinical Load</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Latest Activity</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -159,11 +159,13 @@ export default function DoctorPatientHistoryPage() {
                     </td>
                     <td className="px-5 py-4">
                       <div className="space-y-2">
-                        <span className="inline-flex rounded-full bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning-soft-foreground">
+                        <StatusPill tone="warning">
                           {patient.pendingLabOrders} pending lab(s)
-                        </span>
-                        <div className="text-xs text-muted-foreground">
-                          Status: {patient.status || "active"}
+                        </StatusPill>
+                        <div>
+                          <StatusPill tone={(patient.status || "active") === "active" ? "success" : "neutral"} withDot className="capitalize">
+                            {patient.status || "active"}
+                          </StatusPill>
                         </div>
                       </div>
                     </td>
@@ -184,7 +186,7 @@ export default function DoctorPatientHistoryPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Loader2, Save, Trash2 } from "lucide-react";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 
 type RetainerForm = {
   name: string;
@@ -130,26 +131,49 @@ export default function RetainerDetailsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-subtle -m-6 p-4 md:p-8">
-      <div className="mx-auto max-w-5xl">
-        <Link href="/tenants/subscription-plans" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" /> Back to plans
-        </Link>
-        {loading ? (
-          <div className="flex min-h-[360px] items-center justify-center rounded-xl border border-border bg-card"><Loader2 className="size-6 animate-spin text-orange-500" /></div>
-        ) : (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / SUBSCRIPTIONS"
+        title="Retainer Details"
+        subtitle="Edit support pricing, SLA, included hours, and custom retainer benefits."
+        actions={
+          <>
+            <Link href="/tenants/subscription-plans" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground shadow-sm transition hover:bg-muted">
+              <ArrowLeft className="size-4" /> Back to plans
+            </Link>
+            <button onClick={remove} className="inline-flex items-center gap-2 rounded-lg border border-destructive/30 px-3 py-2 text-sm font-medium text-destructive transition hover:bg-destructive/10">
+              <Trash2 className="size-4" /> Delete
+            </button>
+          </>
+        }
+      />
+
+      {loading ? (
+        <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-border bg-card shadow-sm">
+          <Loader2 className="size-6 animate-spin text-primary" />
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard title="Monthly fee" value={money(form.currency, form.monthlyFee)} subtitle="Support retainer" tone="primary" />
+            <StatCard title="Setup fee" value={money(form.currency, form.setupFee)} subtitle="One-time onboarding" tone="info" />
+            <StatCard title="Response SLA" value={`${form.responseSlaHours}h`} subtitle="Target response" tone="warning" />
+            <StatCard title="Assigned workspaces" value={tenants.length} subtitle="Currently assigned" tone="neutral" />
+          </div>
+
           <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-              <div className="mb-6 flex items-start justify-between gap-3">
-                <div>
-                  <h1 className="text-2xl font-bold text-foreground">Retainer Details</h1>
-                  <p className="mt-1 text-sm text-muted-foreground">Edit support pricing, SLA, included hours, and custom retainer benefits.</p>
-                </div>
-                <button onClick={remove} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-600">
-                  <Trash2 className="size-4" /> Delete
-                </button>
-              </div>
-              {error && <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+            <SectionCard
+              title="Retainer Configuration"
+              description="Edit support package terms and benefits."
+              actions={
+                <span className="flex flex-wrap items-center gap-2">
+                  <StatusPill tone={form.isActive ? "success" : "neutral"} withDot>{form.isActive ? "Active" : "Inactive"}</StatusPill>
+                  {form.isDefault && <StatusPill tone="primary">Default</StatusPill>}
+                </span>
+              }
+            >
+              {error && <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
               <form onSubmit={save} className="space-y-4">
                 <div className="grid gap-4 md:grid-cols-2">
                   <Input label="Name" value={form.name} onChange={(value) => setForm((state) => ({ ...state, name: value }))} />
@@ -162,37 +186,36 @@ export default function RetainerDetailsPage() {
                   <Input label="Currency" value={form.currency} onChange={(value) => setForm((state) => ({ ...state, currency: value.toUpperCase() }))} />
                   <Input label="Sort order" type="number" value={form.sortOrder} onChange={(value) => setForm((state) => ({ ...state, sortOrder: value }))} />
                   <div className="flex items-center gap-4 pt-6">
-                    <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.isActive} onChange={(event) => setForm((state) => ({ ...state, isActive: event.target.checked }))} /> Active</label>
-                    <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.isDefault} onChange={(event) => setForm((state) => ({ ...state, isDefault: event.target.checked }))} /> Default</label>
+                    <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.isActive} onChange={(event) => setForm((state) => ({ ...state, isActive: event.target.checked }))} /> Active</label>
+                    <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.isDefault} onChange={(event) => setForm((state) => ({ ...state, isDefault: event.target.checked }))} /> Default</label>
                   </div>
-                  <label className="md:col-span-2 text-sm font-semibold">
+                  <label className="md:col-span-2 text-sm font-medium">
                     Description
                     <textarea value={form.description} onChange={(event) => setForm((state) => ({ ...state, description: event.target.value }))} className="mt-1 min-h-24 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
                   </label>
-                  <label className="md:col-span-2 text-sm font-semibold">
+                  <label className="md:col-span-2 text-sm font-medium">
                     Features, one per line
                     <textarea value={form.features} onChange={(event) => setForm((state) => ({ ...state, features: event.target.value }))} className="mt-1 min-h-32 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
                   </label>
                 </div>
-                <button disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+                <button disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:opacity-60">
                   {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Save Changes
                 </button>
               </form>
-            </div>
-            <aside className="space-y-4">
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-                <h2 className="font-bold text-foreground">Package Summary</h2>
-                <div className="mt-4 space-y-3 text-sm">
+            </SectionCard>
+
+            <aside className="flex flex-col gap-6">
+              <SectionCard title="Package Summary" description="Current support terms">
+                <div className="space-y-3 text-sm">
                   <Mini label="Monthly fee" value={money(form.currency, form.monthlyFee)} />
                   <Mini label="Setup fee" value={money(form.currency, form.setupFee)} />
                   <Mini label="SLA" value={`${form.responseSlaHours} hours`} />
                   <Mini label="Included hours" value={form.includedHours} />
                   <Mini label="Overage rate" value={`${money(form.currency, form.overageRate)}/hour`} />
                 </div>
-              </div>
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-                <h2 className="font-bold text-foreground">Active Tenants</h2>
-                <div className="mt-4 space-y-3">
+              </SectionCard>
+              <SectionCard title="Active Tenants" description="Workspaces assigned to this retainer">
+                <div className="space-y-3">
                   {tenants.length === 0 && <p className="text-sm text-muted-foreground">No tenants are currently assigned to this retainer.</p>}
                   {tenants.map((tenant) => (
                     <div key={tenant.id} className="rounded-lg border border-border p-3 text-sm">
@@ -201,11 +224,11 @@ export default function RetainerDetailsPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </SectionCard>
             </aside>
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

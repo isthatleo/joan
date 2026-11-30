@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { BellRing, Loader2, RefreshCw, ShoppingCart, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/PageHeader";
+import { SectionCard } from "@/components/SectionCard";
+import { StatCard } from "@/components/StatCard";
+import { StatusPill } from "@/components/StatusPill";
 
 type AlertItem = { id: string; medicationName: string; supplier: string; type: string; severity: string; status: string; stock: number; minStock: number; expiryDate: string | null; daysToExpiry: number | null };
 type AlertPayload = { alerts: AlertItem[]; stats: { total: number; open: number; reorderRequested: number; critical: number } };
@@ -31,36 +36,93 @@ export default function PharmacyStockAlertsPage() {
     await fetchAlerts(true);
   };
 
+  const severityTone = (value: string): "success" | "warning" | "destructive" | "neutral" => {
+    const normalized = value.toLowerCase();
+    if (normalized.includes("critical") || normalized.includes("expired") || normalized.includes("out")) return "destructive";
+    if (normalized.includes("low") || normalized.includes("warning")) return "warning";
+    if (normalized.includes("resolved") || normalized.includes("ok")) return "success";
+    return "neutral";
+  };
+
+  const statusTone = (value: string): "success" | "warning" | "info" | "neutral" => {
+    const normalized = value.toLowerCase();
+    if (normalized.includes("reorder")) return "info";
+    if (normalized.includes("open")) return "warning";
+    if (normalized.includes("dismiss") || normalized.includes("closed")) return "success";
+    return "neutral";
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-[0.3em] text-muted-foreground">Inventory Risk</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Stock Alerts</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Monitor low stock, expiry exposure, and reorder follow-up from live inventory data.</p>
-        </div>
-        <button onClick={() => fetchAlerts(true)} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />Refresh</button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Inventory Risk"
+        title="Stock Alerts"
+        subtitle="Monitor low stock, expiry exposure, and reorder follow-up from live inventory data."
+        actions={
+          <Button variant="outline" size="sm" onClick={() => fetchAlerts(true)}>
+            <RefreshCw className={refreshing ? "animate-spin" : undefined} />
+            Refresh
+          </Button>
+        }
+      />
 
       <div className="grid gap-4 md:grid-cols-4">
-        {[["Total alerts", data?.stats.total ?? 0], ["Open", data?.stats.open ?? 0], ["Reorder requested", data?.stats.reorderRequested ?? 0], ["Critical", data?.stats.critical ?? 0]].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{label}</p><p className="mt-3 text-2xl font-semibold text-foreground">{value}</p></div>)}
+        <StatCard title="Total alerts" value={data?.stats.total ?? 0} tone="primary" />
+        <StatCard title="Open" value={data?.stats.open ?? 0} tone="warning" />
+        <StatCard title="Reorder requested" value={data?.stats.reorderRequested ?? 0} tone="info" />
+        <StatCard title="Critical" value={data?.stats.critical ?? 0} tone="destructive" />
       </div>
 
-      <div className="space-y-4">
-        {loading ? <div className="py-16 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" /></div> : data?.alerts.map((alert) => (
-          <div key={alert.id} className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+      <div className="flex flex-col gap-4">
+        {loading ? (
+          <SectionCard>
+            <div className="py-16 text-center"><Loader2 className="mx-auto size-5 animate-spin text-primary" /></div>
+          </SectionCard>
+        ) : data?.alerts.length ? data.alerts.map((alert) => (
+          <SectionCard key={alert.id}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2"><BellRing className="h-4 w-4 text-primary" /><p className="font-medium text-foreground">{alert.medicationName}</p></div>
+                <div className="flex items-center gap-2">
+                  <BellRing className="size-4 text-primary" />
+                  <p className="font-medium text-foreground">{alert.medicationName}</p>
+                  <StatusPill tone={severityTone(alert.severity)}>{alert.severity}</StatusPill>
+                </div>
                 <p className="mt-1 text-xs text-muted-foreground">Supplier: {alert.supplier}</p>
                 <p className="mt-1 text-xs text-muted-foreground">Type: {alert.type} - severity: {alert.severity}</p>
               </div>
-              <span className="rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">{alert.status}</span>
+              <StatusPill tone={statusTone(alert.status)}>{alert.status}</StatusPill>
             </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-3 text-xs text-muted-foreground"><div>Stock: {alert.stock}</div><div>Minimum target: {alert.minStock}</div><div>{alert.daysToExpiry !== null ? `Expires in ${alert.daysToExpiry} days` : alert.expiryDate ? `Expiry ${alert.expiryDate}` : "No expiry recorded"}</div></div>
-            <div className="mt-4 flex flex-wrap gap-2"><button onClick={() => act(alert.id, "reorder")} className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300"><ShoppingCart className="mr-1 inline h-3.5 w-3.5" />Reorder</button><button onClick={() => act(alert.id, "dismiss")} className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-300"><XCircle className="mr-1 inline h-3.5 w-3.5" />Dismiss</button></div>
-          </div>
-        ))}
+            <div className="mt-4 grid gap-3 rounded-xl border border-border bg-background p-4 text-xs text-muted-foreground md:grid-cols-3">
+              <div>Stock: {alert.stock}</div>
+              <div>Minimum target: {alert.minStock}</div>
+              <div>{alert.daysToExpiry !== null ? `Expires in ${alert.daysToExpiry} days` : alert.expiryDate ? `Expiry ${alert.expiryDate}` : "No expiry recorded"}</div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => act(alert.id, "reorder")}
+                className="border-info/30 bg-info-soft text-info-soft-foreground hover:bg-info/20"
+              >
+                <ShoppingCart />
+                Reorder
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => act(alert.id, "dismiss")}
+                className="border-destructive/30 bg-destructive-soft text-destructive-soft-foreground hover:bg-destructive/20"
+              >
+                <XCircle />
+                Dismiss
+              </Button>
+            </div>
+          </SectionCard>
+        )) : (
+          <SectionCard>
+            <p className="py-12 text-center text-sm text-muted-foreground">No stock alerts recorded.</p>
+          </SectionCard>
+        )}
       </div>
     </div>
   );

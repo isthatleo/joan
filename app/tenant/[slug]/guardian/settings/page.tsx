@@ -3,13 +3,11 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
-  Settings, User, Bell, Shield, Eye, EyeOff,
-  Save, Loader2, CheckCircle, AlertCircle,
-  Key, Mail, Phone, MapPin, Calendar
+  User, Bell, Shield, Eye, EyeOff,
+  Save, Loader2, AlertCircle, Key
 } from "lucide-react";
+import { PageHeader, SectionCard } from "@/components/ui";
 import { PhoneNumberInput } from "@/components/forms/PhoneNumberInput";
-
-const orange = "#F97316";
 
 interface GuardianSettings {
   profile: {
@@ -129,9 +127,9 @@ export default function GuardianSettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex min-h-64 items-center justify-center rounded-2xl border border-border bg-card">
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <div className="h-2 w-2 animate-pulse rounded-full bg-orange-500" />
+          <div className="h-2 w-2 animate-pulse rounded-full bg-primary" />
           Loading settings...
         </div>
       </div>
@@ -140,10 +138,10 @@ export default function GuardianSettingsPage() {
 
   if (!settings) {
     return (
-      <div className="text-center py-12">
-        <AlertCircle className="h-16 w-16 mx-auto mb-4 text-red-500" />
-        <h2 className="text-xl font-semibold text-gray-900 mb-2">Failed to load settings</h2>
-        <p className="text-gray-600">Please try refreshing the page</p>
+      <div className="rounded-2xl border border-destructive/30 bg-destructive-soft p-12 text-center">
+        <AlertCircle className="mx-auto mb-4 h-10 w-10 text-destructive" />
+        <h2 className="mb-2 text-lg font-semibold text-foreground">Failed to load settings</h2>
+        <p className="text-sm text-muted-foreground">Please try refreshing the page</p>
       </div>
     );
   }
@@ -156,30 +154,44 @@ export default function GuardianSettingsPage() {
   ];
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="text-center">
-        <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">
-          Guardian Settings
-        </p>
-        <h1 className="text-3xl font-bold text-foreground mt-1">
-          Account Preferences
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Manage your account settings and preferences
-        </p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Guardian Settings"
+        title="Account Preferences"
+        subtitle="Manage your account settings and preferences"
+        actions={
+          activeTab !== "security" ? (
+            <button
+              onClick={() => updateSettings(settings)}
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  Save Changes
+                </>
+              )}
+            </button>
+          ) : null
+        }
+      />
 
       {/* Tab Navigation */}
-      <div className="flex border-b border-gray-200">
+      <div className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-sm">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-6 py-3 border-b-2 font-semibold text-sm transition-colors ${
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
               activeTab === tab.id
-                ? "border-orange-500 text-orange-600"
-                : "border-transparent text-gray-500 hover:text-gray-700"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
             <tab.icon className="h-4 w-4" />
@@ -189,17 +201,17 @@ export default function GuardianSettingsPage() {
       </div>
 
       {/* Tab Content */}
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
+      <SectionCard contentClassName="p-6">
         {activeTab === "profile" && (
           <div className="space-y-6">
             <div className="flex items-center gap-2 mb-6">
-              <User className="h-5 w-5 text-gray-600" />
-              <h2 className="text-lg font-semibold text-gray-900">Profile Information</h2>
+              <User className="h-5 w-5 text-muted-foreground" />
+              <h2 className="text-lg font-semibold text-foreground">Profile Information</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label className="mb-2 block text-sm font-medium text-foreground">
                   Full Name
                 </label>
                 <input
@@ -209,12 +221,12 @@ export default function GuardianSettingsPage() {
                     ...settings,
                     profile: { ...settings.profile, fullName: e.target.value }
                   })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label className="mb-2 block text-sm font-medium text-foreground">
                   Email Address
                 </label>
                 <input
@@ -224,12 +236,12 @@ export default function GuardianSettingsPage() {
                     ...settings,
                     profile: { ...settings.profile, email: e.target.value }
                   })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label className="mb-2 block text-sm font-medium text-foreground">
                   Phone Number
                 </label>
                 <PhoneNumberInput
@@ -238,12 +250,12 @@ export default function GuardianSettingsPage() {
                     ...settings,
                     profile: { ...settings.profile, phone: value }
                   })}
-                  className="border-gray-300"
+                  className="border-border"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label className="mb-2 block text-sm font-medium text-foreground">
                   Date of Birth
                 </label>
                 <input
@@ -253,13 +265,13 @@ export default function GuardianSettingsPage() {
                     ...settings,
                     profile: { ...settings.profile, dateOfBirth: e.target.value }
                   })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <label className="mb-2 block text-sm font-medium text-foreground">
                 Address
               </label>
               <textarea
@@ -269,15 +281,15 @@ export default function GuardianSettingsPage() {
                   profile: { ...settings.profile, address: e.target.value }
                 })}
                 rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
-            <div className="border-t pt-6">
-              <h3 className="text-md font-semibold text-gray-900 mb-4">Emergency Contact</h3>
+            <div className="mt-6 border-t border-border pt-6">
+              <h3 className="text-md font-semibold text-foreground mb-4">Emergency Contact</h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="mb-2 block text-sm font-medium text-foreground">
                     Contact Name
                   </label>
                   <input
@@ -293,12 +305,12 @@ export default function GuardianSettingsPage() {
                         }
                       }
                     })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="mb-2 block text-sm font-medium text-foreground">
                     Relationship
                   </label>
                   <input
@@ -314,12 +326,12 @@ export default function GuardianSettingsPage() {
                         }
                       }
                     })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="mb-2 block text-sm font-medium text-foreground">
                     Phone Number
                   </label>
                   <PhoneNumberInput
@@ -334,17 +346,17 @@ export default function GuardianSettingsPage() {
                         }
                       }
                     })}
-                    className="border-gray-300"
+                    className="border-border"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="border-t pt-6">
-              <h3 className="text-md font-semibold text-gray-900 mb-4">Preferences</h3>
+            <div className="mt-6 border-t border-border pt-6">
+              <h3 className="text-md font-semibold text-foreground mb-4">Preferences</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="mb-2 block text-sm font-medium text-foreground">
                     Language
                   </label>
                   <select
@@ -353,7 +365,7 @@ export default function GuardianSettingsPage() {
                       ...settings,
                       preferences: { ...settings.preferences, language: e.target.value }
                     })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
                   >
                     <option value="en">English</option>
                     <option value="es">Spanish</option>
@@ -362,7 +374,7 @@ export default function GuardianSettingsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="mb-2 block text-sm font-medium text-foreground">
                     Theme
                   </label>
                   <select
@@ -371,7 +383,7 @@ export default function GuardianSettingsPage() {
                       ...settings,
                       preferences: { ...settings.preferences, theme: e.target.value as any }
                     })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
                   >
                     <option value="light">Light</option>
                     <option value="dark">Dark</option>
@@ -386,13 +398,13 @@ export default function GuardianSettingsPage() {
         {activeTab === "notifications" && (
           <div className="space-y-6">
             <div className="flex items-center gap-2 mb-6">
-              <Bell className="h-5 w-5 text-gray-600" />
-              <h2 className="text-lg font-semibold text-gray-900">Notification Preferences</h2>
+              <Bell className="h-5 w-5 text-muted-foreground" />
+              <h2 className="text-lg font-semibold text-foreground">Notification Preferences</h2>
             </div>
 
             <div className="space-y-6">
               <div>
-                <h3 className="font-semibold text-gray-900 mb-3">Communication Channels</h3>
+                <h3 className="font-semibold text-foreground mb-3">Communication Channels</h3>
                 <div className="space-y-3">
                   <label className="flex items-center gap-3">
                     <input
@@ -405,11 +417,11 @@ export default function GuardianSettingsPage() {
                           emailNotifications: e.target.checked
                         }
                       })}
-                      className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
+                      className="rounded border-border text-primary focus:ring-primary/30"
                     />
                     <div>
                       <span className="font-medium">Email Notifications</span>
-                      <p className="text-sm text-gray-600">Receive notifications via email</p>
+                      <p className="text-sm text-muted-foreground">Receive notifications via email</p>
                     </div>
                   </label>
 
@@ -424,11 +436,11 @@ export default function GuardianSettingsPage() {
                           smsNotifications: e.target.checked
                         }
                       })}
-                      className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
+                      className="rounded border-border text-primary focus:ring-primary/30"
                     />
                     <div>
                       <span className="font-medium">SMS Notifications</span>
-                      <p className="text-sm text-gray-600">Receive notifications via text message</p>
+                      <p className="text-sm text-muted-foreground">Receive notifications via text message</p>
                     </div>
                   </label>
 
@@ -443,18 +455,18 @@ export default function GuardianSettingsPage() {
                           pushNotifications: e.target.checked
                         }
                       })}
-                      className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
+                      className="rounded border-border text-primary focus:ring-primary/30"
                     />
                     <div>
                       <span className="font-medium">Push Notifications</span>
-                      <p className="text-sm text-gray-600">Receive push notifications in browser</p>
+                      <p className="text-sm text-muted-foreground">Receive push notifications in browser</p>
                     </div>
                   </label>
                 </div>
               </div>
 
               <div>
-                <h3 className="font-semibold text-gray-900 mb-3">Alert Types</h3>
+                <h3 className="font-semibold text-foreground mb-3">Alert Types</h3>
                 <div className="space-y-3">
                   <label className="flex items-center gap-3">
                     <input
@@ -467,7 +479,7 @@ export default function GuardianSettingsPage() {
                           appointmentReminders: e.target.checked
                         }
                       })}
-                      className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
+                      className="rounded border-border text-primary focus:ring-primary/30"
                     />
                     <span className="font-medium">Appointment Reminders</span>
                   </label>
@@ -483,7 +495,7 @@ export default function GuardianSettingsPage() {
                           vaccinationReminders: e.target.checked
                         }
                       })}
-                      className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
+                      className="rounded border-border text-primary focus:ring-primary/30"
                     />
                     <span className="font-medium">Vaccination Reminders</span>
                   </label>
@@ -499,7 +511,7 @@ export default function GuardianSettingsPage() {
                           medicationReminders: e.target.checked
                         }
                       })}
-                      className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
+                      className="rounded border-border text-primary focus:ring-primary/30"
                     />
                     <span className="font-medium">Medication Reminders</span>
                   </label>
@@ -515,7 +527,7 @@ export default function GuardianSettingsPage() {
                           healthCheckReminders: e.target.checked
                         }
                       })}
-                      className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
+                      className="rounded border-border text-primary focus:ring-primary/30"
                     />
                     <span className="font-medium">Health Check Reminders</span>
                   </label>
@@ -523,7 +535,7 @@ export default function GuardianSettingsPage() {
               </div>
 
               <div>
-                <h3 className="font-semibold text-gray-900 mb-3">Marketing</h3>
+                <h3 className="font-semibold text-foreground mb-3">Marketing</h3>
                 <label className="flex items-center gap-3">
                   <input
                     type="checkbox"
@@ -535,11 +547,11 @@ export default function GuardianSettingsPage() {
                         marketingEmails: e.target.checked
                       }
                     })}
-                    className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
+                    className="rounded border-border text-primary focus:ring-primary/30"
                   />
                   <div>
                     <span className="font-medium">Marketing Emails</span>
-                    <p className="text-sm text-gray-600">Receive emails about new features and health tips</p>
+                    <p className="text-sm text-muted-foreground">Receive emails about new features and health tips</p>
                   </div>
                 </label>
               </div>
@@ -550,13 +562,13 @@ export default function GuardianSettingsPage() {
         {activeTab === "privacy" && (
           <div className="space-y-6">
             <div className="flex items-center gap-2 mb-6">
-              <Shield className="h-5 w-5 text-gray-600" />
-              <h2 className="text-lg font-semibold text-gray-900">Privacy Settings</h2>
+              <Shield className="h-5 w-5 text-muted-foreground" />
+              <h2 className="text-lg font-semibold text-foreground">Privacy Settings</h2>
             </div>
 
             <div className="space-y-6">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-3">
+                <label className="mb-3 block text-sm font-medium text-foreground">
                   Profile Visibility
                 </label>
                 <div className="space-y-2">
@@ -573,11 +585,11 @@ export default function GuardianSettingsPage() {
                           profileVisibility: e.target.value as any
                         }
                       })}
-                      className="text-orange-600 focus:ring-orange-500"
+                      className="text-primary focus:ring-primary/30"
                     />
                     <div>
                       <span className="font-medium">Private</span>
-                      <p className="text-sm text-gray-600">Only you can view your profile</p>
+                      <p className="text-sm text-muted-foreground">Only you can view your profile</p>
                     </div>
                   </label>
 
@@ -594,11 +606,11 @@ export default function GuardianSettingsPage() {
                           profileVisibility: e.target.value as any
                         }
                       })}
-                      className="text-orange-600 focus:ring-orange-500"
+                      className="text-primary focus:ring-primary/30"
                     />
                     <div>
                       <span className="font-medium">Family Only</span>
-                      <p className="text-sm text-gray-600">Visible to family members and healthcare providers</p>
+                      <p className="text-sm text-muted-foreground">Visible to family members and healthcare providers</p>
                     </div>
                   </label>
 
@@ -615,11 +627,11 @@ export default function GuardianSettingsPage() {
                           profileVisibility: e.target.value as any
                         }
                       })}
-                      className="text-orange-600 focus:ring-orange-500"
+                      className="text-primary focus:ring-primary/30"
                     />
                     <div>
                       <span className="font-medium">Public</span>
-                      <p className="text-sm text-gray-600">Visible to all users in the system</p>
+                      <p className="text-sm text-muted-foreground">Visible to all users in the system</p>
                     </div>
                   </label>
                 </div>
@@ -637,11 +649,11 @@ export default function GuardianSettingsPage() {
                         dataSharing: e.target.checked
                       }
                     })}
-                    className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
+                    className="rounded border-border text-primary focus:ring-primary/30"
                   />
                   <div>
                     <span className="font-medium">Data Sharing for Research</span>
-                    <p className="text-sm text-gray-600">Allow anonymized health data to be used for medical research</p>
+                    <p className="text-sm text-muted-foreground">Allow anonymized health data to be used for medical research</p>
                   </div>
                 </label>
 
@@ -656,11 +668,11 @@ export default function GuardianSettingsPage() {
                         analyticsTracking: e.target.checked
                       }
                     })}
-                    className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
+                    className="rounded border-border text-primary focus:ring-primary/30"
                   />
                   <div>
                     <span className="font-medium">Analytics Tracking</span>
-                    <p className="text-sm text-gray-600">Help improve the platform by sharing usage analytics</p>
+                    <p className="text-sm text-muted-foreground">Help improve the platform by sharing usage analytics</p>
                   </div>
                 </label>
               </div>
@@ -671,15 +683,15 @@ export default function GuardianSettingsPage() {
         {activeTab === "security" && (
           <div className="space-y-6">
             <div className="flex items-center gap-2 mb-6">
-              <Key className="h-5 w-5 text-gray-600" />
-              <h2 className="text-lg font-semibold text-gray-900">Security Settings</h2>
+              <Key className="h-5 w-5 text-muted-foreground" />
+              <h2 className="text-lg font-semibold text-foreground">Security Settings</h2>
             </div>
 
             <div>
-              <h3 className="font-semibold text-gray-900 mb-4">Change Password</h3>
+              <h3 className="font-semibold text-foreground mb-4">Change Password</h3>
               <div className="space-y-4 max-w-md">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="mb-2 block text-sm font-medium text-foreground">
                     Current Password
                   </label>
                   <div className="relative">
@@ -687,46 +699,46 @@ export default function GuardianSettingsPage() {
                       type={showPassword ? "text" : "password"}
                       value={passwordForm.currentPassword}
                       onChange={(e) => setPasswordForm({...passwordForm, currentPassword: e.target.value})}
-                      className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 pr-10 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-3 top-1/2 transform -translate-y-1/2"
                     >
-                      {showPassword ? <EyeOff className="h-4 w-4 text-gray-400" /> : <Eye className="h-4 w-4 text-gray-400" />}
+                      {showPassword ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
                     </button>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="mb-2 block text-sm font-medium text-foreground">
                     New Password
                   </label>
                   <input
                     type="password"
                     value={passwordForm.newPassword}
                     onChange={(e) => setPasswordForm({...passwordForm, newPassword: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="mb-2 block text-sm font-medium text-foreground">
                     Confirm New Password
                   </label>
                   <input
                     type="password"
                     value={passwordForm.confirmPassword}
                     onChange={(e) => setPasswordForm({...passwordForm, confirmPassword: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
 
                 <button
                   onClick={updatePassword}
                   disabled={saving || !passwordForm.currentPassword || !passwordForm.newPassword || !passwordForm.confirmPassword}
-                  className="w-full px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {saving ? (
                     <>
@@ -744,30 +756,7 @@ export default function GuardianSettingsPage() {
             </div>
           </div>
         )}
-      </div>
-
-      {/* Save Button */}
-      {activeTab !== "security" && (
-        <div className="flex justify-end">
-          <button
-            onClick={() => updateSettings(settings)}
-            disabled={saving}
-            className="flex items-center gap-2 px-6 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4" />
-                Save Changes
-              </>
-            )}
-          </button>
-        </div>
-      )}
+      </SectionCard>
     </div>
   );
 }

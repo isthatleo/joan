@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { PageHeader, SectionCard } from "@/components/ui";
 import { emptyPlan, normalizePlanPayload, PlanForm, type PlanFormValue } from "../plan-form";
 
 export default function NewSubscriptionPlanPage() {
@@ -34,20 +35,25 @@ export default function NewSubscriptionPlanPage() {
   }
 
   return (
-    <div className="min-h-screen bg-subtle -m-6 p-4 md:p-8">
-      <div className="mx-auto max-w-4xl">
-        <Link href="/tenants/subscription-plans" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" /> Back to plans
-        </Link>
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <h1 className="text-2xl font-bold text-foreground">Create Subscription Plan</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Define pricing, limits, modules, and feature entitlements for tenant provisioning.</p>
-          {error && <div className="my-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-          <form onSubmit={submit} className="mt-6">
-            <PlanForm value={form} onChange={setForm} submitting={submitting} submitLabel="Create Plan" />
-          </form>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / SUBSCRIPTIONS"
+        title="Create Subscription Plan"
+        subtitle="Define pricing, limits, modules, and feature entitlements for tenant provisioning."
+        actions={
+          <Link href="/tenants/subscription-plans" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground shadow-sm transition hover:bg-muted">
+            <ArrowLeft className="size-4" /> Back to plans
+          </Link>
+        }
+      />
+
+      <SectionCard title="Plan Configuration" description="Catalog values are advisory and do not restrict tenant usage.">
+        {error && <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
+        <form onSubmit={submit}>
+          <PlanForm value={form} onChange={setForm} submitting={submitting} submitLabel="Create Plan" />
+        </form>
+      </SectionCard>
     </div>
   );
 }

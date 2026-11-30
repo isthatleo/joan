@@ -8,6 +8,7 @@ import { format } from "date-fns";
 import {
   PageHeader,
   SectionCard,
+  StatCard,
   Button,
   Input,
   Avatar,
@@ -231,18 +232,20 @@ export default function FeedbackPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / FEEDBACK"
         title="Feedback Management"
-        description="Manage platform feedback sent directly to the super admin for system fixes, feature additions, and product improvements"
+        subtitle="Manage platform feedback sent directly to the super admin for system fixes, feature additions, and product improvements"
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Metric label="Total" value={stats.total} icon={<MessageSquare className="size-5" />} />
-        <Metric label="Open" value={stats.open} icon={<AlertCircle className="size-5" />} />
-        <Metric label="In Progress" value={stats.inProgress} icon={<Clock className="size-5" />} />
-        <Metric label="Resolved" value={stats.resolved} icon={<CheckCircle className="size-5" />} />
-        <Metric label="Critical" value={stats.critical} icon={<Star className="size-5" />} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard title="Total" value={stats.total} subtitle="All feedback" icon={MessageSquare} tone="primary" />
+        <StatCard title="Open" value={stats.open} subtitle="Awaiting triage" icon={AlertCircle} tone="warning" />
+        <StatCard title="In progress" value={stats.inProgress} subtitle="Being addressed" icon={Clock} tone="info" />
+        <StatCard title="Resolved" value={stats.resolved} subtitle="Completed" icon={CheckCircle} tone="success" />
+        <StatCard title="Critical" value={stats.critical} subtitle="High priority" icon={Star} tone="destructive" />
       </div>
 
       {/* Filters */}
@@ -487,16 +490,6 @@ export default function FeedbackPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-function Metric({ label, value, icon }: { label: string; value: string | number; icon: React.ReactNode }) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <div className="mb-2 text-orange-500">{icon}</div>
-      <p className="text-xs font-semibold uppercase text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-foreground">{value}</p>
     </div>
   );
 }

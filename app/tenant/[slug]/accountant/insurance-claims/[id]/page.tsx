@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader, SectionCard } from "@/components/ui";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -42,17 +44,18 @@ export default function InsuranceClaimDetailPage() {
   if (!claim) return <div className="flex h-full items-center justify-center"><Loader2 className="size-5 animate-spin" /></div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link href={tenantPath("/accountant/insurance-claims")} className="rounded-lg border border-border p-2 hover:bg-muted"><ArrowLeft className="size-4" /></Link>
-          <div><p className="text-xs uppercase tracking-wider text-muted-foreground">Claim Detail</p><h1 className="text-3xl font-bold">Claim {claim.id}</h1></div>
-        </div>
-        <div className="flex gap-2">
-          {claim.status === "denied" ? <button onClick={appeal} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white"><TrendingUp className="size-4" />Appeal</button> : null}
-          <Link href={tenantPath(`/accountant/insurance-claims/${id}/edit`)} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"><Pencil className="size-4" />Edit Claim</Link>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Claim Detail"
+        title={`Claim ${claim.id}`}
+        actions={
+          <div className="flex gap-2">
+            <Link href={tenantPath("/accountant/insurance-claims")} className="rounded-lg border border-border p-2 hover:bg-muted" aria-label="Back to claims"><ArrowLeft className="size-4" /></Link>
+            {claim.status === "denied" ? <button onClick={appeal} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white"><TrendingUp className="size-4" />Appeal</button> : null}
+            <Link href={tenantPath(`/accountant/insurance-claims/${id}/edit`)} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"><Pencil className="size-4" />Edit Claim</Link>
+          </div>
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 rounded-xl border border-border bg-card p-6 lg:col-span-2">
@@ -72,14 +75,13 @@ export default function InsuranceClaimDetailPage() {
             <div className="rounded-lg border border-border bg-background/50 p-4 text-sm text-muted-foreground">{claim.notes || "No notes recorded for this claim."}</div>
           </div>
         </div>
-        <div className="rounded-xl border border-border bg-card p-6">
-          <h2 className="mb-4 text-lg font-semibold">Financial Summary</h2>
-          <div className="space-y-3 text-sm">
+        <SectionCard title="Financial Summary">
+                    <div className="space-y-3 text-sm">
             <div className="flex justify-between"><span className="text-muted-foreground">Claim Amount</span><span>${Number(claim.claimAmount || 0).toFixed(2)}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Approved Amount</span><span>${Number(claim.approvedAmount || 0).toFixed(2)}</span></div>
             <div className="flex justify-between border-t border-border pt-3 font-semibold"><span>Open Value</span><span>${Math.max(0, Number(claim.claimAmount || 0) - Number(claim.approvedAmount || 0)).toFixed(2)}</span></div>
           </div>
-        </div>
+        </SectionCard>
       </div>
     </div>
   );

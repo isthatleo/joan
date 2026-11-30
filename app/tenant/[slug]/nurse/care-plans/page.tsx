@@ -4,7 +4,21 @@ import { useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Plus, RefreshCw } from "lucide-react";
-import { Badge, Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, PageHeader, SectionCard, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton, Textarea } from "@/components/ui";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, PageHeader, SectionCard, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton, StatCard, StatusPill, Textarea } from "@/components/ui";
+
+function carePlanTone(status?: string | null): "neutral" | "success" | "warning" | "info" | "destructive" {
+  const normalized = String(status || "").toLowerCase();
+  if (normalized === "completed") return "success";
+  if (normalized === "active") return "info";
+  if (normalized === "overdue") return "destructive";
+  return "neutral";
+}
+
+function priorityTone(priority?: string | null): "neutral" | "warning" | "destructive" {
+  if (priority === "critical") return "destructive";
+  if (priority === "urgent") return "warning";
+  return "neutral";
+}
 
 export default function NurseCarePlansPage() {
   const params = useParams();
@@ -79,20 +93,22 @@ export default function NurseCarePlansPage() {
   const patients = patientsQuery.data?.patients || [];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow="NURSING / CARE COORDINATION"
         title="Care Plans"
         subtitle="Create, coordinate, and close nursing interventions with documented tasks and patient goals."
+        className="mb-0"
         actions={<div className="flex gap-2"><Button variant="outline" onClick={() => plansQuery.refetch()} disabled={plansQuery.isFetching}><RefreshCw className={`mr-2 h-4 w-4 ${plansQuery.isFetching ? "animate-spin" : ""}`} />Refresh</Button><Button onClick={() => setShowDialog(true)}><Plus className="mr-2 h-4 w-4" />New Care Plan</Button></div>}
       />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {plansQuery.isLoading ? Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-28 w-full" />) : (
           <>
-            <StatTile label="Total Plans" value={stats?.total ?? 0} hint="All care plans currently in scope." />
-            <StatTile label="Active Plans" value={stats?.active ?? 0} hint="Patients with live nursing interventions." />
-            <StatTile label="Completed" value={stats?.completed ?? 0} hint="Care plans successfully closed out." />
-            <StatTile label="Overdue Tasks" value={stats?.overdueTasks ?? 0} hint="Interventions that have slipped beyond target." />
+            <StatCard title="Total Plans" value={stats?.total ?? 0} subtitle="All care plans currently in scope." tone="neutral" />
+            <StatCard title="Active Plans" value={stats?.active ?? 0} subtitle="Live nursing interventions." tone="info" />
+            <StatCard title="Completed" value={stats?.completed ?? 0} subtitle="Care plans successfully closed out." tone="success" />
+            <StatCard title="Overdue Tasks" value={stats?.overdueTasks ?? 0} subtitle="Interventions past target." tone="destructive" />
           </>
         )}
       </div>
@@ -108,8 +124,8 @@ export default function NurseCarePlansPage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-lg font-semibold text-foreground">{plan.title}</h3>
-                      <Badge variant={plan.status === "completed" ? "secondary" : "outline"}>{plan.status}</Badge>
-                      <Badge variant="outline">{plan.priority}</Badge>
+                      <StatusPill tone={carePlanTone(plan.status)} withDot className="capitalize">{plan.status}</StatusPill>
+                      <StatusPill tone={priorityTone(plan.priority)} withDot className="capitalize">{plan.priority}</StatusPill>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{plan.patientName} | {plan.diagnosis || "Diagnosis pending"}</p>
                     <p className="mt-2 text-sm text-muted-foreground">Target date {plan.targetDate ? new Date(plan.targetDate).toLocaleDateString() : "not set"}</p>
@@ -123,12 +139,11 @@ export default function NurseCarePlansPage() {
                 <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_1fr_1.2fr]">
                   <Panel title="Goals" items={plan.goals} emptyLabel="No goals documented" />
                   <Panel title="Interventions" items={plan.interventionsList} emptyLabel="No interventions documented" />
-                  <div className="rounded-2xl border border-border p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <h4 className="text-sm font-semibold text-foreground">Task Checklist</h4>
-                      <Badge variant="outline">{plan.progress}% complete</Badge>
-                    </div>
-                    <div className="mt-3 space-y-2">
+                  <SectionCard
+                    title="Task Checklist"
+                    actions={<StatusPill tone="neutral">{plan.progress}% complete</StatusPill>}
+                  >
+                    <div className="space-y-2">
                       {plan.tasks?.length ? plan.tasks.map((task: any) => (
                         <div key={task.id} className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3">
                           <div>
@@ -142,7 +157,7 @@ export default function NurseCarePlansPage() {
                         </div>
                       )) : <p className="text-sm text-muted-foreground">No task checklist yet.</p>}
                     </div>
-                  </div>
+                  </SectionCard>
                 </div>
               </div>
             ))}
@@ -179,12 +194,16 @@ export default function NurseCarePlansPage() {
   );
 }
 
-function StatTile({ label, value, hint }: { label: string; value: number; hint: string }) {
-  return <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-semibold text-foreground">{value}</p><p className="mt-2 text-xs text-muted-foreground">{hint}</p></div>;
-}
-
 function Panel({ title, items, emptyLabel }: { title: string; items: string[]; emptyLabel: string }) {
-  return <div className="rounded-2xl border border-border p-4"><h4 className="text-sm font-semibold text-foreground">{title}</h4><div className="mt-3 space-y-2">{items?.length ? items.map((item, index) => <div key={`${title}-${index}`} className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground">{item}</div>) : <p className="text-sm text-muted-foreground">{emptyLabel}</p>}</div></div>;
+  return (
+    <SectionCard title={title}>
+      <div className="space-y-2">
+        {items?.length ? items.map((item, index) => (
+          <div key={`${title}-${index}`} className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground">{item}</div>
+        )) : <p className="text-sm text-muted-foreground">{emptyLabel}</p>}
+      </div>
+    </SectionCard>
+  );
 }
 
 function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {

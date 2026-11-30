@@ -24,21 +24,21 @@ export default function Page() {
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-                <p className="text-sm font-medium text-foreground truncate">Emma — HPV (1st dose)</p>
+                <p className="text-sm font-medium text-foreground truncate">Dependent A â€” HPV (1st dose)</p>
               </div>
               <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">Due Jun 14, 2026</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-info" />
-                <p className="text-sm font-medium text-foreground truncate">Liam — DTaP Booster</p>
+                <p className="text-sm font-medium text-foreground truncate">Dependent B â€” DTaP Booster</p>
               </div>
               <span className="rounded-md bg-info-soft px-2 py-0.5 text-xs font-medium text-info-soft-foreground shrink-0 ml-3">Due Aug 02, 2026</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
-                <p className="text-sm font-medium text-foreground truncate">Both — Annual Flu Shot</p>
+                <p className="text-sm font-medium text-foreground truncate">Both â€” Annual Flu Shot</p>
               </div>
               <span className="rounded-md bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-soft-foreground shrink-0 ml-3">Sep / Oct 2026</span>
             </div>
@@ -49,35 +49,35 @@ export default function Page() {
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">Liam — Influenza (2026)</p>
+                <p className="text-sm font-medium text-foreground truncate">Dependent B â€” Influenza (2026)</p>
               </div>
               <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">Apr 02, 2026</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">Emma — Influenza (2025)</p>
+                <p className="text-sm font-medium text-foreground truncate">Dependent A â€” Influenza (2025)</p>
               </div>
               <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">Oct 14, 2025</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">Liam — MMR (4yr booster)</p>
+                <p className="text-sm font-medium text-foreground truncate">Dependent B â€” MMR (4yr booster)</p>
               </div>
               <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">Aug 18, 2025</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">Emma — Tdap booster</p>
+                <p className="text-sm font-medium text-foreground truncate">Dependent A â€” Tdap booster</p>
               </div>
               <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">Mar 14, 2025</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">Liam — Varicella</p>
+                <p className="text-sm font-medium text-foreground truncate">Dependent B â€” Varicella</p>
               </div>
               <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">Aug 18, 2025</span>
             </div>

@@ -18,7 +18,8 @@ import { Skeleton } from "./ui/skeleton";
  * The runtime keeps Joan's tenant-aware theming and authorization, but the
  * visual language follows the Zyraos stationery system: a restrained accent
  * rule, compact uppercase metadata, white card surfaces, hairline borders and
- * tabular figures. No school/auth vocabulary is ported into these primitives.
+ * tabular figures. No institutional or credential vocabulary is ported into
+ * these primitives.
  */
 
 export function DashboardMasthead({

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search, Download, RotateCcw, ArrowUpDown, MoreHorizontal, Users as UsersIcon, UserCheck, UserX, UserPlus2, Shield } from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 
 interface SAUser {
   id: string;
@@ -14,27 +15,10 @@ interface SAUser {
   createdAt?: string;
 }
 
-const orange = "#F97316";
-const palette = ["#F97316", "#FB923C", "#FDBA74", "#F59E0B", "#FACC15"];
-
 function initials(name?: string | null, email?: string) {
   const src = (name || email || "?").trim();
   const parts = src.split(/\s+/);
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "U";
-}
-
-function Stat({ icon: Icon, label, value }: any) {
-  return (
-    <div className="flex-1 min-w-[180px] bg-card border border-border rounded-xl p-4 flex items-start gap-3">
-      <div className="size-10 rounded-full bg-orange-50 dark:bg-orange-500/10 flex items-center justify-center text-orange-500 shrink-0">
-        <Icon className="size-5" />
-      </div>
-      <div className="flex-1">
-        <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">{label}</p>
-        <p className="text-2xl font-semibold text-foreground mt-0.5">{value}</p>
-      </div>
-    </div>
-  );
 }
 
 export default function SuperAdminUsersPage() {
@@ -126,61 +110,65 @@ export default function SuperAdminUsersPage() {
   };
 
   return (
-    <div className="min-h-screen bg-subtle -m-6 p-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-start justify-between mb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">User Directory</h1>
-            <p className="text-muted-foreground text-sm mt-1">All platform users across every tenant.</p>
-          </div>
-          <button onClick={exportCsv} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-medium shadow-sm hover:opacity-90" style={{ backgroundColor: orange }}>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / USER DIRECTORY"
+        title="User Directory"
+        subtitle="All platform users across every tenant."
+        actions={
+          <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground shadow-sm transition hover:bg-muted">
             <Download className="size-4" /> Export Users
           </button>
-        </div>
+        }
+      />
 
-        <div className="flex flex-wrap gap-3 mb-6">
-          <Stat icon={UsersIcon} label="Total Users" value={stats.total} />
-          <Stat icon={UserCheck} label="Active" value={stats.active} />
-          <Stat icon={UserX} label="Inactive" value={stats.inactive} />
-          <Stat icon={UserPlus2} label="New This Month" value={stats.newThis} />
-          <Stat icon={Shield} label="Roles" value={stats.roles} />
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard title="Total Users" value={stats.total} subtitle="Across the platform" icon={UsersIcon} tone="primary" />
+        <StatCard title="Active" value={stats.active} subtitle="Currently enabled" icon={UserCheck} tone="success" />
+        <StatCard title="Inactive" value={stats.inactive} subtitle="Currently disabled" icon={UserX} tone="neutral" />
+        <StatCard title="New This Month" value={stats.newThis} subtitle="Joined in last 30 days" icon={UserPlus2} tone="info" />
+        <StatCard title="Roles" value={stats.roles} subtitle="Distinct assignments" icon={Shield} tone="warning" />
+      </div>
 
-        <div className="flex flex-wrap gap-3 mb-4">
-          <div className="flex-1 min-w-[260px] relative">
+      <SectionCard title="Directory Filters" description="Search and narrow the platform user list.">
+        <div className="flex flex-wrap gap-3">
+          <div className="min-w-[260px] flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search by name, email or role..."
-              className="w-full h-10 pl-10 pr-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:border-orange-300 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/20"
+              className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
-          <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} className="h-10 px-4 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:border-orange-300">
+          <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} className="h-10 rounded-lg border border-border bg-background px-4 text-sm text-foreground focus:border-primary focus:outline-none">
             <option value="all">All Roles</option>
             {roles.map(r => <option key={r} value={r}>{r}</option>)}
           </select>
-          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="h-10 px-4 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:border-orange-300">
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="h-10 rounded-lg border border-border bg-background px-4 text-sm text-foreground focus:border-primary focus:outline-none">
             <option value="all">All Status</option>
             <option value="true">Active</option>
             <option value="false">Inactive</option>
           </select>
-          <button onClick={resetFilters} className="h-10 px-4 rounded-lg border border-border bg-background text-sm text-muted-foreground inline-flex items-center gap-2 hover:bg-muted transition-colors">
+          <button onClick={resetFilters} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground">
             <RotateCcw className="size-4" /> Reset
           </button>
         </div>
+      </SectionCard>
 
-        <div className="bg-card border border-border rounded-xl overflow-hidden">
+      <SectionCard title="Users" description="Platform accounts with access to workspace operations." flush>
+        <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 border-b border-border">
-              <tr className="text-muted-foreground text-xs uppercase tracking-wide">
-                <th className="text-left p-4 w-12"><input type="checkbox" className="rounded border-border bg-background" /></th>
-                <th className="text-left p-4">Photo</th>
-                <th className="text-left p-4 cursor-pointer" onClick={() => toggleSort("fullName")}><span className="inline-flex items-center gap-1">Full Name <ArrowUpDown className="size-3" /></span></th>
-                <th className="text-left p-4 cursor-pointer" onClick={() => toggleSort("email")}><span className="inline-flex items-center gap-1">Email <ArrowUpDown className="size-3" /></span></th>
-                <th className="text-left p-4">Role</th>
-                <th className="text-left p-4 cursor-pointer" onClick={() => toggleSort("createdAt")}><span className="inline-flex items-center gap-1">Joined <ArrowUpDown className="size-3" /></span></th>
-                <th className="text-left p-4">Status</th>
+            <thead className="border-b border-border bg-muted/50 text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+              <tr>
+                <th className="p-4 text-left w-12"><input type="checkbox" className="rounded border-border bg-background" /></th>
+                <th className="p-4 text-left">Photo</th>
+                <th className="p-4 text-left cursor-pointer" onClick={() => toggleSort("fullName")}><span className="inline-flex items-center gap-1">Full Name <ArrowUpDown className="size-3" /></span></th>
+                <th className="p-4 text-left cursor-pointer" onClick={() => toggleSort("email")}><span className="inline-flex items-center gap-1">Email <ArrowUpDown className="size-3" /></span></th>
+                <th className="p-4 text-left">Role</th>
+                <th className="p-4 text-left cursor-pointer" onClick={() => toggleSort("createdAt")}><span className="inline-flex items-center gap-1">Joined <ArrowUpDown className="size-3" /></span></th>
+                <th className="p-4 text-left">Status</th>
                 <th className="p-4 w-12"></th>
               </tr>
             </thead>
@@ -188,18 +176,17 @@ export default function SuperAdminUsersPage() {
               {loading && <tr><td colSpan={8} className="p-12 text-center text-muted-foreground">Loading users...</td></tr>}
               {!loading && filtered.length === 0 && <tr><td colSpan={8} className="p-12 text-center text-muted-foreground">No users found.</td></tr>}
               {filtered.map((u, i) => {
-                const color = palette[i % palette.length];
                 // Use a composite key in case there are still unexpected duplicates from other sources, 
                 // or if u.id is missing (though it shouldn't be).
                 const rowKey = u.id || `user-${i}`;
                 return (
-                  <tr key={rowKey} className="hover:bg-muted/30 transition-colors">
+                  <tr key={rowKey} className="transition-colors hover:bg-muted/40">
                     <td className="p-4"><input type="checkbox" className="rounded border-border bg-background" /></td>
                     <td className="p-4">
                       {u.avatar ? (
                         <img src={u.avatar} alt={u.fullName || ""} className="size-9 rounded-full object-cover" />
                       ) : (
-                        <div className="size-9 rounded-full text-white font-medium text-xs flex items-center justify-center" style={{ backgroundColor: color }}>
+                        <div className="flex size-9 items-center justify-center rounded-full bg-primary-soft text-xs font-medium text-primary-soft-foreground">
                           {initials(u.fullName, u.email)}
                         </div>
                       )}
@@ -207,12 +194,8 @@ export default function SuperAdminUsersPage() {
                     <td className="p-4 font-medium text-foreground">{u.fullName || "—"}</td>
                     <td className="p-4 text-muted-foreground">{u.email}</td>
                     <td className="p-4 text-muted-foreground">{u.role || "—"}</td>
-                    <td className="p-4 text-muted-foreground">{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}</td>
-                    <td className="p-4">
-                      <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium ${u.isActive ? "bg-orange-100 text-orange-700 dark:bg-orange-500/10 dark:text-orange-400" : "bg-muted text-muted-foreground"}`}>
-                        {u.isActive ? "Active" : "Inactive"}
-                      </span>
-                    </td>
+                    <td className="p-4 text-muted-foreground tabular-nums">{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}</td>
+                    <td className="p-4"><StatusPill tone={u.isActive ? "success" : "neutral"} withDot>{u.isActive ? "Active" : "Inactive"}</StatusPill></td>
                     <td className="p-4 text-muted-foreground"><MoreHorizontal className="size-4" /></td>
                   </tr>
                 );
@@ -220,7 +203,7 @@ export default function SuperAdminUsersPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }

@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/PageHeader";
+import { SectionCard } from "@/components/SectionCard";
 import { ArrowLeft, Save, Loader2 } from "lucide-react";
 import Link from "next/link";
 
@@ -134,34 +135,30 @@ export default function NewStockPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Link href={`/tenant/${slug}/pharmacy/pharmacy-inventory`}>
-          <Button variant="outline" size="sm">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Inventory
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Inventory Control"
+        title="Add New Stock"
+        subtitle="Add new medication stock to inventory"
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/tenant/${slug}/pharmacy/pharmacy-inventory`}>
+              <ArrowLeft />
+              Back to Inventory
+            </Link>
           </Button>
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold">Add New Stock</h1>
-          <p className="text-muted-foreground">Add new medication stock to inventory</p>
-        </div>
-      </div>
+        }
+      />
 
       <form onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Medication Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Medication Information</CardTitle>
-              <CardDescription>Basic medication details</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
+          <SectionCard title="Medication Information" description="Basic medication details.">
+            <div className="space-y-4">
+              <div className="space-y-2">
                 <Label htmlFor="medicationId">Existing Medication (Optional)</Label>
                 <Select value={formData.medicationId} onValueChange={(value) => handleInputChange("medicationId", value)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="medicationId">
                     <SelectValue placeholder="Select existing medication or leave blank" />
                   </SelectTrigger>
                   <SelectContent>
@@ -174,7 +171,7 @@ export default function NewStockPage() {
                 </Select>
               </div>
 
-              <div>
+              <div className="space-y-2">
                 <Label htmlFor="name">Medication Name *</Label>
                 <Input
                   id="name"
@@ -185,7 +182,7 @@ export default function NewStockPage() {
                 />
               </div>
 
-              <div>
+              <div className="space-y-2">
                 <Label htmlFor="genericName">Generic Name</Label>
                 <Input
                   id="genericName"
@@ -195,10 +192,10 @@ export default function NewStockPage() {
                 />
               </div>
 
-              <div>
+              <div className="space-y-2">
                 <Label htmlFor="category">Category</Label>
                 <Select value={formData.category} onValueChange={(value) => handleInputChange("category", value)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="category">
                     <SelectValue placeholder="Select category" />
                   </SelectTrigger>
                   <SelectContent>
@@ -211,7 +208,7 @@ export default function NewStockPage() {
                 </Select>
               </div>
 
-              <div>
+              <div className="space-y-2">
                 <Label htmlFor="dosage">Dosage</Label>
                 <Input
                   id="dosage"
@@ -220,17 +217,13 @@ export default function NewStockPage() {
                   placeholder="e.g., 500mg"
                 />
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </SectionCard>
 
           {/* Stock Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Stock Information</CardTitle>
-              <CardDescription>Inventory and pricing details</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
+          <SectionCard title="Stock Information" description="Inventory and pricing details.">
+            <div className="space-y-4">
+              <div className="space-y-2">
                 <Label htmlFor="batchNumber">Batch Number *</Label>
                 <Input
                   id="batchNumber"
@@ -241,7 +234,7 @@ export default function NewStockPage() {
                 />
               </div>
 
-              <div>
+              <div className="space-y-2">
                 <Label htmlFor="manufacturer">Manufacturer *</Label>
                 <Input
                   id="manufacturer"
@@ -252,7 +245,7 @@ export default function NewStockPage() {
                 />
               </div>
 
-              <div>
+              <div className="space-y-2">
                 <Label htmlFor="quantity">Quantity *</Label>
                 <Input
                   id="quantity"
@@ -266,7 +259,7 @@ export default function NewStockPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
+                <div className="space-y-2">
                   <Label htmlFor="minStockLevel">Min Stock Level</Label>
                   <Input
                     id="minStockLevel"
@@ -277,7 +270,7 @@ export default function NewStockPage() {
                     min="0"
                   />
                 </div>
-                <div>
+                <div className="space-y-2">
                   <Label htmlFor="maxStockLevel">Max Stock Level</Label>
                   <Input
                     id="maxStockLevel"
@@ -291,7 +284,7 @@ export default function NewStockPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
+                <div className="space-y-2">
                   <Label htmlFor="unitPrice">Unit Price ($) *</Label>
                   <Input
                     id="unitPrice"
@@ -304,7 +297,7 @@ export default function NewStockPage() {
                     required
                   />
                 </div>
-                <div>
+                <div className="space-y-2">
                   <Label htmlFor="sellingPrice">Selling Price ($) *</Label>
                   <Input
                     id="sellingPrice"
@@ -319,7 +312,7 @@ export default function NewStockPage() {
                 </div>
               </div>
 
-              <div>
+              <div className="space-y-2">
                 <Label htmlFor="expiryDate">Expiry Date *</Label>
                 <Input
                   id="expiryDate"
@@ -329,18 +322,18 @@ export default function NewStockPage() {
                   required
                 />
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </SectionCard>
 
           {/* Additional Information */}
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle>Additional Information</CardTitle>
-              <CardDescription>Optional details for inventory management</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
+          <SectionCard
+            className="lg:col-span-2"
+            title="Additional Information"
+            description="Optional details for inventory management."
+          >
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="space-y-2">
                   <Label htmlFor="location">Storage Location</Label>
                   <Input
                     id="location"
@@ -349,10 +342,10 @@ export default function NewStockPage() {
                     placeholder="e.g., Shelf A-1"
                   />
                 </div>
-                <div>
+                <div className="space-y-2">
                   <Label htmlFor="supplierId">Supplier</Label>
                   <Select value={formData.supplierId} onValueChange={(value) => handleInputChange("supplierId", value)}>
-                    <SelectTrigger>
+                    <SelectTrigger id="supplierId">
                       <SelectValue placeholder="Select supplier" />
                     </SelectTrigger>
                     <SelectContent>
@@ -366,7 +359,7 @@ export default function NewStockPage() {
                 </div>
               </div>
 
-              <div>
+              <div className="space-y-2">
                 <Label htmlFor="barcode">Barcode</Label>
                 <Input
                   id="barcode"
@@ -376,7 +369,7 @@ export default function NewStockPage() {
                 />
               </div>
 
-              <div>
+              <div className="space-y-2">
                 <Label htmlFor="notes">Notes</Label>
                 <Textarea
                   id="notes"
@@ -386,26 +379,24 @@ export default function NewStockPage() {
                   rows={3}
                 />
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </SectionCard>
         </div>
 
         {/* Submit Button */}
-        <div className="flex justify-end gap-4 mt-6">
+        <div className="mt-6 flex justify-end gap-4">
           <Link href={`/tenant/${slug}/pharmacy/pharmacy-inventory`}>
-            <Button type="button" variant="outline">
-              Cancel
-            </Button>
+            <Button type="button" variant="outline">Cancel</Button>
           </Link>
           <Button type="submit" disabled={loading}>
             {loading ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="mr-2 size-4 animate-spin" />
                 Adding Stock...
               </>
             ) : (
               <>
-                <Save className="h-4 w-4 mr-2" />
+                <Save className="mr-2 size-4" />
                 Add Stock
               </>
             )}

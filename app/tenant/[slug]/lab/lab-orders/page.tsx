@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { withTenantPrefix } from "@/lib/tenant-routing";
-import { ArrowLeft, CheckCircle2, FlaskConical, Loader2, Microscope, PlayCircle, Plus, RefreshCw, Search, ShieldX } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, FlaskConical, Loader2, Microscope, PlayCircle, Plus, RefreshCw, Search, ShieldX } from "lucide-react";
+import { PageHeader, SectionCard, StatCard } from "@/components/ui";
+import { DashboardStatusBadge } from "@/components/zyraos-dashboard";
 
 export default function LabOrdersPage() {
   const params = useParams();
@@ -80,36 +82,44 @@ export default function LabOrdersPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Link href={path("/lab")} className="mb-3 inline-flex items-center gap-2 text-sm text-primary hover:underline"><ArrowLeft className="h-4 w-4" />Back to dashboard</Link>
-          <h1 className="text-3xl font-bold text-foreground">Lab Orders</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Manage intake, processing, and result-routing for every order.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => load(true)} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted">
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />Refresh
-          </button>
-          <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"><Plus className="h-4 w-4" />New Order</button>
-        </div>
+    <div className="flex flex-col gap-6">
+      <Link href={path("/lab")} className="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-primary">
+        <ArrowLeft className="h-4 w-4" />Back to dashboard
+      </Link>
+      <PageHeader
+        eyebrow="Laboratory Workflow"
+        title="Lab Orders"
+        subtitle="Manage intake, processing, and result-routing for every order."
+        className="mb-0"
+        actions={
+          <>
+            <button onClick={() => load(true)} className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2 text-sm font-medium text-foreground transition hover:bg-muted">
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />Refresh
+            </button>
+            <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90">
+              <Plus className="h-4 w-4" />New Order
+            </button>
+          </>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard title="Total" value={stats.total} icon={FlaskConical} tone="primary" />
+        <StatCard title="Pending" value={stats.pending} icon={Clock} tone="warning" />
+        <StatCard title="In Progress" value={stats.inProgress} icon={Microscope} tone="info" />
+        <StatCard title="Completed" value={stats.completed} icon={CheckCircle2} tone="success" />
+        <StatCard title="Critical" value={stats.critical} icon={ShieldX} tone="destructive" />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-5">
-        {[
-          ["Total", stats.total], ["Pending", stats.pending], ["In Progress", stats.inProgress], ["Completed", stats.completed], ["Critical", stats.critical],
-        ].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-border bg-card p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold text-foreground">{value}</p></div>)}
-      </div>
-
-      <div className="rounded-2xl border border-border bg-card p-4">
+      <SectionCard title="Find orders" description="Filter the worklist by status, priority, or search term." leadIcon={<Search className="h-4 w-4" />}>
         <div className="flex flex-col gap-3 lg:flex-row">
           <div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patient, test, code" className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm text-foreground" /></div>
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm"><option value="all">All status</option><option value="pending">Pending</option><option value="in-progress">In progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
           <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm"><option value="all">All priority</option><option value="routine">Routine</option><option value="urgent">Urgent</option><option value="critical">Critical</option></select>
         </div>
-      </div>
+      </SectionCard>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <SectionCard title="Order Register" description="Operational order view with workflow actions." flush>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-left text-xs uppercase tracking-[0.2em] text-muted-foreground"><tr><th className="px-4 py-3">Order</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Priority</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Due</th><th className="px-4 py-3">Actions</th></tr></thead>
@@ -118,8 +128,8 @@ export default function LabOrdersPage() {
                 <tr key={order.id} className="border-t border-border">
                   <td className="px-4 py-3"><p className="font-medium text-foreground">{order.testType}</p><p className="text-xs text-muted-foreground">{order.testCode || order.id.slice(-8)}</p></td>
                   <td className="px-4 py-3"><p className="font-medium text-foreground">{order.patientName || "Unknown"}</p><p className="text-xs text-muted-foreground">{new Date(order.orderedAt).toLocaleString()}</p></td>
-                  <td className="px-4 py-3 text-foreground">{order.priority || "routine"}</td>
-                  <td className="px-4 py-3"><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">{String(order.status || "pending").replace(/-/g, " ")}</span></td>
+                  <td className="px-4 py-3"><DashboardStatusBadge status={order.priority || "routine"} /></td>
+                  <td className="px-4 py-3"><DashboardStatusBadge status={String(order.status || "pending").replace(/-/g, " ")} /></td>
                   <td className="px-4 py-3 text-foreground">{order.dueDate ? new Date(order.dueDate).toLocaleDateString() : "-"}</td>
                   <td className="px-4 py-3"><div className="flex flex-wrap gap-2">
                     <Link href={path(`/lab/lab-orders/${order.id}`)} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted">View</Link>
@@ -133,18 +143,30 @@ export default function LabOrdersPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
 
-      {showCreate && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><div className="w-full max-w-xl rounded-2xl border border-border bg-card p-6"><h2 className="text-xl font-semibold text-foreground">Create lab order</h2><div className="mt-4 grid gap-4 md:grid-cols-2">
-        <select value={form.patientId} onChange={(e) => setForm({ ...form, patientId: e.target.value })} className="h-10 rounded-lg border border-border bg-background px-3 text-sm"><option value="">Select patient</option>{patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.firstName} {patient.lastName}</option>)}</select>
-        <input value={form.testName} onChange={(e) => setForm({ ...form, testName: e.target.value })} placeholder="Test name" className="h-10 rounded-lg border border-border bg-background px-3 text-sm" />
-        <input value={form.testCode} onChange={(e) => setForm({ ...form, testCode: e.target.value })} placeholder="Test code" className="h-10 rounded-lg border border-border bg-background px-3 text-sm" />
-        <input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="Category" className="h-10 rounded-lg border border-border bg-background px-3 text-sm" />
-        <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className="h-10 rounded-lg border border-border bg-background px-3 text-sm"><option value="routine">Routine</option><option value="urgent">Urgent</option><option value="critical">Critical</option></select>
-        <input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} className="h-10 rounded-lg border border-border bg-background px-3 text-sm" />
-        <input value={form.labLocation} onChange={(e) => setForm({ ...form, labLocation: e.target.value })} placeholder="Lab location" className="h-10 rounded-lg border border-border bg-background px-3 text-sm md:col-span-2" />
-        <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Notes" className="min-h-[100px] rounded-lg border border-border bg-background px-3 py-2 text-sm md:col-span-2" />
-      </div><div className="mt-6 flex justify-end gap-3"><button onClick={() => setShowCreate(false)} className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted">Cancel</button><button onClick={createOrder} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Save order</button></div></div></div>}
+      {showCreate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-xl">
+            <SectionCard title="Create lab order" description="Select a patient and define the requested test.">
+              <div className="grid gap-4 md:grid-cols-2">
+                <select value={form.patientId} onChange={(e) => setForm({ ...form, patientId: e.target.value })} className="h-10 rounded-lg border border-border bg-background px-3 text-sm"><option value="">Select patient</option>{patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.firstName} {patient.lastName}</option>)}</select>
+                <input value={form.testName} onChange={(e) => setForm({ ...form, testName: e.target.value })} placeholder="Test name" className="h-10 rounded-lg border border-border bg-background px-3 text-sm" />
+                <input value={form.testCode} onChange={(e) => setForm({ ...form, testCode: e.target.value })} placeholder="Test code" className="h-10 rounded-lg border border-border bg-background px-3 text-sm" />
+                <input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="Category" className="h-10 rounded-lg border border-border bg-background px-3 text-sm" />
+                <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className="h-10 rounded-lg border border-border bg-background px-3 text-sm"><option value="routine">Routine</option><option value="urgent">Urgent</option><option value="critical">Critical</option></select>
+                <input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} className="h-10 rounded-lg border border-border bg-background px-3 text-sm" />
+                <input value={form.labLocation} onChange={(e) => setForm({ ...form, labLocation: e.target.value })} placeholder="Lab location" className="h-10 rounded-lg border border-border bg-background px-3 text-sm md:col-span-2" />
+                <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Notes" className="min-h-[100px] rounded-lg border border-border bg-background px-3 py-2 text-sm md:col-span-2" />
+              </div>
+              <div className="mt-6 flex justify-end gap-3">
+                <button onClick={() => setShowCreate(false)} className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted">Cancel</button>
+                <button onClick={createOrder} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Save order</button>
+              </div>
+            </SectionCard>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

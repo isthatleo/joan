@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { ArrowLeft, CheckCircle2, Download, FileText, FlaskConical, Loader2, Repeat2, UserRound } from "lucide-react";
+import { PageHeader, SectionCard, StatusPill } from "@/components/ui";
 import { toast } from "sonner";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
@@ -41,18 +42,17 @@ type ResultDetail = {
 const categories = ["General", "Hematology", "Chemistry", "Microbiology", "Imaging"];
 const priorities = ["routine", "urgent", "critical"];
 
-function flagTone(flag: string) {
+function flagTone(flag: string): "neutral" | "success" | "warning" | "info" | "destructive" {
   switch (flag) {
     case "critical":
-      return "bg-rose-500/10 text-rose-700 dark:text-rose-300";
+      return "destructive";
     case "high":
-      return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
-    case "low":
-      return "bg-blue-500/10 text-blue-700 dark:text-blue-300";
     case "abnormal":
-      return "bg-yellow-500/10 text-yellow-700 dark:text-yellow-300";
+      return "warning";
+    case "low":
+      return "info";
     default:
-      return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "success";
   }
 }
 
@@ -161,20 +161,22 @@ export default function LabResultDetailPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          onClick={() => router.push(tenantPath("/doctor/lab-results"))}
-          className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back
-        </button>
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Lab Result Details</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Review the result, accept it, or request a follow-up test.</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / LABORATORY"
+        title="Lab Result Details"
+        subtitle="Review the result, accept it, or request a follow-up test."
+        className="mb-0"
+        actions={
+          <button
+            onClick={() => router.push(tenantPath("/doctor/lab-results"))}
+            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/40"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Lab Results
+          </button>
+        }
+      />
 
       {resultQuery.isLoading ? (
         <div className="rounded-2xl border border-border bg-card px-6 py-16 text-center text-muted-foreground">
@@ -187,18 +189,23 @@ export default function LabResultDetailPage() {
       ) : result ? (
         <>
           <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-            <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-xl font-semibold text-foreground">{result.testName}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">{[result.testCode || "No code", result.category || "General"].join(" - ")}</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${flagTone(result.flag)}`}>{result.flag}</span>
-                  <span className="inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium capitalize text-foreground">{result.status.replace("_", " ")}</span>
-                </div>
-              </div>
-
+            <SectionCard
+              title={result.testName || "Lab Result"}
+              description={[result.testCode || "No code", result.category || "General"].join(" - ")}
+              actions={
+                <>
+                  <StatusPill tone={flagTone(result.flag)} withDot className="capitalize">{result.flag}</StatusPill>
+                  <StatusPill
+                    tone={result.status === "accepted" ? "success" : "warning"}
+                    withDot
+                    className="capitalize"
+                  >
+                    {result.status.replace("_", " ")}
+                  </StatusPill>
+                </>
+              }
+              contentClassName="space-y-4"
+            >
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">Patient</p>
@@ -229,10 +236,10 @@ export default function LabResultDetailPage() {
                 <table className="min-w-full divide-y divide-border text-sm">
                   <thead className="bg-muted/40 text-left text-muted-foreground">
                     <tr>
-                      <th className="px-4 py-3 font-medium">Parameter</th>
-                      <th className="px-4 py-3 font-medium">Value</th>
-                      <th className="px-4 py-3 font-medium">Range</th>
-                      <th className="px-4 py-3 font-medium">Flag</th>
+                      <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Parameter</th>
+                      <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Value</th>
+                      <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Range</th>
+                      <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Flag</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border bg-card">
@@ -242,7 +249,7 @@ export default function LabResultDetailPage() {
                         <td className="px-4 py-3 text-foreground">{value.value} {value.unit || ""}</td>
                         <td className="px-4 py-3 text-muted-foreground">{value.referenceRange || "-"}</td>
                         <td className="px-4 py-3">
-                          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${flagTone(value.flag)}`}>{value.flag}</span>
+                          <StatusPill tone={flagTone(value.flag)} withDot className="capitalize">{value.flag}</StatusPill>
                         </td>
                       </tr>
                     ))}
@@ -258,14 +265,13 @@ export default function LabResultDetailPage() {
                   </div>
                 </div>
               )}
-            </section>
+            </SectionCard>
 
-            <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-              <div>
-                <h2 className="text-lg font-semibold text-foreground">Actions</h2>
-                <p className="text-sm text-muted-foreground">Close this review loop or request further work.</p>
-              </div>
-
+            <SectionCard
+              title="Actions"
+              description="Close this review loop or request further work."
+              contentClassName="space-y-4"
+            >
               <div className="space-y-3 rounded-xl border border-border bg-background/70 p-4">
                 <p className="text-sm font-medium text-foreground">Doctor review status</p>
                 <p className="text-sm text-muted-foreground">
@@ -377,7 +383,7 @@ export default function LabResultDetailPage() {
                   </p>
                 )}
               </form>
-            </section>
+            </SectionCard>
           </div>
         </>
       ) : null}

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Pill, RefreshCw, RotateCcw } from "lucide-react";
+import { PageHeader, SectionCard, StatusPill } from "@/components/ui";
 
 type PrescriptionData = {
   prescriptions: Array<{
@@ -27,6 +28,14 @@ type PrescriptionData = {
     administrations: Array<{ id: string; status: string; scheduledAt?: string | null; administeredAt?: string | null; notes?: string | null }>;
     refillRequest?: { status: string } | null;
   }>;
+};
+
+const PRESCRIPTION_TONES: Record<string, "success" | "warning" | "info" | "destructive" | "neutral"> = {
+  active: "info",
+  completed: "success",
+  discontinued: "neutral",
+  expired: "warning",
+  pending: "warning",
 };
 
 export default function PatientPrescriptionsPage() {
@@ -68,29 +77,29 @@ export default function PatientPrescriptionsPage() {
   }, [data?.prescriptions, tab]);
 
   if (loading || !data) {
-    return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading prescriptions...</div>;
+    return <div className="flex min-h-64 items-center justify-center rounded-2xl border border-border bg-card text-sm text-muted-foreground">Loading prescriptions...</div>;
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-border bg-card p-6 shadow-sm">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">Prescriptions</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Medication plan and refill tracking</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Doctor prescriptions, nurse administrations, and pharmacy updates flow through here.</p>
-        </div>
-        <button onClick={() => loadData()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
-          <RefreshCw className={`mr-2 inline h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Prescriptions"
+        title="Medication plan and refill tracking"
+        subtitle="Doctor prescriptions, nurse administrations, and pharmacy updates flow through here."
+        actions={
+          <button onClick={() => loadData()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        }
+      />
 
-      <div className="flex gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm">
+      <div className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-sm">
         {(["active", "history"] as const).map((value) => (
           <button
             key={value}
             onClick={() => setTab(value)}
-            className={`rounded-xl px-4 py-2 text-sm font-medium ${tab === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${tab === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
           >
             {value === "active" ? "Active" : "History"}
           </button>
@@ -99,11 +108,11 @@ export default function PatientPrescriptionsPage() {
 
       <div className="space-y-4">
         {prescriptions.map((prescription) => (
-          <div key={prescription.id} className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+          <SectionCard key={prescription.id} contentClassName="p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <div className="flex items-center gap-3">
-                  <div className="rounded-2xl bg-primary/10 p-3 text-primary">
+                  <div className="rounded-lg bg-primary-soft p-3 text-primary-soft-foreground">
                     <Pill className="h-5 w-5" />
                   </div>
                   <div>
@@ -119,39 +128,39 @@ export default function PatientPrescriptionsPage() {
                 </div>
               </div>
               <div className="flex flex-col items-end gap-2">
-                <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium capitalize text-primary">{prescription.status}</span>
+                <StatusPill tone={PRESCRIPTION_TONES[prescription.status] || "neutral"} withDot className="capitalize">{prescription.status}</StatusPill>
                 <button
                   onClick={() => requestRefill(prescription.id)}
                   disabled={prescription.refillRequest?.status === "pending" || prescription.refillsRemaining <= 0}
-                  className="rounded-xl border border-border px-3 py-2 text-xs font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <RotateCcw className="mr-2 inline h-4 w-4" />
+                  <RotateCcw className="h-4 w-4" />
                   {prescription.refillRequest?.status === "pending" ? "Refill pending" : "Request refill"}
                 </button>
               </div>
             </div>
             <div className="mt-4 grid gap-4 xl:grid-cols-2">
-              <div className="rounded-2xl border border-border bg-background p-4">
+              <div className="rounded-xl border border-border bg-background p-4">
                 <p className="font-medium text-foreground">Medication items</p>
                 <div className="mt-3 space-y-2 text-sm text-muted-foreground">
                   {(prescription.items.length
                     ? prescription.items
                     : [{ id: prescription.id, name: prescription.medication, strength: prescription.strength, dosage: prescription.dosage, frequency: prescription.frequency }]
                   ).map((item) => (
-                    <div key={item.id} className="rounded-xl border border-border px-3 py-2">
+                    <div key={item.id} className="rounded-lg border border-border px-3 py-2">
                       {[item.name, item.strength, item.dosage, item.frequency].filter(Boolean).join(" | ")}
                     </div>
                   ))}
                 </div>
               </div>
-              <div className="rounded-2xl border border-border bg-background p-4">
+              <div className="rounded-xl border border-border bg-background p-4">
                 <p className="font-medium text-foreground">Administration updates</p>
                 <div className="mt-3 space-y-2 text-sm text-muted-foreground">
                   {prescription.administrations.length === 0 ? (
                     <p>No nursing administration updates logged yet.</p>
                   ) : (
                     prescription.administrations.map((entry) => (
-                      <div key={entry.id} className="rounded-xl border border-border px-3 py-2">
+                      <div key={entry.id} className="rounded-lg border border-border px-3 py-2">
                         <p className="font-medium capitalize text-foreground">{entry.status}</p>
                         <p>{entry.administeredAt ? new Date(entry.administeredAt).toLocaleString() : entry.scheduledAt ? `Scheduled ${new Date(entry.scheduledAt).toLocaleString()}` : "Timing unavailable"}</p>
                       </div>
@@ -160,9 +169,9 @@ export default function PatientPrescriptionsPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </SectionCard>
         ))}
-        {prescriptions.length === 0 ? <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">No prescriptions in this view.</div> : null}
+        {prescriptions.length === 0 ? <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">No prescriptions in this view.</div> : null}
       </div>
     </div>
   );

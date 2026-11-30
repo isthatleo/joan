@@ -180,7 +180,7 @@ export default function ContactPage() {
                         value={form.lastName}
                         onChange={(event) => update("lastName", event.target.value)}
                         className={INPUT_CLASS}
-                        placeholder="Doe"
+                        placeholder="Last name"
                       />
                     </label>
                     <label className="block text-[12px] font-semibold text-slate-700 dark:text-slate-200">
@@ -251,9 +251,9 @@ export default function ContactPage() {
                         }
                         className={INPUT_CLASS}
                       >
-                        <option value="low">Low — general question</option>
-                        <option value="normal">Normal — needs a response</option>
-                        <option value="high">High — blocking work or security concern</option>
+                        <option value="low">Low â€” general question</option>
+                        <option value="normal">Normal â€” needs a response</option>
+                        <option value="high">High â€” blocking work or security concern</option>
                       </select>
                     </label>
                     <label className="block text-[12px] font-semibold text-slate-700 dark:text-slate-200 sm:col-span-2">
@@ -364,10 +364,10 @@ export default function ContactPage() {
               <FileText className="h-5 w-5 text-orange-600" />
               <p className="mt-3 text-[13px] font-semibold">Helpful details to include</p>
               <ul className="mt-3 space-y-2 text-[12px] leading-5 text-slate-600 dark:text-slate-400">
-                <li>• The page, module, or workflow involved</li>
-                <li>• What you expected and what happened</li>
-                <li>• Steps to reproduce a problem</li>
-                <li>• Your organization and role</li>
+                <li>â€¢ The page, module, or workflow involved</li>
+                <li>â€¢ What you expected and what happened</li>
+                <li>â€¢ Steps to reproduce a problem</li>
+                <li>â€¢ Your organization and role</li>
               </ul>
             </div>
 

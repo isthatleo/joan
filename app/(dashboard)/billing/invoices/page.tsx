@@ -24,37 +24,37 @@ export default function Page() {
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">INV-2026-0421 — J. Doe</p>
+                <p className="text-sm font-medium text-foreground truncate">INV-2026-0421 â€” Patient A</p>
               </div>
-              <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">$2,450 — Paid</span>
+              <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">$2,450 â€” Paid</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-                <p className="text-sm font-medium text-foreground truncate">INV-2026-0422 — M. Chen</p>
+                <p className="text-sm font-medium text-foreground truncate">INV-2026-0422 â€” M. Chen</p>
               </div>
-              <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">$1,890 — Pending</span>
+              <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">$1,890 â€” Pending</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-destructive" />
-                <p className="text-sm font-medium text-foreground truncate">INV-2026-0423 — S. Johnson</p>
+                <p className="text-sm font-medium text-foreground truncate">INV-2026-0423 â€” S. Johnson</p>
               </div>
-              <span className="rounded-md bg-destructive-soft px-2 py-0.5 text-xs font-medium text-destructive-soft-foreground shrink-0 ml-3">$3,200 — Overdue</span>
+              <span className="rounded-md bg-destructive-soft px-2 py-0.5 text-xs font-medium text-destructive-soft-foreground shrink-0 ml-3">$3,200 â€” Overdue</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-                <p className="text-sm font-medium text-foreground truncate">INV-2026-0424 — E. Davis</p>
+                <p className="text-sm font-medium text-foreground truncate">INV-2026-0424 â€” E. Davis</p>
               </div>
-              <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">$1,560 — Pending</span>
+              <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">$1,560 â€” Pending</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">INV-2026-0425 — J. Wilson</p>
+                <p className="text-sm font-medium text-foreground truncate">INV-2026-0425 â€” J. Wilson</p>
               </div>
-              <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">$890 — Paid</span>
+              <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">$890 â€” Paid</span>
             </div>
           </div>
         </SectionCard>

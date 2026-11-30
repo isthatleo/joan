@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader } from "@/components/ui";
+
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Loader2, Mail, RefreshCw } from "lucide-react";
@@ -109,31 +111,25 @@ export default function AccountantEmailActivityPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-6">
-      <header className="flex flex-col gap-4 rounded-2xl border bg-card p-6 md:flex-row md:items-center md:justify-between">
-        <div>
-          <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-orange-600">
-            <Mail className="h-3.5 w-3.5" />
-            Tenant Email Activity
-          </div>
-          <h1 className="text-2xl font-semibold">Outgoing Email Log</h1>
-          <p className="text-sm text-muted-foreground">
-            Track delivery status, inspect templates and tags, and retry failed sends.
-          </p>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Showing {items.length} of {pagination.total} matching email events.
-          </p>
-        </div>
-
-        <button
-          onClick={load}
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-60"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </header>
+    <div className="mx-auto flex max-w-7xl flex-col gap-6 p-6">
+      <PageHeader
+        eyebrow="Tenant Email Activity"
+        title="Outgoing Email Log"
+        subtitle="Track delivery status, inspect templates and tags, and retry failed sends."
+        actions={
+          <button
+            onClick={load}
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-60"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        }
+      />
+      <p className="text-xs text-muted-foreground">
+        Showing {items.length} of {pagination.total} matching email events.
+      </p>
 
       <section className="grid gap-3 rounded-2xl border bg-card p-4 md:grid-cols-4">
         <select

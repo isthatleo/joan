@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { AlertTriangle, Clock3, FilePlus2, FlaskConical, History, Loader2, RefreshCw, Search, ShieldAlert, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { KPICard } from "@/components/KPICard";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
 type LabOrder = {
@@ -43,27 +43,27 @@ type OrdersResponse = {
 const priorities = ["all", "routine", "urgent", "critical"];
 const statuses = ["all", "ordered", "in_progress", "completed", "cancelled"];
 
-function badgeTone(status: string | null) {
+function statusTone(status: string | null): "neutral" | "success" | "warning" | "info" | "destructive" {
   switch (status) {
     case "completed":
-      return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "success";
     case "in_progress":
-      return "bg-blue-500/10 text-blue-700 dark:text-blue-300";
+      return "info";
     case "cancelled":
-      return "bg-rose-500/10 text-rose-700 dark:text-rose-300";
+      return "destructive";
     default:
-      return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
+      return "warning";
   }
 }
 
-function priorityTone(priority: string | null) {
+function priorityTone(priority: string | null): "neutral" | "warning" | "destructive" {
   switch (priority) {
     case "critical":
-      return "bg-rose-500/10 text-rose-700 dark:text-rose-300";
+      return "destructive";
     case "urgent":
-      return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
+      return "warning";
     default:
-      return "bg-muted text-muted-foreground";
+      return "neutral";
   }
 }
 
@@ -128,48 +128,47 @@ export default function LabOrdersPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Lab Orders</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Create, monitor, and manage doctor-initiated lab work using live order data.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => ordersQuery.refetch()}
-            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground"
-          >
-            <RefreshCw className={`h-4 w-4 ${ordersQuery.isRefetching ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-          <Link
-            href={tenantPath("/doctor/lab-orders/new")}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          >
-            <FilePlus2 className="h-4 w-4" />
-            New Lab Order
-          </Link>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / LABORATORY"
+        title="Lab Orders"
+        subtitle="Create, monitor, and manage doctor-initiated lab work using live order data."
+        className="mb-0"
+        actions={
+          <>
+            <button
+              onClick={() => ordersQuery.refetch()}
+              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/40"
+            >
+              <RefreshCw className={`h-4 w-4 ${ordersQuery.isRefetching ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+            <Link
+              href={tenantPath("/doctor/lab-orders/new")}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            >
+              <FilePlus2 className="h-4 w-4" />
+              New Lab Order
+            </Link>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <KPICard title="Total Orders" value={stats?.total ?? 0} subtitle="Doctor scoped" tone="info" icon={FlaskConical} />
-        <KPICard title="Pending" value={stats?.pending ?? 0} subtitle="Awaiting lab pickup" tone="warning" icon={Clock3} />
-        <KPICard title="In Progress" value={stats?.inProgress ?? 0} subtitle="Lab processing" tone="primary" icon={RefreshCw} />
-        <KPICard title="Completed" value={stats?.completed ?? 0} subtitle="Results available" tone="success" icon={FlaskConical} />
-        <KPICard title="Critical Priority" value={stats?.critical ?? 0} subtitle="Escalated orders" tone="danger" icon={AlertTriangle} />
+        <StatCard title="Total Orders" value={stats?.total ?? 0} subtitle="Doctor scoped" tone="info" icon={FlaskConical} />
+        <StatCard title="Pending" value={stats?.pending ?? 0} subtitle="Awaiting lab pickup" tone="warning" icon={Clock3} />
+        <StatCard title="In Progress" value={stats?.inProgress ?? 0} subtitle="Lab processing" tone="primary" icon={RefreshCw} />
+        <StatCard title="Completed" value={stats?.completed ?? 0} subtitle="Results available" tone="success" icon={FlaskConical} />
+        <StatCard title="Critical Priority" value={stats?.critical ?? 0} subtitle="Escalated orders" tone="destructive" icon={AlertTriangle} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm xl:col-span-2">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">Order Intelligence</p>
-          <h2 className="mt-2 text-xl font-semibold text-foreground">Lab workload and escalation summary</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Watch pending demand, critical requests, and due-soon tests before escalating or reordering.
-          </p>
-          <div className="mt-5 grid gap-3 md:grid-cols-3">
+        <SectionCard
+          title="Order Intelligence"
+          description="Watch pending demand, critical requests, and due-soon tests before escalating or reordering."
+          className="xl:col-span-2"
+        >
+          <div className="grid gap-3 md:grid-cols-3">
             <div className="rounded-xl border border-border bg-background/70 p-4">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Due Soon</p>
               <p className="mt-2 text-2xl font-semibold text-foreground">{dueSoon}</p>
@@ -187,15 +186,14 @@ export default function LabOrdersPage() {
               </p>
             </div>
           </div>
-        </div>
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">Order Rules</h2>
-          <div className="mt-4 space-y-3 text-sm text-muted-foreground">
+        </SectionCard>
+        <SectionCard title="Order Rules">
+          <div className="space-y-3 text-sm text-muted-foreground">
             <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Cancel only when a specimen has not moved into processing.</p>
             <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Use `View Results` for any order already completed by the lab.</p>
             <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Critical orders should be monitored for due time and patient follow-up immediately.</p>
           </div>
-        </div>
+        </SectionCard>
       </div>
 
       {ordersQuery.isError && (
@@ -204,13 +202,12 @@ export default function LabOrdersPage() {
         </div>
       )}
 
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground">Order Worklist</h2>
-            <p className="text-sm text-muted-foreground">Filter by patient, status, priority, or test code.</p>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
+      <SectionCard
+        title="Order Worklist"
+        description="Filter by patient, status, priority, or test code."
+        contentClassName="space-y-4"
+      >
+        <div className="flex flex-col gap-2 sm:flex-row">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -243,19 +240,18 @@ export default function LabOrdersPage() {
               ))}
             </select>
           </div>
-        </div>
 
         <div className="overflow-hidden rounded-xl border border-border">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-border text-sm">
               <thead className="bg-muted/40 text-left text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Patient</th>
-                  <th className="px-4 py-3 font-medium">Test</th>
-                  <th className="px-4 py-3 font-medium">Priority</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Ordered</th>
-                  <th className="px-4 py-3 font-medium">Actions</th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Patient</th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Test</th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Priority</th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Status</th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Ordered</th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border bg-card">
@@ -290,14 +286,14 @@ export default function LabOrdersPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${priorityTone(order.priority)}`}>
+                        <StatusPill tone={priorityTone(order.priority)} withDot className="capitalize">
                           {order.priority || "routine"}
-                        </span>
+                        </StatusPill>
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${badgeTone(order.status)}`}>
+                        <StatusPill tone={statusTone(order.status)} withDot className="capitalize">
                           {(order.status || "ordered").replace("_", " ")}
-                        </span>
+                        </StatusPill>
                       </td>
                       <td className="px-4 py-3 text-foreground">
                         <div>
@@ -337,10 +333,10 @@ export default function LabOrdersPage() {
                             </button>
                           )}
                           {order.priority === "critical" && (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-300">
+                            <StatusPill tone="destructive" className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5">
                               <ShieldAlert className="h-3 w-3" />
                               Escalated
-                            </span>
+                            </StatusPill>
                           )}
                         </div>
                       </td>
@@ -351,7 +347,7 @@ export default function LabOrdersPage() {
             </table>
           </div>
         </div>
-      </section>
+      </SectionCard>
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { withTenantPrefix } from "@/lib/tenant-routing";
 import { ArrowLeft, Download, FileText, Loader2 } from "lucide-react";
+import { PageHeader, SectionCard, StatusPill } from "@/components/ui";
+import { DashboardDefinitionList } from "@/components/zyraos-dashboard";
 
 function parseResultData(raw: any, fileUrl?: string | null) {
   const payload = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
@@ -17,6 +19,14 @@ function parseResultData(raw: any, fileUrl?: string | null) {
     values,
     fileUrl: fileUrl || null,
   };
+}
+
+function statusTone(status?: string) {
+  const value = String(status || "").toLowerCase();
+  if (value === "approved" || value === "accepted" || value === "reviewed") return "success" as const;
+  if (value === "pending_review") return "info" as const;
+  if (value === "pending") return "warning" as const;
+  return "neutral" as const;
 }
 
 export default function LabResultDetailPage() {
@@ -39,30 +49,49 @@ export default function LabResultDetailPage() {
   }, [id]);
 
   if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
-  if (!result) return <div className="space-y-4"><Link href={path("/lab/lab-results")} className="inline-flex items-center gap-2 text-sm text-primary hover:underline"><ArrowLeft className="h-4 w-4" />Back to results</Link><p className="text-sm text-muted-foreground">Result not found.</p></div>;
+  if (!result) return (
+    <div className="flex flex-col gap-6">
+      <Link href={path("/lab/lab-results")} className="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-primary"><ArrowLeft className="h-4 w-4" />Back to results</Link>
+      <PageHeader eyebrow="Laboratory Results" title="Result not found" subtitle="The requested result is not available in this workspace." className="mb-0" />
+    </div>
+  );
 
   const entries: Array<[string, unknown]> = Array.isArray(result.parsed.values)
     ? result.parsed.values.map((value: any, index: number) => [value?.name || `Value ${index + 1}`, value?.value || "-"])
     : Object.entries(result.parsed.values || {}) as Array<[string, unknown]>;
 
   return (
-    <div className="space-y-6">
-      <Link href={path("/lab/lab-results")} className="inline-flex items-center gap-2 text-sm text-primary hover:underline"><ArrowLeft className="h-4 w-4" />Back to results</Link>
-      <div className="rounded-2xl border border-border bg-card p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Result detail</p>
-            <h1 className="mt-1 text-3xl font-bold text-foreground">{result.parsed.summary || "Lab Result"}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Created {new Date(result.createdAt).toLocaleString()}</p>
-          </div>
-          {result.fileUrl && <a href={result.fileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted"><Download className="h-4 w-4" />Open attachment</a>}
-        </div>
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-xl border border-border bg-background p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Status</p><p className="mt-2 font-medium text-foreground">{result.parsed.status || "pending_review"}</p><p className="mt-4 text-xs uppercase tracking-[0.2em] text-muted-foreground">Flag</p><p className="mt-2 font-medium text-foreground">{result.parsed.flag || "normal"}</p></div>
-          <div className="rounded-xl border border-border bg-background p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Notes</p><p className="mt-2 text-sm text-muted-foreground">{result.parsed.notes || "No notes captured."}</p></div>
-        </div>
-        <div className="mt-6 rounded-xl border border-border bg-background p-4"><div className="mb-3 flex items-center gap-2 font-medium text-foreground"><FileText className="h-4 w-4 text-primary" />Findings</div>{entries.length === 0 ? <p className="text-sm text-muted-foreground">No structured values saved.</p> : <div className="space-y-2">{entries.map(([key, value]: [string, unknown]) => <div key={key} className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm"><span className="font-medium text-foreground">{key}</span><span className="text-muted-foreground">{String(value)}</span></div>)}</div>}</div>
+    <div className="flex flex-col gap-6">
+      <Link href={path("/lab/lab-results")} className="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-primary"><ArrowLeft className="h-4 w-4" />Back to results</Link>
+      <PageHeader
+        eyebrow="Result Detail"
+        title={result.parsed.summary || "Lab Result"}
+        subtitle={`Created ${new Date(result.createdAt).toLocaleString()}`}
+        className="mb-0"
+        actions={result.fileUrl ? (
+          <a href={result.fileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2 text-sm font-medium text-foreground transition hover:bg-muted"><Download className="h-4 w-4" />Open attachment</a>
+        ) : undefined}
+      />
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <SectionCard title="Review Status" description="Current result state and review flag." leadIcon={<FileText className="h-4 w-4" />}>
+          <DashboardDefinitionList items={[
+            { label: "Status", value: <StatusPill tone={statusTone(result.parsed.status)} withDot>{String(result.parsed.status || "pending_review").replace(/_/g, " ")}</StatusPill> },
+            { label: "Flag", value: <StatusPill tone={result.parsed.flag === "normal" ? "success" : "warning"} withDot>{result.parsed.flag || "normal"}</StatusPill> },
+          ]} />
+        </SectionCard>
+        <SectionCard title="Notes" description="Captured context for this result.">
+          <p className="text-sm text-muted-foreground">{result.parsed.notes || "No notes captured."}</p>
+        </SectionCard>
       </div>
+
+      <SectionCard title="Findings" description="Structured values saved with this result." leadIcon={<FileText className="h-4 w-4" />}>
+        {entries.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No structured values saved.</p>
+        ) : (
+          <DashboardDefinitionList items={entries.map(([key, value]) => ({ label: key, value: String(value), mono: true }))} />
+        )}
+      </SectionCard>
     </div>
   );
 }

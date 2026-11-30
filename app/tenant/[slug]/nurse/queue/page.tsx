@@ -1,12 +1,18 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, Mail, Phone, RefreshCw, SkipForward, UserRound, XCircle } from "lucide-react"; // Added SkipForward and XCircle
-import { Badge, Button, PageHeader, SectionCard, Skeleton } from "@/components/ui";
+import { Button, PageHeader, SectionCard, Skeleton, StatCard, StatusPill } from "@/components/ui";
 import { useTenantPath } from "@/hooks/useTenantPath"; // Import useTenantPath
+
+function priorityTone(priority?: string | null): "neutral" | "warning" | "destructive" {
+  if (priority === "critical" || priority === "urgent") return "destructive";
+  if (priority === "high") return "warning";
+  return "neutral";
+}
 
 export default function NurseQueuePage() {
   const params = useParams();
@@ -48,10 +54,12 @@ export default function NurseQueuePage() {
   const inProgress = data.filter((item: any) => item.status === "in-progress");
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow="NURSING / PATIENT FLOW"
         title="Nursing Queue"
         subtitle="Prepare patients for care tasks, move the ward queue forward, and close completed steps."
+        className="mb-0"
         actions={
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => queueQuery.refetch()} disabled={queueQuery.isFetching}>
@@ -69,19 +77,19 @@ export default function NurseQueuePage() {
         }
       />
 
-      {queueQuery.isError && ( // Display API errors
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+      {queueQuery.isError && (
+        <SectionCard className="border-destructive/20 bg-destructive/5 text-sm text-destructive">
           {(queueQuery.error as Error).message}
-        </div>
+        </SectionCard>
       )}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {queueQuery.isLoading ? Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-28 w-full" />) : (
           <>
-            <Tile title="Waiting" value={stats?.waiting ?? 0} hint="Patients waiting for nursing action." />
-            <Tile title="In Progress" value={stats?.inProgress ?? 0} hint="Currently being handled by a nurse." />
-            <Tile title="Completed Today" value={stats?.completed ?? 0} hint="Queue items already closed out." />
-            <Tile title="Urgent or High" value={stats?.urgent ?? 0} hint="Priorities to pull forward before standard cases." />
+            <StatCard title="Waiting" value={stats?.waiting ?? 0} subtitle="Patients waiting for nursing action." tone="warning" />
+            <StatCard title="In Progress" value={stats?.inProgress ?? 0} subtitle="Currently being handled by a nurse." tone="info" />
+            <StatCard title="Completed Today" value={stats?.completed ?? 0} subtitle="Queue items already closed out." tone="success" />
+            <StatCard title="Urgent or High" value={stats?.urgent ?? 0} subtitle="Priorities to pull forward." tone="destructive" />
           </>
         )}
       </div>
@@ -95,9 +103,9 @@ export default function NurseQueuePage() {
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline">#{index + 1}</Badge>
+                        <StatusPill tone="neutral">#{index + 1}</StatusPill>
                         <h3 className="text-lg font-semibold text-foreground">{item.patientName}</h3>
-                        <Badge variant={item.priority === "urgent" ? "destructive" : "outline"}>{item.priority || "normal"}</Badge>
+                        <StatusPill tone={priorityTone(item.priority)} withDot className="capitalize">{item.priority || "normal"}</StatusPill>
                       </div>
                       <p className="mt-1 text-sm text-muted-foreground">Room {item.room || "-"} | Queue {item.queueNumber || item.position || "-"}</p>
                     </div>
@@ -130,7 +138,7 @@ export default function NurseQueuePage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-lg font-semibold text-foreground">{item.patientName}</h3>
-                        <Badge variant="secondary">in progress</Badge>
+                        <StatusPill tone="info" withDot className="capitalize">in progress</StatusPill>
                       </div>
                       <p className="mt-1 text-sm text-muted-foreground">Room {item.room || "-"} | Priority {item.priority || "normal"}</p>
                     </div>
@@ -158,8 +166,4 @@ export default function NurseQueuePage() {
       </div>
     </div>
   );
-}
-
-function Tile({ title, value, hint }: { title: string; value: number; hint: string }) {
-  return <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">{title}</p><p className="mt-2 text-3xl font-semibold text-foreground">{value}</p><p className="mt-2 text-xs text-muted-foreground">{hint}</p></div>;
 }

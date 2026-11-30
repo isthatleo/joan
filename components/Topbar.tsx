@@ -30,18 +30,29 @@ let cachedNotificationSoundSettings: { sound: string; volume: number; customData
 
 /**
  * Auto-derive breadcrumbs from the current pathname when none are passed.
- * "/admin/schools" → [Admin, Schools]
+ * "/admin/departments" → [Admin, Departments]
  * "/" → [Dashboard]
+ *
+ * Dynamic record identifiers are deliberately rendered as "Details" so
+ * patient or workspace identifiers never leak into the global chrome.
  */
 function deriveBreadcrumbs(pathname: string): BreadcrumbItem[] {
   if (pathname === "/" || pathname === "") return [{ label: "Dashboard" }];
   const parts = pathname.split("/").filter(Boolean);
   return parts.map((seg, i) => {
     const href = "/" + parts.slice(0, i + 1).join("/");
-    const label = seg
-      .split("-")
-      .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
-      .join(" ");
+    const looksLikeRecordId =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(seg) ||
+      /^[0-9a-f]{20,32}$/i.test(seg) ||
+      /^\d{6,}$/.test(seg);
+    const label = looksLikeRecordId
+      ? "Details"
+      : seg === "tenant"
+        ? "Workspace"
+        : seg
+            .split("-")
+            .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
+            .join(" ");
     return i === parts.length - 1 ? { label } : { label, href };
   });
 }
@@ -260,9 +271,10 @@ export function Topbar({ breadcrumbs, onMobileMenuClick }: TopbarProps) {
 
   return (
     <header className={cn(
-      "sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80",
+      "relative sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80",
       onMobileMenuClick ? "gap-2 px-3 sm:px-4 lg:px-6" : "gap-4 px-6"
     )}>
+      <span className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-primary via-primary/40 to-transparent" />
       {/* Breadcrumbs */}
       <div className="flex min-w-0 items-center gap-2">
         {onMobileMenuClick ? (

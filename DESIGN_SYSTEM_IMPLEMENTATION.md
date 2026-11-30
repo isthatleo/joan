@@ -33,7 +33,7 @@
 ┌─────────────────────────────────────────────┐
 │  Notifications  |  Settings  |  Logout      │ ← DashboardHeader
 ├──────────┬──────────────────────────────────┤
-│          │  Admin → Schools → School Name   │
+│          │  Admin → Departments →Department│
 │ Sidebar  │                                  │
 │          │  [Title]           [Buttons]     │
 │ Fixed    ├──────────────────────────────────┤

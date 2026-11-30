@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { ArrowLeft, CheckCircle2, Download, FlaskConical, Loader2, Repeat2 } from "lucide-react";
 import { toast } from "sonner";
-import { Topbar } from "@/components/Topbar";
+import { PageHeader, SectionCard, StatusPill } from "@/components/ui";
 
 type ResultDetail = {
   id: string;
@@ -40,19 +40,23 @@ type ResultDetail = {
 const categories = ["General", "Hematology", "Chemistry", "Microbiology", "Imaging"];
 const priorities = ["routine", "urgent", "critical"];
 
-function flagTone(flag: string) {
+function flagTone(flag: string): "destructive" | "warning" | "info" | "neutral" | "success" {
   switch (flag) {
     case "critical":
-      return "bg-rose-500/10 text-rose-700 dark:text-rose-300";
+      return "destructive";
     case "high":
-      return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
+      return "warning";
     case "low":
-      return "bg-blue-500/10 text-blue-700 dark:text-blue-300";
+      return "info";
     case "abnormal":
-      return "bg-yellow-500/10 text-yellow-700 dark:text-yellow-300";
+      return "neutral";
     default:
-      return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "success";
   }
+}
+
+function resultStatusTone(status: string): "success" | "neutral" {
+  return status === "accepted" ? "success" : "neutral";
 }
 
 export default function LabResultDetailPage() {
@@ -146,64 +150,68 @@ export default function LabResultDetailPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <Topbar breadcrumbs={[{ label: "Dashboard", href: "/doctor" }, { label: "Lab Results", href: "/lab-results" }, { label: "Details" }]} />
-
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          onClick={() => router.push("/lab-results")}
-          className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back
-        </button>
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Lab Result Details</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Review the result, accept it, or request a follow-up test.</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / LABORATORY"
+        title="Lab Result Details"
+        subtitle="Review the result, accept it, or request a follow-up test."
+        className="mb-0"
+        actions={
+          <button
+            onClick={() => router.push("/lab-results")}
+            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </button>
+        }
+      />
 
       {resultQuery.isLoading ? (
-        <div className="rounded-2xl border border-border bg-card px-6 py-16 text-center text-muted-foreground">
+        <div className="rounded-2xl border border-border bg-card px-6 py-16 text-center text-muted-foreground shadow-sm">
           <Loader2 className="mx-auto h-6 w-6 animate-spin" />
         </div>
       ) : resultQuery.isError ? (
-        <div className="rounded-2xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive-soft px-4 py-3 text-sm text-destructive-soft-foreground">
           {(resultQuery.error as Error).message}
         </div>
       ) : result ? (
-        <>
-          <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-            <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-xl font-semibold text-foreground">{result.testName}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">{result.testCode} · {result.category || "General"}</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${flagTone(result.flag)}`}>{result.flag}</span>
-                  <span className="inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium capitalize text-foreground">{result.status.replace("_", " ")}</span>
-                </div>
+        <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
+          <SectionCard
+            title={result.testName || "Result Review"}
+            description={`${result.testCode || "No code"} · ${result.category || "General"}`}
+            actions={
+              <div className="flex flex-wrap gap-2">
+                <StatusPill tone={flagTone(result.flag)} className="capitalize">
+                  {result.flag}
+                </StatusPill>
+                <StatusPill tone={resultStatusTone(result.status)} className="capitalize">
+                  {result.status.replace("_", " ")}
+                </StatusPill>
               </div>
-
+            }
+          >
+            <div className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Patient</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Patient</p>
                   <p className="mt-1 font-medium text-foreground">{result.patientName}</p>
                   <p className="text-sm text-muted-foreground">{result.globalPatientId || "No patient number"}</p>
                   <p className="text-sm text-muted-foreground">{result.patientPhone || result.patientEmail || "No contact on file"}</p>
                 </div>
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Timeline</p>
-                  <p className="mt-1 text-foreground">Ordered: {result.orderedAt ? format(new Date(result.orderedAt), "MMM dd, yyyy h:mm a") : "-"}</p>
-                  <p className="text-sm text-muted-foreground">Published: {result.performedAt ? format(new Date(result.performedAt), "MMM dd, yyyy h:mm a") : "-"}</p>
-                  <p className="text-sm text-muted-foreground">Accepted: {result.acceptedAt ? format(new Date(result.acceptedAt), "MMM dd, yyyy h:mm a") : "Not yet accepted"}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Timeline</p>
+                  <div className="mt-1 space-y-1 text-foreground tabular-nums">
+                    <p>Ordered: {result.orderedAt ? format(new Date(result.orderedAt), "MMM dd, yyyy h:mm a") : "-"}</p>
+                    <p className="text-sm text-muted-foreground">Published: {result.performedAt ? format(new Date(result.performedAt), "MMM dd, yyyy h:mm a") : "-"}</p>
+                    <p className="text-sm text-muted-foreground">Accepted: {result.acceptedAt ? format(new Date(result.acceptedAt), "MMM dd, yyyy h:mm a") : "Not yet accepted"}</p>
+                  </div>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-border">
+              <div className="overflow-hidden rounded-xl border border-border">
                 <table className="min-w-full divide-y divide-border text-sm">
-                  <thead className="bg-muted/40 text-left text-muted-foreground">
+                  <thead className="bg-muted/40 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3 font-medium">Parameter</th>
                       <th className="px-4 py-3 font-medium">Value</th>
@@ -215,10 +223,12 @@ export default function LabResultDetailPage() {
                     {result.values.map((value, index) => (
                       <tr key={`${value.name}-${index}`}>
                         <td className="px-4 py-3 font-medium text-foreground">{value.name}</td>
-                        <td className="px-4 py-3 text-foreground">{value.value} {value.unit || ""}</td>
+                        <td className="px-4 py-3 text-foreground tabular-nums">{value.value} {value.unit || ""}</td>
                         <td className="px-4 py-3 text-muted-foreground">{value.referenceRange || "-"}</td>
                         <td className="px-4 py-3">
-                          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${flagTone(value.flag)}`}>{value.flag}</span>
+                          <StatusPill tone={flagTone(value.flag)} className="capitalize">
+                            {value.flag}
+                          </StatusPill>
                         </td>
                       </tr>
                     ))}
@@ -228,20 +238,17 @@ export default function LabResultDetailPage() {
 
               {result.notes && (
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Clinical Notes</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Clinical Notes</p>
                   <div className="mt-2 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground">
                     {result.notes}
                   </div>
                 </div>
               )}
-            </section>
+            </div>
+          </SectionCard>
 
-            <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-              <div>
-                <h2 className="text-lg font-semibold text-foreground">Actions</h2>
-                <p className="text-sm text-muted-foreground">Close this review loop or request further work.</p>
-              </div>
-
+          <SectionCard title="Actions" description="Close this review loop or request further work.">
+            <div className="space-y-4">
               <div className="space-y-3 rounded-xl border border-border bg-background/70 p-4">
                 <p className="text-sm font-medium text-foreground">Doctor review status</p>
                 <p className="text-sm text-muted-foreground">
@@ -266,7 +273,7 @@ export default function LabResultDetailPage() {
                   href={result.fileUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
                 >
                   <Download className="h-4 w-4" />
                   Open PDF / Attachment
@@ -353,9 +360,9 @@ export default function LabResultDetailPage() {
                   </p>
                 )}
               </form>
-            </section>
-          </div>
-        </>
+            </div>
+          </SectionCard>
+        </div>
       ) : null}
     </div>
   );

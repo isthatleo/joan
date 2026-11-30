@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, CheckCircle, Clock, Plus, Search, TimerReset, XCircle } from "lucide-react";
-import { KPICard } from "@/components/KPICard";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 import { toast } from "sonner";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
@@ -16,6 +16,20 @@ function formatDateTime(value?: string | Date | null) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function statusTone(status?: string | null): "neutral" | "success" | "warning" | "info" | "destructive" {
+  switch (status) {
+    case "scheduled":
+    case "waiting":
+      return "info";
+    case "completed":
+      return "success";
+    case "cancelled":
+      return "destructive";
+    default:
+      return "neutral";
+  }
 }
 
 export default function AppointmentsPage() {
@@ -76,43 +90,38 @@ export default function AppointmentsPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Appointments</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Review and schedule your real appointment calendar.
-          </p>
-        </div>
-        <Link
-          href={tenantPath("/doctor/appointments/new")}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-        >
-          <Plus className="h-4 w-4" />
-          New Appointment
-        </Link>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="WORKSPACE / SCHEDULING"
+        title="Appointments"
+        subtitle="Review and schedule your real appointment calendar."
+        className="mb-0"
+        actions={
+          <Link
+            href={tenantPath("/doctor/appointments/new")}
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          >
+            <Plus className="h-4 w-4" />
+            New Appointment
+          </Link>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <KPICard title="Loaded Appointments" value={metrics.total} tone="info" icon={CalendarDays} />
-        <KPICard title="Scheduled" value={metrics.scheduled} tone="primary" icon={Clock} />
-        <KPICard title="Completed" value={metrics.completed} tone="success" icon={CheckCircle} />
-        <KPICard title="Cancelled" value={metrics.cancelled} tone="destructive" icon={XCircle} />
+        <StatCard title="Loaded Appointments" value={metrics.total} tone="info" icon={CalendarDays} />
+        <StatCard title="Scheduled" value={metrics.scheduled} tone="primary" icon={Clock} />
+        <StatCard title="Completed" value={metrics.completed} tone="success" icon={CheckCircle} />
+        <StatCard title="Cancelled" value={metrics.cancelled} tone="destructive" icon={XCircle} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm xl:col-span-2">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">Schedule Summary</p>
-              <h2 className="mt-2 text-xl font-semibold text-foreground">Today&apos;s appointment operating picture</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Review appointment completion, pending consults, and cancellation volume before taking action.
-              </p>
-            </div>
-            <TimerReset className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <div className="mt-5 grid gap-3 md:grid-cols-3">
+        <SectionCard
+          title="Schedule Summary"
+          description="Review appointment completion, pending consults, and cancellation volume before taking action."
+          leadIcon={<TimerReset className="h-4 w-4" />}
+          className="xl:col-span-2"
+        >
+          <div className="grid gap-3 md:grid-cols-3">
             <div className="rounded-xl border border-border bg-background/70 p-4">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Upcoming</p>
               <p className="mt-2 text-2xl font-semibold text-foreground">{upcomingCount}</p>
@@ -130,18 +139,17 @@ export default function AppointmentsPage() {
               </p>
             </div>
           </div>
-        </div>
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">Action Rules</h2>
-          <div className="mt-4 space-y-3 text-sm text-muted-foreground">
+        </SectionCard>
+        <SectionCard title="Action Rules">
+          <div className="space-y-3 text-sm text-muted-foreground">
             <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Complete an appointment only after the consult is closed.</p>
             <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Cancelled appointments remain searchable for audit and follow-up.</p>
             <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Use patient links to open the clinical record before changing status.</p>
           </div>
-        </div>
+        </SectionCard>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+      <SectionCard title="Filters" description="Narrow the appointment list by patient, status, and date range.">
         <div className="grid gap-3 md:grid-cols-[1fr_180px_180px]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -166,7 +174,7 @@ export default function AppointmentsPage() {
             <option value="all">All dates</option>
           </select>
         </div>
-      </div>
+      </SectionCard>
 
       {isError && (
         <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -174,19 +182,19 @@ export default function AppointmentsPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div className="border-b border-border px-5 py-4">
-          <h2 className="text-base font-semibold text-foreground">Appointment List</h2>
-          <p className="text-sm text-muted-foreground">{appointments.length} appointment(s)</p>
-        </div>
+      <SectionCard
+        title="Appointment List"
+        description={`${appointments.length} appointment(s)`}
+        flush
+      >
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/40">
               <tr>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Patient</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Scheduled</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Status</th>
-                <th className="px-5 py-3 text-left font-medium text-muted-foreground">Actions</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Patient</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Scheduled</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Status</th>
+                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -213,9 +221,9 @@ export default function AppointmentsPage() {
                     </td>
                     <td className="px-5 py-4 text-foreground">{formatDateTime(appointment.scheduledAt)}</td>
                     <td className="px-5 py-4">
-                      <span className="rounded-full bg-muted px-2.5 py-1 text-xs capitalize text-foreground">
+                      <StatusPill tone={statusTone(appointment.status)} withDot className="capitalize">
                         {appointment.status || "scheduled"}
-                      </span>
+                      </StatusPill>
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex flex-wrap gap-2">
@@ -248,7 +256,7 @@ export default function AppointmentsPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }

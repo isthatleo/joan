@@ -6,7 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Clock3, FileText, Pill, Printer, RefreshCw, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { KPICard } from "@/components/KPICard";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
+import { DashboardDefinitionList } from "@/components/zyraos-dashboard";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
 function formatDate(value?: string | Date | null) {
@@ -19,18 +20,19 @@ function formatDate(value?: string | Date | null) {
   });
 }
 
-function statusClasses(status?: string | null) {
+function statusTone(status?: string | null): "neutral" | "success" | "warning" | "info" | "destructive" {
   const normalized = String(status || "active").toLowerCase();
-  if (normalized === "completed") return "bg-success-soft text-success-soft-foreground";
-  if (normalized === "discontinued") return "bg-destructive-soft text-destructive-soft-foreground";
-  if (normalized === "pending") return "bg-warning-soft text-warning-soft-foreground";
-  return "bg-info-soft text-info-soft-foreground";
+  if (normalized === "completed") return "success";
+  if (normalized === "discontinued") return "destructive";
+  if (normalized === "pending") return "warning";
+  if (normalized === "active") return "info";
+  return "neutral";
 }
 
-function stockClasses(status?: string | null) {
-  if (status === "out_of_stock") return "bg-destructive-soft text-destructive-soft-foreground";
-  if (status === "low_stock") return "bg-warning-soft text-warning-soft-foreground";
-  return "bg-success-soft text-success-soft-foreground";
+function stockTone(status?: string | null): "success" | "warning" | "destructive" {
+  if (status === "out_of_stock") return "destructive";
+  if (status === "low_stock") return "warning";
+  return "success";
 }
 
 export default function PrescriptionDetailsPage() {
@@ -143,20 +145,30 @@ export default function PrescriptionDetailsPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <div className="rounded-xl border border-border bg-card px-5 py-8 text-sm text-muted-foreground shadow-sm">
-          Loading prescription details...
-        </div>
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          eyebrow="CLINICAL / MEDICATION ORDERS"
+          title="Prescription Details"
+          subtitle="Loading the medication order..."
+          className="mb-0"
+        />
+        <SectionCard>Loading prescription details...</SectionCard>
       </div>
     );
   }
 
   if (isError || !data) {
     return (
-      <div className="space-y-6">
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-5 py-8 text-sm text-destructive shadow-sm">
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          eyebrow="CLINICAL / MEDICATION ORDERS"
+          title="Prescription Details"
+          subtitle="The order could not be displayed."
+          className="mb-0"
+        />
+        <SectionCard className="border-destructive/20 bg-destructive/5 text-sm text-destructive">
           Failed to load this prescription.
-        </div>
+        </SectionCard>
       </div>
     );
   }
@@ -165,28 +177,22 @@ export default function PrescriptionDetailsPage() {
   const patientHistoryPath = tenantPath(`/doctor/analytics/my-patients/${data.patientId}`);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <Link href={tenantPath("/doctor/prescriptions")} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-foreground hover:bg-muted/40">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / MEDICATION ORDERS"
+        title="Prescription Details"
+        subtitle="Review medication lines, administration progress, and follow-up actions for this order."
+        className="mb-0"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusPill tone={statusTone(data.status)} withDot className="capitalize">{data.status || "active"}</StatusPill>
+            <Link
+              href={tenantPath("/doctor/prescriptions")}
+              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/40"
+            >
               <ArrowLeft className="h-4 w-4" />
+              Back to Prescriptions
             </Link>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-3xl font-semibold text-foreground">{data.medication || "Prescription"}</h1>
-                <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusClasses(data.status)}`}>
-                  {data.status || "active"}
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {data.patientName} · {data.globalPatientId || data.patientId}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
           <Link
             href={patientDetailPath}
             className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
@@ -244,28 +250,28 @@ export default function PrescriptionDetailsPage() {
               {actionMutation.isPending && activeAction === "discontinue" ? "Saving..." : "Discontinue"}
             </button>
           )}
-        </div>
-      </div>
+          </div>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <KPICard title="Medication Count" value={data.items?.length ?? 0} subtitle="Line items" icon={Pill} tone="info" />
-        <KPICard title="Admin Doses" value={data.administrationStats?.administered ?? 0} subtitle={`${data.administrationStats?.pending ?? 0} pending of ${data.administrationStats?.total ?? 0}`} icon={CheckCircle2} tone="success" />
-        <KPICard title="Refills Remaining" value={data.refillsRemaining ?? 0} subtitle="Primary order tracking" icon={RefreshCw} tone="warning" />
-        <KPICard title="Prescribed" value={formatDate(data.prescribedAt)} subtitle={data.prescribedBy || "Doctor"} icon={Clock3} tone="primary" />
+        <StatCard title="Medication Count" value={data.items?.length ?? 0} subtitle="Line items" icon={Pill} tone="info" />
+        <StatCard title="Admin Doses" value={data.administrationStats?.administered ?? 0} subtitle={`${data.administrationStats?.pending ?? 0} pending of ${data.administrationStats?.total ?? 0}`} icon={CheckCircle2} tone="success" />
+        <StatCard title="Refills Remaining" value={data.refillsRemaining ?? 0} subtitle="Primary order tracking" icon={RefreshCw} tone="warning" />
+        <StatCard title="Prescribed" value={formatDate(data.prescribedAt)} subtitle={data.prescribedBy || "Doctor"} icon={Clock3} tone="primary" />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.3fr_0.7fr]">
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">Medication items</h2>
-          <div className="mt-4 overflow-x-auto">
+        <SectionCard title="Medication Items" description="Line-level order detail and live stock position.">
+          <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/40">
                 <tr>
-                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Drug</th>
-                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Regimen</th>
-                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Administration</th>
-                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Refills</th>
-                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Stock</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Drug</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Regimen</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Administration</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Refills</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Stock</th>
                 </tr>
               </thead>
               <tbody>
@@ -303,9 +309,9 @@ export default function PrescriptionDetailsPage() {
                     </td>
                     <td className="px-4 py-4 text-foreground">{item.refills ?? 0}</td>
                     <td className="px-4 py-4">
-                      <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${stockClasses(item.stockInfo?.status)}`}>
+                      <StatusPill tone={stockTone(item.stockInfo?.status)} withDot className="capitalize">
                         {item.stockInfo?.status?.replaceAll("_", " ") || "not tracked"}
-                      </span>
+                      </StatusPill>
                       <p className="mt-2 text-xs text-muted-foreground">
                         {item.stockInfo?.totalQuantity ?? 0} units available
                       </p>
@@ -315,51 +321,36 @@ export default function PrescriptionDetailsPage() {
               </tbody>
             </table>
           </div>
-        </div>
+        </SectionCard>
 
-        <div className="space-y-6">
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-foreground">Patient context</h2>
-            <dl className="mt-4 space-y-3 text-sm">
-              <div>
-                <dt className="text-muted-foreground">Patient</dt>
-                <dd className="font-medium text-foreground">{data.patientName}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Contact</dt>
-                <dd className="text-foreground">{data.patientEmail || data.patientPhone || "No contact details"}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Diagnosis</dt>
-                <dd className="text-foreground">{data.diagnosis || data.indications || "Not specified"}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Preferred pharmacy</dt>
-                <dd className="text-foreground">{data.pharmacy || "Not specified"}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Visit reason</dt>
-                <dd className="text-foreground">{data.visitReason || "Prescription review"}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">History exports</dt>
-                <dd className="pt-2">
-                  <div className="flex flex-wrap gap-2">
-                    <Link href={patientHistoryPath} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground">
-                      Open history
-                    </Link>
-                    <Link href={`${patientHistoryPath}?action=pdf`} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground">
-                      History PDF
-                    </Link>
-                  </div>
-                </dd>
-              </div>
-            </dl>
-          </div>
+        <div className="flex flex-col gap-6">
+          <SectionCard title="Patient Context" description="Linked clinical context for this medication order.">
+            <DashboardDefinitionList
+              items={[
+                { label: "Patient", value: data.patientName },
+                { label: "Contact", value: data.patientEmail || data.patientPhone || "No contact details" },
+                { label: "Diagnosis", value: data.diagnosis || data.indications || "Not specified" },
+                { label: "Preferred pharmacy", value: data.pharmacy || "Not specified" },
+                { label: "Visit reason", value: data.visitReason || "Prescription review" },
+                {
+                  label: "History exports",
+                  value: (
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Link href={patientHistoryPath} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/40">
+                        Open history
+                      </Link>
+                      <Link href={`${patientHistoryPath}?action=pdf`} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/40">
+                        History PDF
+                      </Link>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          </SectionCard>
 
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-foreground">Clinical notes</h2>
-            <div className="mt-4 space-y-3 text-sm text-foreground">
+          <SectionCard title="Clinical Notes" description="Prescribing context and safety review recorded with this order.">
+            <div className="space-y-3 text-sm text-foreground">
               <p>{data.notes || "No additional notes recorded."}</p>
               {Array.isArray(data.interactions) && data.interactions.length > 0 && (
                 <div>
@@ -382,14 +373,13 @@ export default function PrescriptionDetailsPage() {
                 </div>
               )}
             </div>
-          </div>
+          </SectionCard>
 
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-foreground">Change medication order</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Use this when a patient reacts badly or the route/dose must change. Pending nurse administrations are cancelled and rebuilt if needed.
-            </p>
-            <div className="mt-4 space-y-3">
+          <SectionCard
+            title="Change Medication Order"
+            description="Use this when the route or dose must change. Pending nurse administrations are cancelled and rebuilt if needed."
+          >
+            <div className="space-y-3">
               <input
                 value={changeForm.drugName}
                 onChange={(event) => setChangeForm((current) => ({ ...current, drugName: event.target.value }))}
@@ -457,7 +447,7 @@ export default function PrescriptionDetailsPage() {
                 {changeMutation.isPending ? "Saving change..." : "Save Medication Change"}
               </button>
             </div>
-          </div>
+          </SectionCard>
         </div>
       </div>
     </div>

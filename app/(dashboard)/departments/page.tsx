@@ -1,3 +1,6 @@
+import { BedDouble, Building2, CheckCircle2, Users } from "lucide-react";
+import { Button, PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
+
 export default function DepartmentsPage() {
   const departments = [
     { id: 1, name: "Emergency", beds: 20, staffCount: 15, status: "Active" },
@@ -6,47 +9,62 @@ export default function DepartmentsPage() {
     { id: 4, name: "Pediatrics", beds: 25, staffCount: 16, status: "Active" },
   ];
 
+  const totalBeds = departments.reduce((sum, dept) => sum + dept.beds, 0);
+  const totalStaff = departments.reduce((sum, dept) => sum + dept.staffCount, 0);
+  const activeDepartments = departments.filter((dept) => dept.status === "Active").length;
+
   return (
-    <div>
-      <h1 className="text-3xl font-bold mb-6">Department Management</h1>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="OPERATIONS / DEPARTMENTS"
+        title="Department Management"
+        subtitle="Service lines, capacity and staffing across the workspace"
+        className="mb-0"
+        actions={<Button><Building2 className="size-4" /> Add Department</Button>}
+      />
 
-      <div className="mb-6">
-        <button className="bg-blue-600 text-white px-6 py-2 rounded-lg">
-          + Add Department
-        </button>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Departments" value={departments.length} icon={Building2} tone="primary" />
+        <StatCard title="Total Beds" value={totalBeds} icon={BedDouble} tone="info" />
+        <StatCard title="Staff Members" value={totalStaff} icon={Users} tone="primary" />
+        <StatCard title="Active Departments" value={activeDepartments} icon={CheckCircle2} tone="success" />
       </div>
 
-      <div className="bg-white rounded-lg shadow overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-gray-100">
-            <tr>
-              <th className="p-4 text-left">Department</th>
-              <th className="p-4 text-left">Beds</th>
-              <th className="p-4 text-left">Staff</th>
-              <th className="p-4 text-left">Status</th>
-              <th className="p-4 text-left">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {departments.map((dept) => (
-              <tr key={dept.id} className="border-t hover:bg-gray-50">
-                <td className="p-4 font-semibold">{dept.name}</td>
-                <td className="p-4">{dept.beds}</td>
-                <td className="p-4">{dept.staffCount}</td>
-                <td className="p-4">
-                  <span className="bg-green-100 text-green-800 px-3 py-1 rounded text-sm">
-                    {dept.status}
-                  </span>
-                </td>
-                <td className="p-4 space-x-2">
-                  <button className="text-blue-600 hover:underline">Edit</button>
-                  <button className="text-red-600 hover:underline">Delete</button>
-                </td>
+      <SectionCard title="Department Register" description="Configured service lines" flush>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-y border-border bg-muted/40">
+              <tr className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                <th className="px-5 py-3 text-left">Department</th>
+                <th className="px-5 py-3 text-right">Beds</th>
+                <th className="px-5 py-3 text-right">Staff</th>
+                <th className="px-5 py-3 text-left">Status</th>
+                <th className="px-5 py-3 text-right">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {departments.map((dept) => (
+                <tr key={dept.id} className="transition-colors hover:bg-muted/30">
+                  <td className="px-5 py-3 font-medium text-foreground">{dept.name}</td>
+                  <td className="px-5 py-3 text-right tabular-nums text-foreground">{dept.beds}</td>
+                  <td className="px-5 py-3 text-right tabular-nums text-foreground">{dept.staffCount}</td>
+                  <td className="px-5 py-3">
+                    <StatusPill tone={dept.status === "Active" ? "success" : "neutral"} withDot>
+                      {dept.status}
+                    </StatusPill>
+                  </td>
+                  <td className="px-5 py-3 text-right">
+                    <div className="inline-flex items-center gap-3">
+                      <button className="text-sm font-medium text-primary hover:underline">Edit</button>
+                      <button className="text-sm font-medium text-destructive hover:underline">Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </SectionCard>
     </div>
   );
 }

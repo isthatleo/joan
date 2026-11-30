@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { AlertTriangle, BellRing, LayoutGrid, List, Phone, RefreshCw, Volume2, VolumeX } from "lucide-react";
 import { KPICard } from "@/components/KPICard";
 import { useTenantPath } from "@/hooks/useTenantPath";
+import { PageHeader, SectionCard, StatusPill } from "@/components/ui";
 
 type WaitingPatient = {
   id: string;
@@ -35,6 +36,14 @@ type Announcement = {
   type: string;
   timestamp: string;
   active: boolean;
+};
+
+const PATIENT_TONES: Record<string, "success" | "warning" | "info" | "primary" | "destructive" | "neutral"> = {
+  waiting: "warning",
+  called: "info",
+  in_consultation: "primary",
+  completed: "success",
+  cancelled: "destructive",
 };
 
 export default function WaitingRoomPage() {
@@ -143,21 +152,21 @@ export default function WaitingRoomPage() {
   };
 
   const renderPatientCard = (patient: WaitingPatient) => (
-    <div key={patient.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <div key={patient.id} className="rounded-xl border border-border bg-background p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-semibold text-foreground">{patient.patientName}</p>
           <p className="text-xs text-muted-foreground">{patient.queueNumber || `Position ${patient.position}`} - Age {patient.age || "--"}</p>
         </div>
-        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium capitalize text-muted-foreground">{patient.status}</span>
+        <StatusPill tone={PATIENT_TONES[patient.status] || "neutral"} withDot className="capitalize">{patient.status}</StatusPill>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-        <div className="rounded-lg border border-border bg-background/70 px-3 py-2">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">Priority</p>
+        <div className="rounded-lg border border-border bg-card px-3 py-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Priority</p>
           <p className="font-medium capitalize text-foreground">{patient.priority}</p>
         </div>
-        <div className="rounded-lg border border-border bg-background/70 px-3 py-2">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">Wait</p>
+        <div className="rounded-lg border border-border bg-card px-3 py-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Wait</p>
           <p className="font-medium text-foreground">{patient.actualWaitTime}</p>
         </div>
       </div>
@@ -165,12 +174,12 @@ export default function WaitingRoomPage() {
         <button
           onClick={() => callPatient(patient.id)}
           disabled={busyId === patient.id}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
         >
           <Phone className="h-4 w-4" />
           Call Patient
         </button>
-        <Link href={toTenantPath(`/patients/${patient.patientId}`)} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground">
+        <Link href={toTenantPath(`/patients/${patient.patientId}`)} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition hover:bg-muted">
           Profile
         </Link>
       </div>
@@ -179,7 +188,7 @@ export default function WaitingRoomPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
+      <div className="flex min-h-64 items-center justify-center rounded-2xl border border-border bg-card">
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <div className="h-2 w-2 animate-pulse rounded-full bg-primary" />
           Loading waiting room...
@@ -189,53 +198,51 @@ export default function WaitingRoomPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Patient Flow Board</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Waiting Room</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Monitor live waiting patients, broadcast announcements, and keep the front desk and queue board synchronized.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => setSoundEnabled((value) => !value)} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground">
-            {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            {soundEnabled ? "Sound On" : "Sound Off"}
-          </button>
-          <button onClick={() => setDisplayMode((mode) => (mode === "board" ? "list" : "board"))} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground">
-            {displayMode === "board" ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}
-            {displayMode === "board" ? "List View" : "Board View"}
-          </button>
-          <button onClick={fetchWaitingRoomData} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground">
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Patient Flow Board"
+        title="Waiting Room"
+        subtitle="Monitor live waiting patients, broadcast announcements, and keep the front desk and queue board synchronized."
+        actions={
+          <>
+            <button onClick={() => setSoundEnabled((value) => !value)} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted">
+              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              {soundEnabled ? "Sound On" : "Sound Off"}
+            </button>
+            <button onClick={() => setDisplayMode((mode) => (mode === "board" ? "list" : "board"))} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted">
+              {displayMode === "board" ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}
+              {displayMode === "board" ? "List View" : "Board View"}
+            </button>
+            <button onClick={fetchWaitingRoomData} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted">
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
         <KPICard title="Waiting Patients" value={stats?.totalPatients ?? 0} subtitle={stats?.nextPatientCall || "No next patient"} tone="warning" icon={BellRing} />
         <KPICard title="Average Wait" value={stats?.averageWaitTime ?? "0 min"} subtitle="Current active queue" tone="info" icon={Phone} />
         <KPICard title="Longest Wait" value={stats?.longestWait ?? "0 min"} subtitle="Escalate if needed" tone="danger" icon={AlertTriangle} />
         <KPICard title="Rooms Occupied" value={stats?.roomsOccupied ?? 0} subtitle={`${stats?.roomsAvailable ?? 0} available`} tone="primary" icon={LayoutGrid} />
-        <KPICard title="Next Call" value={nextPatient?.queueNumber || "None"} subtitle={nextPatient?.patientName || "No one waiting"} tone="success" icon={BellRing} />
+        <KPICard title="Next Call" value={nextPatient?.queueNumber || "None"} subtitle="Patient queued for call" tone="success" icon={BellRing} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.3fr_0.7fr]">
         <section className="space-y-4">
           {nextPatient ? (
-            <div className="rounded-2xl border border-primary/30 bg-primary/10 p-5 shadow-sm">
+            <div className="rounded-2xl border border-primary/30 bg-primary-soft p-5 shadow-sm">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                  <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Next Patient</p>
-                  <h2 className="mt-1 text-xl font-semibold text-foreground">{nextPatient.patientName}</h2>
-                  <p className="text-sm text-muted-foreground">{nextPatient.queueNumber || `Position ${nextPatient.position}`} - waiting {nextPatient.actualWaitTime}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-soft-foreground">Next Patient</p>
+                  <h2 className="mt-1 text-xl font-semibold text-foreground">{nextPatient.queueNumber || `Position ${nextPatient.position}`}</h2>
+                  <p className="text-sm text-muted-foreground">Waiting {nextPatient.actualWaitTime}</p>
                 </div>
                 <button
                   onClick={() => callPatient(nextPatient.id)}
                   disabled={busyId === nextPatient.id}
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
                 >
                   <Phone className="h-4 w-4" />
                   Call Next
@@ -244,12 +251,12 @@ export default function WaitingRoomPage() {
             </div>
           ) : null}
 
-          {displayMode === "board" ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              {patients.map(renderPatientCard)}
-            </div>
-          ) : (
-            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+          <SectionCard title="Queue Board" description="Live patient queue for this tenant" leadIcon={<LayoutGrid className="h-4 w-4" />}>
+            {displayMode === "board" ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                {patients.map(renderPatientCard)}
+              </div>
+            ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/40">
@@ -269,12 +276,12 @@ export default function WaitingRoomPage() {
                           <p className="text-xs text-muted-foreground">Age {patient.age || "--"} - {patient.priority}</p>
                         </td>
                         <td className="px-5 py-4 text-foreground">{patient.queueNumber || `Position ${patient.position}`}</td>
-                        <td className="px-5 py-4"><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium capitalize text-muted-foreground">{patient.status}</span></td>
+                        <td className="px-5 py-4"><StatusPill tone={PATIENT_TONES[patient.status] || "neutral"} withDot className="capitalize">{patient.status}</StatusPill></td>
                         <td className="px-5 py-4 text-foreground">{patient.actualWaitTime}</td>
                         <td className="px-5 py-4">
                           <div className="flex flex-wrap gap-2">
-                            <button onClick={() => callPatient(patient.id)} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">Call</button>
-                            <Link href={toTenantPath(`/patients/${patient.patientId}`)} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground">Profile</Link>
+                            <button onClick={() => callPatient(patient.id)} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition hover:opacity-90">Call</button>
+                            <Link href={toTenantPath(`/patients/${patient.patientId}`)} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted">Profile</Link>
                           </div>
                         </td>
                       </tr>
@@ -282,14 +289,13 @@ export default function WaitingRoomPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
-          )}
+            )}
+          </SectionCard>
         </section>
 
         <section className="space-y-4">
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <h3 className="text-base font-semibold text-foreground">Broadcast Announcement</h3>
-            <div className="mt-4 space-y-3">
+          <SectionCard title="Broadcast Announcement" description="Send a message to the waiting room display" leadIcon={<BellRing className="h-4 w-4" />}>
+            <div className="space-y-3">
               <textarea
                 value={announcementMessage}
                 onChange={(event) => setAnnouncementMessage(event.target.value)}
@@ -297,35 +303,31 @@ export default function WaitingRoomPage() {
                 className="min-h-24 w-full rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground"
               />
               <div className="flex flex-wrap gap-2">
-                <button onClick={() => postAnnouncement(announcementMessage, "info")} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+                <button onClick={() => postAnnouncement(announcementMessage, "info")} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90">
                   Post Announcement
                 </button>
                 <button
                   onClick={() => postAnnouncement("Please proceed to the front desk for assistance.", "call")}
-                  className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground"
+                  className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted"
                 >
                   Post Standard Call
                 </button>
               </div>
             </div>
-          </div>
+          </SectionCard>
 
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-primary" />
-              <h3 className="text-base font-semibold text-foreground">Active Announcements</h3>
-            </div>
-            <div className="mt-4 space-y-3">
+          <SectionCard title="Active Announcements" leadIcon={<AlertTriangle className="h-4 w-4 text-primary" />}>
+            <div className="space-y-3">
               {activeAnnouncements.map((item) => (
-                <div key={item.id} className="rounded-xl border border-border bg-background/70 px-4 py-3">
+                <div key={item.id} className="rounded-xl border border-border bg-background px-4 py-3">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       {editingAnnouncementId === item.id ? (
                         <div className="space-y-2">
                           <textarea value={editingMessage} onChange={(event) => setEditingMessage(event.target.value)} className="min-h-20 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" />
                           <div className="flex gap-2">
-                            <button onClick={() => updateAnnouncement(item.id)} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">Save</button>
-                            <button onClick={() => { setEditingAnnouncementId(null); setEditingMessage(""); }} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground">Cancel</button>
+                            <button onClick={() => updateAnnouncement(item.id)} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition hover:opacity-90">Save</button>
+                            <button onClick={() => { setEditingAnnouncementId(null); setEditingMessage(""); }} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted">Cancel</button>
                           </div>
                         </div>
                       ) : (
@@ -334,11 +336,11 @@ export default function WaitingRoomPage() {
                       <p className="text-xs text-muted-foreground">{new Date(item.timestamp).toLocaleString()}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium capitalize text-muted-foreground">{item.type}</span>
+                      <StatusPill tone="info" withDot className="capitalize">{item.type}</StatusPill>
                       {editingAnnouncementId !== item.id ? (
                         <>
-                          <button onClick={() => { setEditingAnnouncementId(item.id); setEditingMessage(item.message); }} className="rounded-lg border border-border px-2 py-1 text-xs font-medium text-foreground">Edit</button>
-                          <button onClick={() => deleteAnnouncement(item.id)} className="rounded-lg border border-destructive/30 px-2 py-1 text-xs font-medium text-destructive">Delete</button>
+                          <button onClick={() => { setEditingAnnouncementId(item.id); setEditingMessage(item.message); }} className="rounded-lg border border-border px-2 py-1 text-xs font-medium text-foreground transition hover:bg-muted">Edit</button>
+                          <button onClick={() => deleteAnnouncement(item.id)} className="rounded-lg border border-destructive/30 px-2 py-1 text-xs font-medium text-destructive transition hover:bg-destructive/10">Delete</button>
                         </>
                       ) : null}
                     </div>
@@ -346,7 +348,7 @@ export default function WaitingRoomPage() {
                 </div>
               ))}
             </div>
-          </div>
+          </SectionCard>
         </section>
       </div>
     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader } from "@/components/ui";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -40,14 +42,15 @@ export default function AccountantPatientDetailPage() {
   if (!patient) return <div className="text-sm text-muted-foreground">Patient account not found.</div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Link href={`/tenant/${slug}/accountant/patients`} className="rounded-lg border border-border p-2 hover:bg-muted"><ArrowLeft className="size-4" /></Link>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Patient Billing Detail</p>
-          <h1 className="text-3xl font-bold">{patient.full_name}</h1>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Patient Billing Detail"
+        title="Patient Financial Account"
+        subtitle="Account balances and recent billing activity for this patient."
+        actions={
+          <Link href={`/tenant/${slug}/accountant/patients`} className="rounded-lg border border-border p-2 hover:bg-muted" aria-label="Back to patient accounts"><ArrowLeft className="size-4" /></Link>
+        }
+      />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="rounded-xl border border-border bg-card p-6">
           <p className="font-semibold">Account Summary</p>

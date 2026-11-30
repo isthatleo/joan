@@ -1,6 +1,7 @@
 "use client";
-import { Card } from "@/components/ui/card";
-import { TrendingUp, TestTube, Clock, CheckCircle, AlertTriangle, Activity, Calendar } from "lucide-react";
+
+import { AlertTriangle, CheckCircle2, Clock3, TestTube } from "lucide-react";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 
 export default function LabAnalyticsPage() {
   const labStats = {
@@ -38,167 +39,145 @@ export default function LabAnalyticsPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Header Card */}
-      <Card className="p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Lab Analytics</h1>
-            <p className="text-gray-600 dark:text-gray-400 mt-1">
-              Laboratory performance metrics and insights
-            </p>
-          </div>
-          <div className="flex items-center space-x-4">
-            <select className="px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="ANALYTICS / LABORATORY"
+        title="Lab Analytics"
+        subtitle="Laboratory performance metrics and insights"
+        className="mb-0"
+        actions={
+          <>
+            <select className="h-10 rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none">
               <option>Last 7 days</option>
               <option>Last 30 days</option>
               <option>Last 3 months</option>
             </select>
-            <button className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+            <button className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
               Export Report
             </button>
-          </div>
-        </div>
-      </Card>
+          </>
+        }
+      />
 
-      {/* Key Performance Indicators */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <Card className="p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Tests Today</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">{labStats.testsToday}</p>
-              <p className="text-sm text-green-600 mt-1">+12% from yesterday</p>
-            </div>
-            <TestTube className="w-8 h-8 text-blue-600" />
-          </div>
-        </Card>
-        <Card className="p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Avg Processing Time</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">{labStats.avgProcessingTime}min</p>
-              <p className="text-sm text-green-600 mt-1">-5min from last week</p>
-            </div>
-            <Clock className="w-8 h-8 text-green-600" />
-          </div>
-        </Card>
-        <Card className="p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Completion Rate</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">{Math.round((labStats.completedTests / labStats.testsToday) * 100)}%</p>
-              <p className="text-sm text-green-600 mt-1">Excellent performance</p>
-            </div>
-            <CheckCircle className="w-8 h-8 text-emerald-600" />
-          </div>
-        </Card>
-        <Card className="p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Error Rate</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">{labStats.errorRate}%</p>
-              <p className="text-sm text-green-600 mt-1">Below target</p>
-            </div>
-            <AlertTriangle className="w-8 h-8 text-orange-600" />
-          </div>
-        </Card>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          title="Tests Today"
+          value={labStats.testsToday}
+          subtitle="vs. yesterday"
+          trend={{ value: "+12%", direction: "up" }}
+          icon={TestTube}
+          tone="primary"
+        />
+        <StatCard
+          title="Avg Processing Time"
+          value={`${labStats.avgProcessingTime}min`}
+          subtitle="5 min faster than last week"
+          icon={Clock3}
+          tone="success"
+        />
+        <StatCard
+          title="Completion Rate"
+          value={`${Math.round((labStats.completedTests / labStats.testsToday) * 100)}%`}
+          subtitle="Excellent performance"
+          icon={CheckCircle2}
+          tone="success"
+        />
+        <StatCard
+          title="Error Rate"
+          value={`${labStats.errorRate}%`}
+          subtitle="Below target"
+          icon={AlertTriangle}
+          tone="warning"
+        />
       </div>
 
-      {/* Test Performance */}
-      <Card className="p-6">
-        <h2 className="text-xl font-bold mb-6">Test Performance by Type</h2>
-        <div className="space-y-4">
-          {testPerformance.map((test, index) => (
-            <div key={index} className="flex items-center justify-between p-4 border border-gray-200 dark:border-slate-600 rounded-lg">
-              <div className="flex-1">
-                <h3 className="font-semibold text-gray-900 dark:text-white">{test.test}</h3>
-                <div className="flex items-center space-x-4 mt-2 text-sm text-gray-600 dark:text-gray-400">
-                  <span>{test.count} tests</span>
-                  <span>Avg: {test.avgTime}min</span>
-                  <span>Accuracy: {test.accuracy}%</span>
+      <SectionCard title="Test Performance by Type" description="Volume, turnaround, and accuracy by assay">
+        <div className="space-y-3">
+          {testPerformance.map((test) => (
+            <div key={test.test} className="rounded-lg border border-border bg-background/40 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">{test.test}</p>
+                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
+                    <span>{test.count} tests</span>
+                    <span>Avg: {test.avgTime}min</span>
+                    <span>Accuracy: {test.accuracy}%</span>
+                  </div>
                 </div>
-              </div>
-              <div className="w-32 bg-gray-200 dark:bg-slate-700 rounded-full h-3">
-                <div
-                  className="bg-blue-600 h-3 rounded-full"
-                  style={{ width: `${test.accuracy}%` }}
-                />
+                <div className="h-2 w-32 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${test.accuracy}%` }} />
+                </div>
               </div>
             </div>
           ))}
         </div>
-      </Card>
+      </SectionCard>
 
-      {/* Daily Workload & Equipment Status */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="p-6">
-          <h2 className="text-xl font-bold mb-6">Weekly Test Volume</h2>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <SectionCard title="Weekly Test Volume" description="Tests processed per day">
           <div className="space-y-3">
-            {dailyWorkload.map((day, index) => (
-              <div key={index} className="flex items-center justify-between">
-                <span className="text-sm font-medium w-12">{day.day}</span>
-                <div className="flex-1 mx-4">
-                  <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-3">
-                    <div
-                      className="bg-blue-600 h-3 rounded-full"
-                      style={{ width: `${(day.tests / 170) * 100}%` }}
-                    />
-                  </div>
+            {dailyWorkload.map((day) => (
+              <div key={day.day} className="flex items-center gap-4">
+                <span className="w-10 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  {day.day}
+                </span>
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${(day.tests / 170) * 100}%` }}
+                  />
                 </div>
-                <span className="text-sm font-medium w-12 text-right">{day.tests}</span>
+                <span className="w-12 text-right text-sm font-medium text-foreground tabular-nums">{day.tests}</span>
               </div>
             ))}
           </div>
-        </Card>
+        </SectionCard>
 
-        <Card className="p-6">
-          <h2 className="text-xl font-bold mb-6">Equipment Status</h2>
-          <div className="space-y-4">
-            {equipmentStatus.map((equipment, index) => (
-              <div key={index} className="p-3 border border-gray-200 dark:border-slate-600 rounded-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-medium text-gray-900 dark:text-white">{equipment.name}</span>
-                  <div className="flex items-center space-x-2">
-                    <div className={`w-2 h-2 rounded-full ${
-                      equipment.status === 'operational' ? 'bg-green-500' : 'bg-yellow-500'
-                    }`} />
-                    <span className="text-xs text-gray-600 dark:text-gray-400 capitalize">{equipment.status}</span>
-                  </div>
+        <SectionCard title="Equipment Status" description="Instrument availability and uptime">
+          <div className="space-y-3">
+            {equipmentStatus.map((equipment) => (
+              <div key={equipment.name} className="rounded-lg border border-border bg-background/40 px-4 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-sm font-medium text-foreground">{equipment.name}</p>
+                  <StatusPill
+                    tone={equipment.status === "operational" ? "success" : "warning"}
+                    withDot
+                    className="capitalize"
+                  >
+                    {equipment.status}
+                  </StatusPill>
                 </div>
-                <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Uptime: {equipment.uptime}% | Last Maintenance: {equipment.lastMaintenance}
-                </div>
+                <p className="mt-2 text-xs text-muted-foreground tabular-nums">
+                  Uptime: {equipment.uptime}% · Last maintenance: {equipment.lastMaintenance}
+                </p>
               </div>
             ))}
           </div>
-        </Card>
+        </SectionCard>
       </div>
 
-      {/* Quality Metrics & Alerts */}
-      <Card className="p-6">
-        <h2 className="text-xl font-bold mb-6">Quality Metrics & Alerts</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-4 bg-green-50 dark:bg-green-900 rounded-lg">
-            <h3 className="font-semibold text-green-800 dark:text-green-200 mb-2">Quality Control</h3>
-            <p className="text-sm text-green-700 dark:text-green-300">
+      <SectionCard title="Quality Metrics & Alerts" description="Weekly quality review">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="rounded-lg border border-success/20 bg-success-soft px-4 py-3 text-success-soft-foreground">
+            <h3 className="text-sm font-semibold uppercase tracking-[0.12em]">Quality Control</h3>
+            <p className="mt-2 text-sm">
               All quality control checks passed for the week. Equipment calibration within acceptable ranges.
             </p>
           </div>
-          <div className="p-4 bg-blue-50 dark:bg-blue-900 rounded-lg">
-            <h3 className="font-semibold text-blue-800 dark:text-blue-200 mb-2">Turnaround Time</h3>
-            <p className="text-sm text-blue-700 dark:text-blue-300">
+          <div className="rounded-lg border border-info/20 bg-info-soft px-4 py-3 text-info-soft-foreground">
+            <h3 className="text-sm font-semibold uppercase tracking-[0.12em]">Turnaround Time</h3>
+            <p className="mt-2 text-sm">
               Average TAT improved by 8% this month. STAT results delivered within 30 minutes 95% of the time.
             </p>
           </div>
-          <div className="p-4 bg-orange-50 dark:bg-orange-900 rounded-lg">
-            <h3 className="font-semibold text-orange-800 dark:text-orange-200 mb-2">Reagent Inventory</h3>
-            <p className="text-sm text-orange-700 dark:text-orange-300">
+          <div className="rounded-lg border border-warning/20 bg-warning-soft px-4 py-3 text-warning-soft-foreground">
+            <h3 className="text-sm font-semibold uppercase tracking-[0.12em]">Reagent Inventory</h3>
+            <p className="mt-2 text-sm">
               3 reagents are below minimum stock levels. Consider reordering CBC reagent and glucose strips.
             </p>
           </div>
         </div>
-      </Card>
+      </SectionCard>
     </div>
   );
 }

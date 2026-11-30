@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useTenantPath } from "@/hooks/useTenantPath";
 import { UserSettingsWorkspace } from "@/components/settings/UserSettingsWorkspace";
+import { SectionCard } from "@/components/ui";
 
 export default function ReceptionSettingsPage() {
   const tenantPath = useTenantPath();
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <UserSettingsWorkspace
         heading="Reception User Settings"
         subtitle="Manage your personal workspace preferences and emergency-response guidance from one place."
@@ -22,18 +23,17 @@ export default function ReceptionSettingsPage() {
         ]}
       />
 
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-        <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Emergency Tutorial</p>
-        <h2 className="mt-2 text-xl font-semibold text-foreground">Reception emergency quick guide</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Reopen the emergency tutorial whenever you need to review alert creation, team dispatch, and incident closure.
-        </p>
-        <div className="mt-4">
-          <Link href={tenantPath("/emergency?tutorial=1")} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+      <SectionCard
+        title="Emergency Tutorial"
+        description="Reopen the emergency tutorial whenever you need to review alert creation, team dispatch, and incident closure."
+        actions={
+          <Link href={tenantPath("/emergency?tutorial=1")} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90">
             Open emergency tutorial
           </Link>
-        </div>
-      </section>
+        }
+      >
+        <p className="text-sm text-muted-foreground">Reception emergency quick guide</p>
+      </SectionCard>
     </div>
   );
 }

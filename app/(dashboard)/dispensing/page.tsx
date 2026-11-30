@@ -24,35 +24,35 @@ export default function Page() {
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-                <p className="text-sm font-medium text-foreground truncate">Rx #4521 — Amoxicillin 500mg</p>
+                <p className="text-sm font-medium text-foreground truncate">Rx #4521 â€” Amoxicillin 500mg</p>
               </div>
-              <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">Patient: J. Doe</span>
+              <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">Patient: Patient A</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
-                <p className="text-sm font-medium text-foreground truncate">Rx #4522 — Lisinopril 10mg</p>
+                <p className="text-sm font-medium text-foreground truncate">Rx #4522 â€” Lisinopril 10mg</p>
               </div>
               <span className="rounded-md bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-soft-foreground shrink-0 ml-3">Patient: M. Chen</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
-                <p className="text-sm font-medium text-foreground truncate">Rx #4523 — Metformin 1000mg</p>
+                <p className="text-sm font-medium text-foreground truncate">Rx #4523 â€” Metformin 1000mg</p>
               </div>
               <span className="rounded-md bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-soft-foreground shrink-0 ml-3">Patient: S. Johnson</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-info" />
-                <p className="text-sm font-medium text-foreground truncate">Rx #4524 — Atorvastatin 20mg</p>
+                <p className="text-sm font-medium text-foreground truncate">Rx #4524 â€” Atorvastatin 20mg</p>
               </div>
               <span className="rounded-md bg-info-soft px-2 py-0.5 text-xs font-medium text-info-soft-foreground shrink-0 ml-3">Patient: E. Davis</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-                <p className="text-sm font-medium text-foreground truncate">Rx #4525 — Albuterol Inhaler</p>
+                <p className="text-sm font-medium text-foreground truncate">Rx #4525 â€” Albuterol Inhaler</p>
               </div>
               <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">Patient: J. Wilson</span>
             </div>

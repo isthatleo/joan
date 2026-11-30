@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Download, Microscope, RefreshCw, Search } from "lucide-react";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 
 type LabResultsData = {
   results: Array<{
@@ -21,6 +22,14 @@ type LabResultsData = {
   }>;
   categories: Array<{ id: string; name: string; count: number }>;
   summary: { total: number; payable: number; ready: number };
+};
+
+const RESULT_TONES: Record<string, "success" | "warning" | "info" | "destructive" | "neutral"> = {
+  completed: "success",
+  ready: "success",
+  pending: "warning",
+  payable: "warning",
+  cancelled: "destructive",
 };
 
 export default function PatientLabResultsPage() {
@@ -65,57 +74,56 @@ export default function PatientLabResultsPage() {
   const selected = results.find((item) => item.id === selectedId) || null;
 
   if (loading || !data) {
-    return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading lab results...</div>;
+    return <div className="flex min-h-64 items-center justify-center rounded-2xl border border-border bg-card text-sm text-muted-foreground">Loading lab results...</div>;
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-border bg-card p-6 shadow-sm">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">Lab Results</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Paid-result access and downloads</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Each lab result remains separate and becomes downloadable after payment clearance.</p>
-        </div>
-        <button onClick={() => loadData()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
-          <RefreshCw className={`mr-2 inline h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Lab Results"
+        title="Paid-result access and downloads"
+        subtitle="Each lab result remains separate and becomes downloadable after payment clearance."
+        actions={
+          <button onClick={() => loadData()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        }
+      />
 
       <div className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">All results</p><p className="mt-2 text-3xl font-semibold text-foreground">{data.summary.total}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Ready to download</p><p className="mt-2 text-3xl font-semibold text-foreground">{data.summary.ready}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Awaiting payment</p><p className="mt-2 text-3xl font-semibold text-foreground">{data.summary.payable}</p></div>
+        <StatCard title="All results" value={data.summary.total} icon={Microscope} tone="primary" />
+        <StatCard title="Ready to download" value={data.summary.ready} icon={Download} tone="success" />
+        <StatCard title="Awaiting payment" value={data.summary.payable} icon={RefreshCw} tone="warning" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[0.9fr_2fr]">
         <div className="space-y-4">
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <SectionCard title="Find a test" contentClassName="p-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tests" className="w-full rounded-xl border border-border bg-background py-2 pl-10 pr-3 text-sm text-foreground" />
             </div>
-          </div>
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-            <p className="text-sm font-medium text-foreground">Categories</p>
-            <div className="mt-3 space-y-2">
+          </SectionCard>
+          <SectionCard title="Categories">
+            <div className="space-y-2">
               {data.categories.map((item) => (
-                <button key={item.id} onClick={() => setCategory(item.id)} className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm ${category === item.id ? "bg-primary text-primary-foreground" : "bg-background text-foreground hover:bg-muted"}`}>
+                <button key={item.id} onClick={() => setCategory(item.id)} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm transition ${category === item.id ? "bg-primary text-primary-foreground" : "bg-background text-foreground hover:bg-muted"}`}>
                   <span>{item.name}</span>
-                  <span>{item.count}</span>
+                  <span className="tabular-nums">{item.count}</span>
                 </button>
               ))}
             </div>
-          </div>
+          </SectionCard>
         </div>
 
         <div className="space-y-4">
           {results.map((result) => (
-            <div key={result.id} className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <SectionCard key={result.id} contentClassName="p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-3">
-                    <div className="rounded-2xl bg-primary/10 p-3 text-primary">
+                    <div className="rounded-lg bg-primary-soft p-3 text-primary-soft-foreground">
                       <Microscope className="h-5 w-5" />
                     </div>
                     <div>
@@ -129,31 +137,28 @@ export default function PatientLabResultsPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium capitalize text-primary">{result.status}</span>
-                  <Link href={`/tenant/${slug}/patient-portal/results/${result.id}`} className="rounded-xl border border-border px-3 py-2 text-xs font-medium text-foreground hover:bg-muted">
-                    Details
-                  </Link>
-                  <button onClick={() => setSelectedId(result.id)} className="rounded-xl border border-border px-3 py-2 text-xs font-medium text-foreground hover:bg-muted">Preview</button>
-                  <button onClick={() => downloadResult(result.id)} disabled={!result.patientPortalEligible} className="rounded-xl border border-border px-3 py-2 text-xs font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50">
-                    <Download className="mr-2 inline h-4 w-4" />
+                  <StatusPill tone={RESULT_TONES[result.status] || "neutral"} withDot className="capitalize">{result.status}</StatusPill>
+                  <Link href={`/tenant/${slug}/patient-portal/results/${result.id}`} className="rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground transition hover:bg-muted">Details</Link>
+                  <button onClick={() => setSelectedId(result.id)} className="rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground transition hover:bg-muted">Preview</button>
+                  <button onClick={() => downloadResult(result.id)} disabled={!result.patientPortalEligible} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50">
+                    <Download className="h-4 w-4" />
                     Download e-stamp
                   </button>
                 </div>
               </div>
-              {!result.patientPortalEligible ? <p className="mt-3 text-sm text-amber-600 dark:text-amber-300">Payment clearance is required before full result download.</p> : null}
-            </div>
+              {!result.patientPortalEligible ? <p className="mt-3 text-sm text-warning-soft-foreground">Payment clearance is required before full result download.</p> : null}
+            </SectionCard>
           ))}
-          {results.length === 0 ? <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">No lab results match this view.</div> : null}
+          {results.length === 0 ? <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">No lab results match this view.</div> : null}
         </div>
       </div>
 
       {selected ? (
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-foreground">{selected.testName}</h2>
-          <div className="mt-4 rounded-2xl border border-border bg-background p-4 text-sm text-muted-foreground">
+        <SectionCard title={selected.testName} description="Structured findings preview">
+          <div className="rounded-xl border border-border bg-background p-4 text-sm text-muted-foreground">
             <pre className="whitespace-pre-wrap break-words">{JSON.stringify(selected.resultData || { message: "No structured findings uploaded yet." }, null, 2)}</pre>
           </div>
-        </div>
+        </SectionCard>
       ) : null}
     </div>
   );

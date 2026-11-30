@@ -4,12 +4,27 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardList, History, Mail, Phone } from "lucide-react";
-import { KPICard } from "@/components/KPICard";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 import { useTenantPath } from "@/hooks/useTenantPath";
 
 function formatDate(value?: string | Date | null) {
   if (!value) return "-";
   return new Date(value).toLocaleDateString();
+}
+
+function appointmentTone(status?: string | null): "neutral" | "success" | "warning" | "info" | "destructive" {
+  switch (status) {
+    case "completed":
+      return "success";
+    case "scheduled":
+      return "info";
+    case "cancelled":
+      return "destructive";
+    case "waiting":
+      return "warning";
+    default:
+      return "neutral";
+  }
 }
 
 export default function PatientDetailPage() {
@@ -44,43 +59,40 @@ export default function PatientDetailPage() {
         </div>
       ) : (
         <>
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-3xl font-semibold text-foreground">
-                {isLoading ? "Loading patient..." : patient?.fullName || "Patient"}
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                ID: {patient?.globalPatientId || patient?.id || "-"}
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Link href={bookAppointmentPath} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
-                Book Appointment
-              </Link>
-              <Link href={patientHistoryPath} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground">
-                View History
-              </Link>
-              <Link href={tenantPath("/doctor/patients")} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground">
-                Back to Patients
-              </Link>
-            </div>
-          </div>
+          <PageHeader
+            eyebrow="CLINICAL / PATIENT RECORD"
+            title={isLoading ? "Loading Patient Record" : "Patient Record"}
+            subtitle="Review the profile, clinical load, and follow-up actions for this patient."
+            className="mb-0"
+            actions={
+              <>
+                <Link href={bookAppointmentPath} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+                  Book Appointment
+                </Link>
+                <Link href={patientHistoryPath} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground">
+                  View History
+                </Link>
+                <Link href={tenantPath("/doctor/patients")} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground">
+                  Back to Patients
+                </Link>
+              </>
+            }
+          />
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <KPICard title="Appointments" value={stats.appointments ?? 0} tone="info" />
-            <KPICard title="Visits" value={stats.visits ?? 0} tone="primary" />
-            <KPICard title="Lab Orders" value={stats.labOrders ?? 0} tone="warning" />
-            <KPICard title="Prescriptions" value={stats.prescriptions ?? 0} tone="success" />
+            <StatCard title="Appointments" value={stats.appointments ?? 0} tone="info" icon={ClipboardList} />
+            <StatCard title="Visits" value={stats.visits ?? 0} tone="primary" icon={History} />
+            <StatCard title="Lab Orders" value={stats.labOrders ?? 0} tone="warning" icon={ClipboardList} />
+            <StatCard title="Prescriptions" value={stats.prescriptions ?? 0} tone="success" icon={ClipboardList} />
           </div>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm xl:col-span-2">
-              <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">Clinical Snapshot</p>
-              <h2 className="mt-2 text-xl font-semibold text-foreground">Patient readiness and continuity</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Keep consultation, ordering, and follow-up actions anchored to the current patient context.
-              </p>
-              <div className="mt-5 grid gap-3 md:grid-cols-3">
+            <SectionCard
+              title="Clinical Snapshot"
+              description="Keep consultation, ordering, and follow-up actions anchored to the current patient context."
+              className="xl:col-span-2"
+            >
+              <div className="grid gap-3 md:grid-cols-3">
                 <div className="rounded-xl border border-border bg-background/70 p-4">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">Profile Integrity</p>
                   <p className="mt-2 text-lg font-semibold text-foreground">{contactComplete ? "Complete" : "Needs Update"}</p>
@@ -91,14 +103,15 @@ export default function PatientDetailPage() {
                 </div>
                 <div className="rounded-xl border border-border bg-background/70 p-4">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">Current Status</p>
-                  <p className="mt-2 text-lg font-semibold capitalize text-foreground">{patient?.status || "active"}</p>
+                  <StatusPill tone={(patient?.status || "active") === "active" ? "success" : "neutral"} withDot className="capitalize">
+                    {patient?.status || "active"}
+                  </StatusPill>
                 </div>
               </div>
-            </div>
+            </SectionCard>
 
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-              <h2 className="text-base font-semibold text-foreground">Workflow Actions</h2>
-              <div className="mt-4 space-y-3 text-sm text-muted-foreground">
+            <SectionCard title="Workflow Actions">
+              <div className="space-y-3 text-sm text-muted-foreground">
                 <Link href={bookAppointmentPath} className="flex items-center justify-between rounded-lg border border-border bg-background/70 px-4 py-3 text-foreground">
                   <span className="inline-flex items-center gap-2"><ClipboardList className="h-4 w-4 text-muted-foreground" />Book a follow-up appointment</span>
                   <span className="text-xs text-muted-foreground">Schedule</span>
@@ -128,13 +141,12 @@ export default function PatientDetailPage() {
                   </div>
                 </div>
               </div>
-            </div>
+            </SectionCard>
           </div>
 
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm xl:col-span-2">
-              <h2 className="text-lg font-semibold text-foreground">Patient Profile</h2>
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <SectionCard title="Patient Profile" className="xl:col-span-2">
+              <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">Email</p>
                   <p className="mt-1 text-sm text-foreground">{patient?.email || "Not provided"}</p>
@@ -156,11 +168,10 @@ export default function PatientDetailPage() {
                   <p className="mt-1 text-sm text-foreground">{patient?.address || "Not provided"}</p>
                 </div>
               </div>
-            </div>
+            </SectionCard>
 
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-              <h2 className="text-lg font-semibold text-foreground">Recent Appointments</h2>
-              <div className="mt-4 space-y-3">
+            <SectionCard title="Recent Appointments">
+              <div className="space-y-3">
                 {recentAppointments.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No appointments recorded.</p>
                 ) : (
@@ -173,9 +184,9 @@ export default function PatientDetailPage() {
                             {appointment.reason || appointment.notes || "Scheduled consultation"}
                           </p>
                         </div>
-                        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium capitalize text-foreground">
+                        <StatusPill tone={appointmentTone(appointment.status)} withDot className="capitalize">
                           {appointment.status || "scheduled"}
-                        </span>
+                        </StatusPill>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Link href={bookAppointmentPath} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground">
@@ -189,7 +200,7 @@ export default function PatientDetailPage() {
                   ))
                 )}
               </div>
-            </div>
+            </SectionCard>
           </div>
         </>
       )}

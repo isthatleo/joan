@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader } from "@/components/ui";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -85,23 +87,21 @@ export default function InvoiceDetailPage() {
   if (!invoice) return <div className="text-sm text-muted-foreground">Invoice not found.</div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link href={tenantPath("/accountant/billing/invoices")} className="rounded-lg border border-border p-2 hover:bg-muted"><ArrowLeft className="size-4" /></Link>
-          <div>
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">Invoice Detail</p>
-            <h1 className="text-3xl font-bold">Invoice #{invoice.invoiceNumber || invoice.id}</h1>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Invoice Detail"
+        title={`Invoice #${invoice.invoiceNumber || invoice.id}`}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link href={tenantPath("/accountant/billing/invoices")} className="rounded-lg border border-border p-2 hover:bg-muted" aria-label="Back to invoices"><ArrowLeft className="size-4" /></Link>
+            <button onClick={() => exportInvoice("pdf")} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"><Download className="size-4" />PDF</button>
+            <button onClick={() => exportInvoice("png")} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"><Eye className="size-4" />PNG</button>
+            <button onClick={sendReminder} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"><Mail className="size-4" />Reminder</button>
+            {invoice.status !== "paid" ? <button onClick={markPaid} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white"><CheckCircle className="size-4" />Mark Paid</button> : null}
+            <Link href={tenantPath(`/accountant/billing/invoices/${id}/edit`)} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"><Pencil className="size-4" />Edit</Link>
           </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => exportInvoice("pdf")} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"><Download className="size-4" />PDF</button>
-          <button onClick={() => exportInvoice("png")} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"><Eye className="size-4" />PNG</button>
-          <button onClick={sendReminder} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"><Mail className="size-4" />Reminder</button>
-          {invoice.status !== "paid" ? <button onClick={markPaid} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white"><CheckCircle className="size-4" />Mark Paid</button> : null}
-          <Link href={tenantPath(`/accountant/billing/invoices/${id}/edit`)} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"><Pencil className="size-4" />Edit</Link>
-        </div>
-      </div>
+        }
+      />
 
       <div ref={exportRef} className="rounded-2xl border border-border bg-card p-8 shadow-sm space-y-8">
         <div className="flex flex-col gap-6 border-b border-border pb-6 md:flex-row md:items-start md:justify-between">

@@ -4,8 +4,20 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, Plus, Search, UserPlus, Users } from "lucide-react";
-import { KPICard } from "@/components/KPICard";
-import { Topbar } from "@/components/Topbar";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
+
+type StatusTone = "neutral" | "success" | "warning" | "info" | "destructive" | "primary";
+
+function statusTone(status?: string | null): StatusTone {
+  switch (status) {
+    case "active":
+      return "success";
+    case "inactive":
+      return "neutral";
+    default:
+      return "neutral";
+  }
+}
 
 function formatDate(value?: string | Date | null) {
   if (!value) return "—";
@@ -38,33 +50,31 @@ export default function PatientsPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <Topbar breadcrumbs={[{ label: "Dashboard", href: "/" }, { label: "Patients" }]} />
-
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Patients</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Search, review, and manage your live patient roster.
-          </p>
-        </div>
-        <Link
-          href="/patients/register"
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-        >
-          <Plus className="h-4 w-4" />
-          {hasPatients ? "Add Patient" : "Add First Patient"}
-        </Link>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / PATIENTS"
+        title="Patients"
+        subtitle="Search, review, and manage your live patient roster."
+        className="mb-0"
+        actions={
+          <Link
+            href="/patients/register"
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          >
+            <Plus className="h-4 w-4" />
+            {hasPatients ? "Add Patient" : "Add First Patient"}
+          </Link>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <KPICard title="Total Patients" value={stats.total} subtitle="Available in your roster" tone="info" icon={Users} />
-        <KPICard title="Active Patients" value={stats.active} subtitle="Marked active" tone="success" icon={UserPlus} />
-        <KPICard title="New This Month" value={stats.newThisMonth} subtitle="Recently added" tone="primary" icon={Plus} />
-        <KPICard title="Needs Follow-up" value={atRiskCount} subtitle="Missing contact details" tone="warning" icon={AlertCircle} />
+        <StatCard title="Total Patients" value={stats.total} subtitle="Available in your roster" tone="info" icon={Users} />
+        <StatCard title="Active Patients" value={stats.active} subtitle="Marked active" tone="success" icon={UserPlus} />
+        <StatCard title="New This Month" value={stats.newThisMonth} subtitle="Recently added" tone="primary" icon={Plus} />
+        <StatCard title="Needs Follow-up" value={atRiskCount} subtitle="Missing contact details" tone="warning" icon={AlertCircle} />
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+      <SectionCard title="Filters" description="Narrow the patient registry by name, contact details, or status.">
         <div className="flex flex-col gap-3 md:flex-row">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -85,20 +95,19 @@ export default function PatientsPage() {
             <option value="inactive">Inactive</option>
           </select>
         </div>
-      </div>
+      </SectionCard>
 
       {isError && (
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           Failed to load patients.
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div className="border-b border-border px-5 py-4">
-          <h2 className="text-base font-semibold text-foreground">Patient Registry</h2>
-          <p className="text-sm text-muted-foreground">{patients.length} record(s) loaded</p>
-        </div>
-
+      <SectionCard
+        title="Patient Registry"
+        description={`${patients.length} record(s) loaded`}
+        flush
+      >
         {!hasPatients && !isLoading ? (
           <div className="px-5 py-10 text-center">
             <p className="text-base font-medium text-foreground">No patients found</p>
@@ -118,12 +127,12 @@ export default function PatientsPage() {
             <table className="w-full text-sm">
               <thead className="bg-muted/40">
                 <tr>
-                  <th className="px-5 py-3 text-left font-medium text-muted-foreground">Patient</th>
-                  <th className="px-5 py-3 text-left font-medium text-muted-foreground">Patient ID</th>
-                  <th className="px-5 py-3 text-left font-medium text-muted-foreground">Contact</th>
-                  <th className="px-5 py-3 text-left font-medium text-muted-foreground">DOB</th>
-                  <th className="px-5 py-3 text-left font-medium text-muted-foreground">Status</th>
-                  <th className="px-5 py-3 text-left font-medium text-muted-foreground">Actions</th>
+                  <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Patient</th>
+                  <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Patient ID</th>
+                  <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Contact</th>
+                  <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">DOB</th>
+                  <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Status</th>
+                  <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -142,18 +151,18 @@ export default function PatientsPage() {
                           <p className="text-xs text-muted-foreground">{patient.gender || "Not specified"}</p>
                         </div>
                       </td>
-                      <td className="px-5 py-4 text-foreground">{patient.globalPatientId || patient.id}</td>
+                      <td className="px-5 py-4 text-foreground tabular-nums">{patient.globalPatientId || patient.id}</td>
                       <td className="px-5 py-4">
                         <div className="space-y-1">
-                          <p className="text-foreground">{patient.phone || "No phone"}</p>
+                          <p className="text-foreground tabular-nums">{patient.phone || "No phone"}</p>
                           <p className="text-xs text-muted-foreground">{patient.email || "No email"}</p>
                         </div>
                       </td>
-                      <td className="px-5 py-4 text-foreground">{formatDate(patient.dob)}</td>
+                      <td className="px-5 py-4 text-foreground tabular-nums">{formatDate(patient.dob)}</td>
                       <td className="px-5 py-4">
-                        <span className="rounded-full bg-muted px-2.5 py-1 text-xs capitalize text-foreground">
+                        <StatusPill tone={statusTone(patient.status)} withDot className="capitalize">
                           {patient.status || "active"}
-                        </span>
+                        </StatusPill>
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex gap-2">
@@ -178,7 +187,7 @@ export default function PatientsPage() {
             </table>
           </div>
         )}
-      </div>
+      </SectionCard>
     </div>
   );
 }

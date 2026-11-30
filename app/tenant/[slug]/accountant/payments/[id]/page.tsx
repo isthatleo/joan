@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader } from "@/components/ui";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -47,20 +49,18 @@ export default function PaymentDetailPage() {
   if (!payment) return <div className="flex h-full items-center justify-center"><Loader2 className="size-5 animate-spin" /></div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link href={tenantPath("/accountant/payments")} className="rounded-lg border border-border p-2 hover:bg-muted"><ArrowLeft className="size-4" /></Link>
-          <div>
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">Payment Detail</p>
-            <h1 className="text-3xl font-bold">Payment #{payment.id}</h1>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Payment Detail"
+        title={`Payment #${payment.id}`}
+        actions={
+          <div className="flex gap-2">
+            <Link href={tenantPath("/accountant/payments")} className="rounded-lg border border-border p-2 hover:bg-muted" aria-label="Back to payments"><ArrowLeft className="size-4" /></Link>
+            <Link href={tenantPath(`/accountant/payments/${id}/edit`)} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">Edit Payment</Link>
+            {payment.status === "completed" ? <button onClick={refund} disabled={processingRefund} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{processingRefund ? <Loader2 className="size-4 animate-spin" /> : <RefreshCcw className="size-4" />}Refund</button> : null}
           </div>
-        </div>
-        <div className="flex gap-2">
-          <Link href={tenantPath(`/accountant/payments/${id}/edit`)} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">Edit Payment</Link>
-          {payment.status === "completed" ? <button onClick={refund} disabled={processingRefund} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{processingRefund ? <Loader2 className="size-4 animate-spin" /> : <RefreshCcw className="size-4" />}Refund</button> : null}
-        </div>
-      </div>
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="rounded-xl border border-border bg-card p-6 lg:col-span-2 space-y-6">

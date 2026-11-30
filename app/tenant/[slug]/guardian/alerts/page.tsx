@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { BellRing, CalendarClock, CircleAlert, RefreshCw, ShieldCheck } from "lucide-react";
+import { BellRing, CalendarClock, CircleAlert, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 
 type AlertItem = {
   id: string;
@@ -31,6 +32,19 @@ type Settings = {
 };
 
 type Payload = { alerts: AlertItem[]; settings: Settings };
+
+const SEVERITY_TONES: Record<string, "success" | "warning" | "info" | "destructive" | "neutral"> = {
+  low: "info",
+  medium: "warning",
+  high: "destructive",
+  critical: "destructive",
+};
+
+const STATUS_TONES: Record<string, "success" | "warning" | "info" | "destructive" | "neutral"> = {
+  active: "warning",
+  acknowledged: "info",
+  resolved: "success",
+};
 
 export default function GuardianAlertsPage() {
   const params = useParams();
@@ -107,36 +121,37 @@ export default function GuardianAlertsPage() {
     };
   }, [data?.alerts]);
 
-  if (!data) return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading alerts...</div>;
+  if (!data) return <div className="flex min-h-64 items-center justify-center rounded-2xl border border-border bg-card text-sm text-muted-foreground">Loading alerts...</div>;
+
+  const selectClass = "w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground";
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-border bg-card p-6 shadow-sm">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">Alerts & Reminders</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Family alerts and reminder controls</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Appointments, balances, system notices, and reminder preferences for all linked children.</p>
-        </div>
-        <button onClick={() => load()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
-          <RefreshCw className={`mr-2 inline h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Alerts & Reminders"
+        title="Family alerts and reminder controls"
+        subtitle="Appointments, balances, system notices, and reminder preferences for linked profiles."
+        actions={
+          <button onClick={() => load()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        }
+      />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><BellRing className="h-5 w-5 text-primary" /><p className="mt-3 text-sm text-muted-foreground">Total alerts</p><p className="mt-1 text-3xl font-semibold text-foreground">{summary.total}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><CircleAlert className="h-5 w-5 text-primary" /><p className="mt-3 text-sm text-muted-foreground">Active</p><p className="mt-1 text-3xl font-semibold text-foreground">{summary.active}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><ShieldCheck className="h-5 w-5 text-primary" /><p className="mt-3 text-sm text-muted-foreground">Acknowledged</p><p className="mt-1 text-3xl font-semibold text-foreground">{summary.acknowledged}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><CircleAlert className="h-5 w-5 text-primary" /><p className="mt-3 text-sm text-muted-foreground">High severity</p><p className="mt-1 text-3xl font-semibold text-foreground">{summary.highSeverity}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><CalendarClock className="h-5 w-5 text-primary" /><p className="mt-3 text-sm text-muted-foreground">Due today</p><p className="mt-1 text-3xl font-semibold text-foreground">{summary.dueToday}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><BellRing className="h-5 w-5 text-primary" /><p className="mt-3 text-sm text-muted-foreground">Action required</p><p className="mt-1 text-3xl font-semibold text-foreground">{summary.actionRequired}</p></div>
+        <StatCard title="Total alerts" value={summary.total} icon={BellRing} tone="primary" />
+        <StatCard title="Active" value={summary.active} icon={CircleAlert} tone="warning" />
+        <StatCard title="Acknowledged" value={summary.acknowledged} icon={ShieldCheck} tone="success" />
+        <StatCard title="High severity" value={summary.highSeverity} icon={CircleAlert} tone="destructive" />
+        <StatCard title="Due today" value={summary.dueToday} icon={CalendarClock} tone="info" />
+        <StatCard title="Action required" value={summary.actionRequired} icon={BellRing} tone="warning" />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[0.92fr_1.08fr]">
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-foreground">Reminder settings</h2>
-            <div className="mt-4 grid gap-3">
+      <div className="grid gap-6 lg:grid-cols-[0.92fr_1.08fr]">
+        <div className="flex flex-col gap-6">
+          <SectionCard title="Reminder settings" description="Choose which notices are delivered" leadIcon={<BellRing className="h-4 w-4" />}>
+            <div className="grid gap-3">
               {Object.entries(data.settings).map(([key, value]) =>
                 typeof value === "boolean" ? (
                   <label key={key} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground">
@@ -163,47 +178,47 @@ export default function GuardianAlertsPage() {
               )}
             </div>
             {savingKey === "settings" ? <p className="mt-3 text-sm text-muted-foreground">Saving reminder settings...</p> : null}
-          </div>
+          </SectionCard>
 
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-foreground">Reminder guidance</h2>
-            <div className="mt-4 space-y-3 text-sm text-muted-foreground">
-              <p>Appointment reminders track child appointments and surface when action is required.</p>
+          <SectionCard title="Reminder guidance" description="How each notice is used" leadIcon={<ShieldCheck className="h-4 w-4" />}>
+            <div className="space-y-3 text-sm text-muted-foreground">
+              <p>Appointment reminders track scheduled visits and surface when action is required.</p>
               <p>Billing alerts appear when a family balance can block downstream access like lab result downloads.</p>
               <p>Use acknowledgement to clear reviewed items without losing the audit trail of recent family alerts.</p>
             </div>
-          </div>
+          </SectionCard>
         </div>
 
-        <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search alerts" className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground xl:col-span-2" />
-            <select value={childName} onChange={(e) => setChildName(e.target.value)} className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground">
-              {childOptions.map((item) => <option key={item} value={item}>{item === "all" ? "All children" : item}</option>)}
-            </select>
-            <select value={severity} onChange={(e) => setSeverity(e.target.value)} className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground">
-              <option value="all">All severity</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
-              <option value="critical">Critical</option>
-            </select>
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground">
-              <option value="all">All statuses</option>
-              <option value="active">Active</option>
-              <option value="acknowledged">Acknowledged</option>
-              <option value="resolved">Resolved</option>
-            </select>
-          </div>
-
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-foreground">Alert feed</h2>
-              <p className="text-sm text-muted-foreground">{alerts.length} items</p>
+        <div className="flex flex-col gap-6">
+          <SectionCard title="Filters" description="Narrow the alert feed" contentClassName="p-4">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+              <div className="relative xl:col-span-2">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search alerts" className="w-full rounded-xl border border-border bg-background py-2 pl-10 pr-3 text-sm text-foreground" />
+              </div>
+              <select value={childName} onChange={(e) => setChildName(e.target.value)} className={selectClass}>
+                {childOptions.map((item) => <option key={item} value={item}>{item === "all" ? "All children" : item}</option>)}
+              </select>
+              <select value={severity} onChange={(e) => setSeverity(e.target.value)} className={selectClass}>
+                <option value="all">All severity</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+                <option value="critical">Critical</option>
+              </select>
+              <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${selectClass} xl:col-span-2`}>
+                <option value="all">All statuses</option>
+                <option value="active">Active</option>
+                <option value="acknowledged">Acknowledged</option>
+                <option value="resolved">Resolved</option>
+              </select>
             </div>
-            <div className="mt-4 space-y-3">
+          </SectionCard>
+
+          <SectionCard title="Alert feed" description={`${alerts.length} item${alerts.length === 1 ? "" : "s"} in this view`} leadIcon={<BellRing className="h-4 w-4" />}>
+            <div className="space-y-3">
               {alerts.length ? alerts.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-border bg-background p-4">
+                <div key={item.id} className="rounded-xl border border-border bg-background p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="font-medium text-foreground">{item.title}</p>
@@ -215,22 +230,22 @@ export default function GuardianAlertsPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium capitalize text-primary">{item.severity}</span>
-                      <span className="rounded-full border border-border px-2 py-1 text-xs font-medium capitalize text-muted-foreground">{item.status}</span>
+                      <StatusPill tone={SEVERITY_TONES[item.severity] || "neutral"} withDot className="capitalize">{item.severity}</StatusPill>
+                      <StatusPill tone={STATUS_TONES[item.status] || "neutral"} className="capitalize">{item.status}</StatusPill>
                     </div>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {item.actionUrl ? <Link href={item.actionUrl} className="rounded-xl border border-border px-3 py-2 text-sm text-foreground hover:bg-muted">Open</Link> : null}
+                    {item.actionUrl ? <Link href={item.actionUrl} className="rounded-lg border border-border px-3 py-2 text-sm text-foreground transition hover:bg-muted">Open</Link> : null}
                     {item.status === "active" ? (
-                      <button onClick={() => acknowledge(item.id)} disabled={savingKey === item.id} className="rounded-xl bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">
+                      <button onClick={() => acknowledge(item.id)} disabled={savingKey === item.id} className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
                         {savingKey === item.id ? "Saving..." : "Acknowledge"}
                       </button>
                     ) : null}
                   </div>
                 </div>
-              )) : <div className="rounded-2xl border border-border bg-background p-4 text-sm text-muted-foreground">No alerts matched the current filters.</div>}
+              )) : <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">No alerts matched the current filters.</p>}
             </div>
-          </div>
+          </SectionCard>
         </div>
       </div>
     </div>

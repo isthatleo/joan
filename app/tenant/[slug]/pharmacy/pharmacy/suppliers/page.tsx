@@ -2,6 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Building2, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/PageHeader";
+import { SectionCard } from "@/components/SectionCard";
+import { StatCard } from "@/components/StatCard";
+import { StatusPill } from "@/components/StatusPill";
 
 type Supplier = { id: string; name: string; email?: string | null; phone?: string | null; contactPerson?: string | null; address?: string | null; rating?: number | null; inventoryItems?: number; active?: boolean };
 type SupplierPayload = { suppliers: Supplier[]; stats: { total: number; active: number; ratedHigh: number } };
@@ -41,29 +48,115 @@ export default function PharmacySuppliersPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-[0.3em] text-muted-foreground">Procurement</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Suppliers</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Maintain the vendor roster that supports replenishment, stock alerts, and sourcing decisions.</p>
-        </div>
-        <div className="flex gap-2"><button onClick={() => fetchSuppliers(true)} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />Refresh</button><button onClick={() => setShowForm((v) => !v)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"><Plus className="h-4 w-4" />Add Supplier</button></div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Procurement"
+        title="Suppliers"
+        subtitle="Maintain the vendor roster that supports replenishment, stock alerts, and sourcing decisions."
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={() => fetchSuppliers(true)}>
+              <RefreshCw className={refreshing ? "animate-spin" : undefined} />
+              Refresh
+            </Button>
+            <Button size="sm" onClick={() => setShowForm((v) => !v)}>
+              <Plus />
+              Add Supplier
+            </Button>
+          </>
+        }
+      />
 
       <div className="grid gap-4 md:grid-cols-3">
-        {[["Total suppliers", data?.stats.total ?? 0], ["Active suppliers", data?.stats.active ?? 0], ["Highly rated", data?.stats.ratedHigh ?? 0]].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{label}</p><p className="mt-3 text-2xl font-semibold text-foreground">{value}</p></div>)}
+        <StatCard title="Total suppliers" value={data?.stats.total ?? 0} tone="primary" />
+        <StatCard title="Active suppliers" value={data?.stats.active ?? 0} tone="success" />
+        <StatCard title="Highly rated" value={data?.stats.ratedHigh ?? 0} tone="info" />
       </div>
 
-      {showForm ? <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3"><input value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} placeholder="Supplier name" className="h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none" /><input value={form.contactPerson} onChange={(e) => setForm((s) => ({ ...s, contactPerson: e.target.value }))} placeholder="Contact person" className="h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none" /><input value={form.email} onChange={(e) => setForm((s) => ({ ...s, email: e.target.value }))} placeholder="Email" className="h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none" /><input value={form.phone} onChange={(e) => setForm((s) => ({ ...s, phone: e.target.value }))} placeholder="Phone" className="h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none" /><input value={form.address} onChange={(e) => setForm((s) => ({ ...s, address: e.target.value }))} placeholder="Address" className="h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none md:col-span-2" /><input type="number" min={1} max={5} value={form.rating} onChange={(e) => setForm((s) => ({ ...s, rating: Number(e.target.value) || 4 }))} className="h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none" /></div><div className="mt-4 flex justify-end gap-2"><button onClick={() => setShowForm(false)} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground">Close</button><button onClick={createSupplier} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Save supplier</button></div></div> : null}
+      {showForm ? (
+        <SectionCard title="Add supplier" description="Record vendor contact and rating details.">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="space-y-2">
+              <Label htmlFor="supplierName">Supplier name</Label>
+              <Input id="supplierName" value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} placeholder="Supplier name" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="contactPerson">Contact person</Label>
+              <Input id="contactPerson" value={form.contactPerson} onChange={(e) => setForm((s) => ({ ...s, contactPerson: e.target.value }))} placeholder="Contact person" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" type="email" value={form.email} onChange={(e) => setForm((s) => ({ ...s, email: e.target.value }))} placeholder="Email" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="phone">Phone</Label>
+              <Input id="phone" value={form.phone} onChange={(e) => setForm((s) => ({ ...s, phone: e.target.value }))} placeholder="Phone" />
+            </div>
+            <div className="space-y-2 md:col-span-2">
+              <Label htmlFor="address">Address</Label>
+              <Input id="address" value={form.address} onChange={(e) => setForm((s) => ({ ...s, address: e.target.value }))} placeholder="Address" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="rating">Rating</Label>
+              <Input
+                id="rating"
+                type="number"
+                min={1}
+                max={5}
+                value={form.rating}
+                onChange={(e) => setForm((s) => ({ ...s, rating: Number(e.target.value) || 4 }))}
+              />
+            </div>
+          </div>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowForm(false)}>Close</Button>
+            <Button onClick={createSupplier}>Save supplier</Button>
+          </div>
+        </SectionCard>
+      ) : null}
 
       <div className="grid gap-4 xl:grid-cols-2">
-        {loading ? <div className="col-span-full py-16 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" /></div> : data?.suppliers.map((supplier) => (
-          <div key={supplier.id} className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <div className="flex items-start justify-between gap-3"><div><div className="flex items-center gap-2"><Building2 className="h-4 w-4 text-primary" /><p className="font-medium text-foreground">{supplier.name}</p></div><p className="mt-1 text-xs text-muted-foreground">{supplier.contactPerson || "No contact recorded"}</p></div><button onClick={() => remove(supplier.id)} className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-300"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button></div>
-            <div className="mt-4 grid gap-2 text-xs text-muted-foreground"><div>Email: {supplier.email || "-"}</div><div>Phone: {supplier.phone || "-"}</div><div>Inventory items linked: {supplier.inventoryItems || 0}</div><div>Rating: {supplier.rating || "-"}/5</div></div>
-          </div>
-        ))}
+        {loading ? (
+          <SectionCard className="col-span-full">
+            <div className="py-16 text-center"><Loader2 className="mx-auto size-5 animate-spin text-primary" /></div>
+          </SectionCard>
+        ) : data?.suppliers.length ? data.suppliers.map((supplier) => (
+          <SectionCard key={supplier.id}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Building2 className="size-4 text-primary" />
+                  <p className="font-medium text-foreground">{supplier.name}</p>
+                  {typeof supplier.active === "boolean" ? (
+                    <StatusPill tone={supplier.active ? "success" : "neutral"} withDot>
+                      {supplier.active ? "Active" : "Inactive"}
+                    </StatusPill>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{supplier.contactPerson || "No contact recorded"}</p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => remove(supplier.id)}
+                className="border-destructive/30 bg-destructive-soft text-destructive-soft-foreground hover:bg-destructive/20"
+              >
+                <Trash2 />
+                Delete
+              </Button>
+            </div>
+            <div className="mt-4 grid gap-2 rounded-xl border border-border bg-background p-4 text-xs text-muted-foreground">
+              <div>Email: {supplier.email || "-"}</div>
+              <div>Phone: {supplier.phone || "-"}</div>
+              <div>Inventory items linked: {supplier.inventoryItems || 0}</div>
+              <div>Rating: {supplier.rating || "-"}/5</div>
+            </div>
+          </SectionCard>
+        )) : (
+          <SectionCard className="col-span-full">
+            <p className="py-12 text-center text-sm text-muted-foreground">No suppliers recorded.</p>
+          </SectionCard>
+        )}
       </div>
     </div>
   );

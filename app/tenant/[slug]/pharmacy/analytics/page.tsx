@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Download, Loader2, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/PageHeader";
+import { SectionCard } from "@/components/SectionCard";
+import { StatCard } from "@/components/StatCard";
 
 type AnalyticsPayload = { summary: { totalPrescriptions: number; filledPrescriptions: number; inventoryValue: number; lowStockItems: number; openAlerts: number; activeInteractionRisks: number; activeSuppliers: number }; trends: { labels: string[]; dispensed: number[]; revenue: number[] }; topMedications: Array<{ name: string; quantity: number }>; categoryMix: Record<string, number> };
 
@@ -48,27 +52,81 @@ export default function PharmacyAnalyticsPage() {
   const categoryEntries = useMemo(() => Object.entries(data?.categoryMix || {}), [data]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-[0.3em] text-muted-foreground">Analytics</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Pharmacy Analytics</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Operational and clinical performance signals across dispensing, stock, and medication demand.</p>
-        </div>
-        <div className="flex gap-2"><button onClick={() => fetchAnalytics(true)} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />Refresh</button><button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"><Download className="h-4 w-4" />Export CSV</button></div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Analytics"
+        title="Pharmacy Analytics"
+        subtitle="Operational and clinical performance signals across dispensing, stock, and medication demand."
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={() => fetchAnalytics(true)}>
+              <RefreshCw className={refreshing ? "animate-spin" : undefined} />
+              Refresh
+            </Button>
+            <Button variant="outline" size="sm" onClick={exportCsv}>
+              <Download />
+              Export CSV
+            </Button>
+          </>
+        }
+      />
       {error ? <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
 
       <div className="grid gap-4 md:grid-cols-4 xl:grid-cols-7">
-        {Object.entries(data?.summary || {}).map(([label, value]) => <div key={label} className="rounded-2xl border border-border bg-card p-4 shadow-sm"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{label.replace(/([A-Z])/g, " $1")}</p><p className="mt-3 text-2xl font-semibold text-foreground">{typeof value === "number" && label.toLowerCase().includes("value") ? `$${value.toFixed(2)}` : value}</p></div>)}
+        {Object.entries(data?.summary || {}).map(([label, value]) => {
+          const formatted = typeof value === "number" && label.toLowerCase().includes("value") ? `$${value.toFixed(2)}` : value;
+          return (
+            <StatCard
+              key={label}
+              title={label.replace(/([A-Z])/g, " $1")}
+              value={formatted}
+              tone={label.toLowerCase().includes("risk") || label.toLowerCase().includes("low") || label.toLowerCase().includes("alert") ? "warning" : "primary"}
+            />
+          );
+        })}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><h2 className="text-lg font-semibold text-foreground">Dispensing Trend</h2><div className="mt-4 space-y-3">{loading ? <div className="py-8 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" /></div> : data?.trends.labels.map((label, index) => <div key={label} className="rounded-xl border border-border bg-background p-4"><div className="flex items-center justify-between"><span className="text-sm font-medium text-foreground">{label}</span><span className="text-xs text-muted-foreground">{data.trends.dispensed[index]} dispensed / ${data.trends.revenue[index].toFixed(2)}</span></div></div>)}</div></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><h2 className="text-lg font-semibold text-foreground">Medication Demand</h2><div className="mt-4 space-y-3">{loading ? <div className="py-8 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" /></div> : data?.topMedications.map((item) => <div key={item.name} className="rounded-xl border border-border bg-background p-4"><div className="flex items-center justify-between"><span className="text-sm font-medium text-foreground">{item.name}</span><span className="text-xs text-muted-foreground">{item.quantity} units</span></div></div>)}</div></div>
+        <SectionCard title="Dispensing Trend" description="Dispensed volume and recorded revenue by period.">
+          <div className="space-y-3">
+            {loading ? (
+              <div className="py-8 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" /></div>
+            ) : data?.trends.labels.length ? data.trends.labels.map((label, index) => (
+              <div key={label} className="rounded-xl border border-border bg-background p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-foreground">{label}</span>
+                  <span className="text-xs text-muted-foreground">{data.trends.dispensed[index]} dispensed / ${data.trends.revenue[index].toFixed(2)}</span>
+                </div>
+              </div>
+            )) : <p className="text-sm text-muted-foreground">No trend data available.</p>}
+          </div>
+        </SectionCard>
+        <SectionCard title="Medication Demand" description="Most dispensed medications in the selected period.">
+          <div className="space-y-3">
+            {loading ? (
+              <div className="py-8 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" /></div>
+            ) : data?.topMedications.length ? data.topMedications.map((item) => (
+              <div key={item.name} className="rounded-xl border border-border bg-background p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-foreground">{item.name}</span>
+                  <span className="text-xs text-muted-foreground">{item.quantity} units</span>
+                </div>
+              </div>
+            )) : <p className="text-sm text-muted-foreground">No medication demand recorded.</p>}
+          </div>
+        </SectionCard>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><h2 className="text-lg font-semibold text-foreground">Inventory Category Mix</h2><div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">{categoryEntries.map(([label, value]) => <div key={label} className="rounded-xl border border-border bg-background p-4"><p className="text-sm font-medium text-foreground">{label}</p><p className="mt-2 text-xs text-muted-foreground">{value} stocked items</p></div>)}</div></div>
+      <SectionCard title="Inventory Category Mix" description="Stocked item distribution across pharmacy categories.">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {categoryEntries.map(([label, value]) => (
+            <div key={label} className="rounded-xl border border-border bg-background p-4">
+              <p className="text-sm font-medium text-foreground">{label}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{value} stocked items</p>
+            </div>
+          ))}
+        </div>
+      </SectionCard>
     </div>
   );
 }

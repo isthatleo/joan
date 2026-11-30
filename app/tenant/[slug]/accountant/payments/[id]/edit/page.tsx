@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader } from "@/components/ui";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -57,16 +59,16 @@ export default function EditPaymentPage() {
   if (!form) return <div className="flex h-full items-center justify-center"><Loader2 className="size-5 animate-spin" /></div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Link href={tenantPath(`/accountant/payments/${id}`)} className="rounded-lg border border-border p-2 hover:bg-muted">
-          <ArrowLeft className="size-4" />
-        </Link>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Edit Payment</p>
-          <h1 className="text-3xl font-bold">Update payment</h1>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Edit Payment"
+        title="Update payment"
+        actions={
+          <Link href={tenantPath(`/accountant/payments/${id}`)} className="rounded-lg border border-border p-2 hover:bg-muted" aria-label="Back to payment">
+            <ArrowLeft className="size-4" />
+          </Link>
+        }
+      />
 
       <div className="grid gap-4 rounded-xl border border-border bg-card p-6 md:grid-cols-2">
         <label className="space-y-2 text-sm"><span>Patient</span><input value={form.patientName || ""} readOnly className="h-10 w-full rounded-lg border border-border bg-muted px-3" /></label>

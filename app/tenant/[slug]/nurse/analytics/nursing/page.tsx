@@ -1,10 +1,10 @@
-﻿"use client";
+"use client";
 
 import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Download, FileText, Printer, RefreshCw } from "lucide-react";
-import { Button, PageHeader, SectionCard, Skeleton } from "@/components/ui";
+import { Button, PageHeader, SectionCard, Skeleton, StatCard } from "@/components/ui";
 
 function toCsv(rows: Array<Array<string | number>>) {
   return rows
@@ -112,20 +112,22 @@ export default function NurseReportsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow="NURSING / OPERATIONS"
         title="Nursing Reports"
         subtitle="Shift-ready operational reporting with real tenant metrics, printable report packs, and export actions."
+        className="mb-0"
         actions={<Button variant="outline" onClick={() => reportsQuery.refetch()} disabled={reportsQuery.isFetching}><RefreshCw className={`mr-2 h-4 w-4 ${reportsQuery.isFetching ? "animate-spin" : ""}`} />Refresh</Button>}
       />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {reportsQuery.isLoading ? Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-28 w-full" />) : (
           <>
-            <Stat title="Patients" value={stats?.totalPatients ?? 0} subtitle="Current monitored census" />
-            <Stat title="Occupied Beds" value={stats?.occupiedBeds ?? 0} subtitle="Active bed occupancy baseline" />
-            <Stat title="Pending Medications" value={stats?.pendingMedications ?? 0} subtitle="Medication lines still open" />
-            <Stat title="Open Care Tasks" value={stats?.openCareTasks ?? 0} subtitle="Tasks needing bedside closeout" />
+            <StatCard title="Patients" value={stats?.totalPatients ?? 0} subtitle="Current monitored census" tone="info" />
+            <StatCard title="Occupied Beds" value={stats?.occupiedBeds ?? 0} subtitle="Active bed occupancy baseline" tone="primary" />
+            <StatCard title="Pending Medications" value={stats?.pendingMedications ?? 0} subtitle="Medication lines still open" tone="warning" />
+            <StatCard title="Open Care Tasks" value={stats?.openCareTasks ?? 0} subtitle="Tasks needing bedside closeout" tone="success" />
           </>
         )}
       </div>
@@ -165,19 +167,17 @@ export default function NurseReportsPage() {
                   </div>
                 ))}
               </div>
-              <div className="grid gap-4 xl:grid-cols-[1fr_1fr]">
-                <div className="rounded-2xl border border-border bg-background p-5">
-                  <h3 className="text-sm font-semibold text-foreground">Operational Insights</h3>
-                  <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+              <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
+                <SectionCard title="Operational Insights">
+                  <ul className="space-y-2 text-sm text-muted-foreground">
                     {insights.map((insight) => (
                       <li key={insight}>{insight}</li>
                     ))}
                   </ul>
-                </div>
-                <div className="rounded-2xl border border-border bg-background p-5">
-                  <h3 className="text-sm font-semibold text-foreground">Export Behavior</h3>
-                  <p className="mt-2 text-sm text-muted-foreground">Print and preview open in a clean document window so the topbar and sidebar are not included in the exported output. CSV and HTML export as direct files.</p>
-                </div>
+                </SectionCard>
+                <SectionCard title="Export Behavior">
+                  <p className="text-sm text-muted-foreground">Print and preview open in a clean document window so the topbar and sidebar are not included in the exported output. CSV and HTML export as direct files.</p>
+                </SectionCard>
               </div>
             </div>
           )}
@@ -185,8 +185,4 @@ export default function NurseReportsPage() {
       </div>
     </div>
   );
-}
-
-function Stat({ title, value, subtitle }: { title: string; value: number; subtitle: string }) {
-  return <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">{title}</p><p className="mt-2 text-3xl font-semibold text-foreground">{value}</p><p className="mt-2 text-xs text-muted-foreground">{subtitle}</p></div>;
 }

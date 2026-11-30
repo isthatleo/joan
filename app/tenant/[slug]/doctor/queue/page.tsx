@@ -7,9 +7,9 @@ import { formatDistanceToNow } from "date-fns";
 import { Activity, CheckCircle2, Clock3, FlaskConical, History, Loader2, Mail, PhoneCall, Plus, RefreshCw, Search, Sparkles, Stethoscope, UserRound, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
-import { KPICard } from "@/components/KPICard";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 import { useTenantPath } from "@/hooks/useTenantPath";
-import { DEFAULT_HANDOFF_QUESTION, type CopilotNoteFocus, type CopilotOverview } from "@/lib/copilot/types";
+import { type CopilotNoteFocus, type CopilotOverview } from "@/lib/copilot/types";
 
 type QueueEntry = {
   id: string;
@@ -74,23 +74,19 @@ const emptyConsultation = () => ({
 
 const rel = (value: string | null) => (value ? formatDistanceToNow(new Date(value), { addSuffix: true }) : "-");
 
-const statusTone = (status: string | null) =>
-  status === "in-progress"
-    ? "bg-blue-500/10 text-blue-700 dark:text-blue-300"
-    : status === "called"
-      ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-      : status === "completed"
-        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-        : status === "no-show"
-          ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
-          : "bg-muted text-muted-foreground";
+const statusTone = (status: string | null): "neutral" | "success" | "warning" | "info" | "destructive" => {
+  if (status === "in-progress") return "info";
+  if (status === "called") return "warning";
+  if (status === "completed") return "success";
+  if (status === "no-show") return "destructive";
+  return "neutral";
+};
 
-const priorityTone = (priority: string | null) =>
-  priority === "critical"
-    ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
-    : priority === "urgent"
-      ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-      : "bg-muted text-muted-foreground";
+const priorityTone = (priority: string | null): "neutral" | "warning" | "destructive" => {
+  if (priority === "critical") return "destructive";
+  if (priority === "urgent") return "warning";
+  return "neutral";
+};
 
 export default function QueuePage() {
   const queryClient = useQueryClient();
@@ -276,82 +272,77 @@ export default function QueuePage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Patient Queue</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Live consultation queue, direct handoff, and lab ordering from the encounter.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => setAddOpen(true)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"><Plus className="h-4 w-4" />Add to Queue</button>
-          <button onClick={() => nextEntry && queueAction.mutate({ id: nextEntry.id, nextStatus: "called" })} disabled={!canCallNext} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-50"><PhoneCall className="h-4 w-4" />{queueAction.isPending && activeQueueAction?.id === nextEntry?.id ? "Calling..." : activeEntry ? "Patient Active" : "Call Next"}</button>
-          <button onClick={() => queueQuery.refetch()} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground"><RefreshCw className={`h-4 w-4 ${queueQuery.isRefetching ? "animate-spin" : ""}`} />Refresh</button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / PATIENT FLOW"
+        title="Patient Queue"
+        subtitle="Live consultation queue, direct handoff, and lab ordering from the encounter."
+        className="mb-0"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => setAddOpen(true)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors"><Plus className="h-4 w-4" />Add to Queue</button>
+            <button onClick={() => nextEntry && queueAction.mutate({ id: nextEntry.id, nextStatus: "called" })} disabled={!canCallNext} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/40 disabled:cursor-not-allowed disabled:opacity-50"><PhoneCall className="h-4 w-4" />{queueAction.isPending && activeQueueAction?.id === nextEntry?.id ? "Calling..." : activeEntry ? "Patient Active" : "Call Next"}</button>
+            <button onClick={() => queueQuery.refetch()} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/40"><RefreshCw className={`h-4 w-4 ${queueQuery.isRefetching ? "animate-spin" : ""}`} />Refresh</button>
+          </div>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <KPICard title="Waiting" value={queueQuery.data?.stats.waiting ?? 0} subtitle="Ready for review" tone="warning" icon={Clock3} />
-        <KPICard title="Called" value={queueQuery.data?.stats.called ?? 0} subtitle="In transition" tone="primary" icon={PhoneCall} />
-        <KPICard title="In Consultation" value={queueQuery.data?.stats.inProgress ?? 0} subtitle="Currently with you" tone="info" icon={Stethoscope} />
-        <KPICard title="Completed Today" value={queueQuery.data?.stats.completedToday ?? 0} subtitle="Closed encounters" tone="success" icon={CheckCircle2} />
-        <KPICard title="Avg Wait" value={`${queueQuery.data?.stats.averageWaitMinutes ?? 0} min`} subtitle="Across active queue" tone="danger" icon={Activity} />
+        <StatCard title="Waiting" value={queueQuery.data?.stats.waiting ?? 0} subtitle="Ready for review" tone="warning" icon={Clock3} />
+        <StatCard title="Called" value={queueQuery.data?.stats.called ?? 0} subtitle="In transition" tone="primary" icon={PhoneCall} />
+        <StatCard title="In Consultation" value={queueQuery.data?.stats.inProgress ?? 0} subtitle="Currently with you" tone="info" icon={Stethoscope} />
+        <StatCard title="Completed Today" value={queueQuery.data?.stats.completedToday ?? 0} subtitle="Closed encounters" tone="success" icon={CheckCircle2} />
+        <StatCard title="Avg Wait" value={`${queueQuery.data?.stats.averageWaitMinutes ?? 0} min`} subtitle="Across active queue" tone="destructive" icon={Activity} />
       </div>
 
       {copilotOverviewQuery.data && (
-        <div className="flex w-full flex-col gap-3 rounded-2xl border border-orange-200/70 bg-orange-50/60 p-4 dark:border-orange-500/20 dark:bg-orange-500/5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-500/15 text-orange-600 dark:text-orange-300">
-              <Sparkles className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-sm font-semibold text-foreground">Copilot</p>
-              <p className="text-sm text-muted-foreground">
-                {copilotOverviewQuery.data.labResultsToReview} lab results and {copilotOverviewQuery.data.prescriptionRefillsToReview} prescription refills need your review.
-              </p>
-            </div>
+        <SectionCard
+          title="Copilot Review Queue"
+          description="Items flagged for review before the next handoff."
+          leadIcon={<Sparkles className="h-4 w-4" />}
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              {copilotOverviewQuery.data.labResultsToReview} lab results and {copilotOverviewQuery.data.prescriptionRefillsToReview} prescription refills need your review.
+            </p>
+            <StatusPill tone="info" withDot className="shrink-0">Review pending</StatusPill>
           </div>
-          <span className="text-xs font-medium text-orange-800 dark:text-orange-200">
-            &ldquo;{DEFAULT_HANDOFF_QUESTION}&rdquo;
-          </span>
-        </div>
+        </SectionCard>
       )}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm xl:col-span-2">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">Operational Focus</p>
-          <h2 className="mt-2 text-xl font-semibold text-foreground">Queue readiness and consultation pressure</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Watch call volume, active consults, and critical queue items before advancing the next patient.</p>
-          <div className="mt-5 grid gap-3 md:grid-cols-3">
-            <div className="rounded-xl border border-border bg-background/70 p-4"><p className="text-xs uppercase tracking-wide text-muted-foreground">Needs Attention</p><p className="mt-2 text-2xl font-semibold text-foreground">{dueAttentionCount}</p></div>
-            <div className="rounded-xl border border-border bg-background/70 p-4"><p className="text-xs uppercase tracking-wide text-muted-foreground">Next Up</p><p className="mt-2 text-lg font-semibold text-foreground">{nextEntry?.patientName || "No one waiting"}</p></div>
-            <div className="rounded-xl border border-border bg-background/70 p-4"><p className="text-xs uppercase tracking-wide text-muted-foreground">Active Consultation</p><p className="mt-2 text-lg font-semibold text-foreground">{activeEntry?.patientName || "None"}</p></div>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <SectionCard
+          title="Operational Focus"
+          description="Queue readiness and consultation pressure before advancing the next patient."
+          className="xl:col-span-2"
+        >
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="rounded-xl border border-border bg-background/70 p-4"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Needs Attention</p><p className="mt-2 text-2xl font-semibold text-foreground">{dueAttentionCount}</p></div>
+            <div className="rounded-xl border border-border bg-background/70 p-4"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Next Up</p><p className="mt-2 text-lg font-semibold text-foreground">{nextEntry ? "Ready to call" : "No one waiting"}</p></div>
+            <div className="rounded-xl border border-border bg-background/70 p-4"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Active Consultation</p><p className="mt-2 text-lg font-semibold text-foreground">{activeEntry ? "In consultation" : "None"}</p></div>
           </div>
-        </div>
-        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">Queue Controls</h2>
-          <div className="mt-4 space-y-3 text-sm text-muted-foreground">
-            <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Use `Call Next` only when you are ready to receive the next waiting patient.</p>
-            <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Move the patient into `in-progress` before recording consultation notes.</p>
-            <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Only mark `no-show` after the patient misses the call and cannot be reached.</p>
+        </SectionCard>
+        <SectionCard title="Queue Controls" description="Keep the consultation flow consistent and auditable.">
+          <div className="space-y-3 text-sm text-muted-foreground">
+            <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Use Call Next only when you are ready to receive the next waiting patient.</p>
+            <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Move the queue item into in-progress before recording consultation notes.</p>
+            <p className="rounded-lg border border-border bg-background/70 px-4 py-3">Only mark no-show after the patient misses the call and cannot be reached.</p>
           </div>
-        </div>
+        </SectionCard>
       </div>
 
       {queueQuery.isError && (
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <SectionCard className="border-destructive/20 bg-destructive/5 text-sm text-destructive">
           {(queueQuery.error as Error).message}
-        </div>
+        </SectionCard>
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.2fr_2fr]">
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">Current Consultation</h2>
-              <p className="text-sm text-muted-foreground">The active patient on your desk.</p>
-            </div>
-            <Stethoscope className="h-5 w-5 text-muted-foreground" />
-          </div>
+        <SectionCard
+          title="Current Consultation"
+          description="Active consultation at your workstation."
+          leadIcon={<Stethoscope className="h-4 w-4" />}
+        >
 
           {activeEntry ? (
             <>
@@ -362,13 +353,13 @@ export default function QueuePage() {
                     <h3 className="text-2xl font-semibold text-foreground">{activeEntry.patientName}</h3>
                     <p className="mt-1 text-sm text-muted-foreground">{activeEntry.queueNumber || "Queue"} - {activeEntry.globalPatientId || "No patient number"}</p>
                   </div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${statusTone(activeEntry.status)}`}>{String(activeEntry.status || "waiting").replace("-", " ")}</span>
+                  <StatusPill tone={statusTone(activeEntry.status)} withDot className="capitalize">{String(activeEntry.status || "waiting").replace("-", " ")}</StatusPill>
                 </div>
                 <div className="mt-4 grid grid-cols-1 gap-3 text-sm text-muted-foreground sm:grid-cols-2">
-                  <div><p className="text-xs uppercase tracking-wide">Priority</p><span className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-medium capitalize ${priorityTone(activeEntry.priority)}`}>{activeEntry.priority || "routine"}</span></div>
-                  <div><p className="text-xs uppercase tracking-wide">Waiting Since</p><p className="mt-1 text-foreground">{rel(activeEntry.createdAt)}</p></div>
-                  <div><p className="text-xs uppercase tracking-wide">Contact</p><p className="mt-1 text-foreground">{activeEntry.patientPhone || activeEntry.patientEmail || "Not available"}</p></div>
-                  <div><p className="text-xs uppercase tracking-wide">Estimated Wait</p><p className="mt-1 text-foreground">{activeEntry.estimatedWaitMinutes ?? 0} min</p></div>
+                  <div><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Priority</p><StatusPill tone={priorityTone(activeEntry.priority)} withDot className="mt-1 capitalize">{activeEntry.priority || "routine"}</StatusPill></div>
+                  <div><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Waiting Since</p><p className="mt-1 text-foreground">{rel(activeEntry.createdAt)}</p></div>
+                  <div><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Contact</p><p className="mt-1 text-foreground">{activeEntry.patientPhone || activeEntry.patientEmail || "Not available"}</p></div>
+                  <div><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Estimated Wait</p><p className="mt-1 text-foreground">{activeEntry.estimatedWaitMinutes ?? 0} min</p></div>
                 </div>
               </div>
 
@@ -406,10 +397,8 @@ export default function QueuePage() {
             </div>
           )}
 
-          <div className="rounded-2xl border border-border bg-background/70 p-4">
-            <h3 className="text-sm font-semibold text-foreground">Next Up</h3>
-            <p className="text-xs text-muted-foreground">Ordered by queue position.</p>
-            <div className="mt-3 space-y-3">
+          <SectionCard title="Next Up" description="Ordered by queue position.">
+            <div className="space-y-3">
               {(queueQuery.data?.nextUp ?? []).length === 0 ? (
                 <p className="text-sm text-muted-foreground">No patients waiting right now.</p>
               ) : (
@@ -424,15 +413,13 @@ export default function QueuePage() {
                 ))
               )}
             </div>
-          </div>
-        </section>
+          </SectionCard>
+        </SectionCard>
 
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">Queue Worklist</h2>
-              <p className="text-sm text-muted-foreground">Search, triage, and complete the doctor queue.</p>
-            </div>
+        <SectionCard
+          title="Queue Worklist"
+          description="Search, triage, and complete the doctor queue."
+          actions={
             <div className="flex flex-col gap-2 sm:flex-row">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -442,19 +429,19 @@ export default function QueuePage() {
                 {statusOptions.map((option) => <option key={option} value={option}>{option}</option>)}
               </select>
             </div>
-          </div>
-
+          }
+        >
           <div className="overflow-hidden rounded-xl border border-border">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-border text-sm">
                 <thead className="bg-muted/40 text-left text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3 font-medium">Patient</th>
-                    <th className="px-4 py-3 font-medium">Queue</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 font-medium">Priority</th>
-                    <th className="px-4 py-3 font-medium">Wait</th>
-                    <th className="px-4 py-3 font-medium">Actions</th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Patient</th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Queue</th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Priority</th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Wait</th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border bg-card">
@@ -467,8 +454,8 @@ export default function QueuePage() {
                       <tr key={entry.id} className="align-top">
                         <td className="px-4 py-3"><div className="space-y-1"><p className="font-medium text-foreground">{entry.patientName}</p><p className="text-xs text-muted-foreground">{entry.globalPatientId || "No patient number"}</p><p className="text-xs text-muted-foreground">{entry.patientPhone || entry.patientEmail || "No contact on file"}</p></div></td>
                         <td className="px-4 py-3 text-foreground"><p>{entry.queueNumber || "-"}</p><p className="text-xs text-muted-foreground">Position {entry.position ?? "-"}</p></td>
-                        <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusTone(entry.status)}`}>{String(entry.status || "waiting").replace("-", " ")}</span></td>
-                        <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${priorityTone(entry.priority)}`}>{entry.priority || "routine"}</span></td>
+                        <td className="px-4 py-3"><StatusPill tone={statusTone(entry.status)} withDot className="capitalize">{String(entry.status || "waiting").replace("-", " ")}</StatusPill></td>
+                        <td className="px-4 py-3"><StatusPill tone={priorityTone(entry.priority)} withDot className="capitalize">{entry.priority || "routine"}</StatusPill></td>
                         <td className="px-4 py-3 text-foreground"><p>{entry.estimatedWaitMinutes ?? 0} min</p><p className="text-xs text-muted-foreground">Queued {rel(entry.createdAt)}</p></td>
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap gap-2">
@@ -487,30 +474,32 @@ export default function QueuePage() {
               </table>
             </div>
           </div>
-        </section>
+        </SectionCard>
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-foreground">Completed Queue Items</h2><p className="text-sm text-muted-foreground">Recent closed consultations and no-shows.</p></div><CheckCircle2 className="h-5 w-5 text-muted-foreground" /></div>
-          <div className="mt-4 space-y-3">
+        <SectionCard
+          title="Completed Queue Items"
+          description="Recent closed consultations and no-shows."
+          leadIcon={<CheckCircle2 className="h-4 w-4" />}
+        >
+          <div className="space-y-3">
             {recentCompleted.length === 0 ? <p className="text-sm text-muted-foreground">No completed encounters yet today.</p> : recentCompleted.map((entry) => (
               <div key={entry.id} className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
                 <div><p className="font-medium text-foreground">{entry.patientName}</p><p className="text-xs text-muted-foreground">{entry.queueNumber || "Queue item"} - {rel(entry.completedAt)}</p></div>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusTone(entry.status)}`}>{String(entry.status || "completed").replace("-", " ")}</span>
+                <StatusPill tone={statusTone(entry.status)} withDot className="capitalize">{String(entry.status || "completed").replace("-", " ")}</StatusPill>
               </div>
             ))}
           </div>
-        </section>
+        </SectionCard>
 
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-lg font-semibold text-foreground">Queue Protocol</h2>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
+        <SectionCard title="Queue Protocol" description="A consistent handoff sequence for every encounter.">
+          <div className="grid gap-3 md:grid-cols-2">
             {["Add the patient to your queue with the correct priority.", "Call and move the patient into consultation when ready.", "Capture symptoms, assessment, diagnosis, and plan in one place.", "Raise a lab order directly from the consultation if tests are required."].map((item) => (
               <div key={item} className="rounded-xl border border-border bg-background/70 p-4 text-sm text-foreground">{item}</div>
             ))}
           </div>
-        </section>
+        </SectionCard>
       </div>
 
       {addOpen && (
@@ -554,7 +543,7 @@ export default function QueuePage() {
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4">
           <div className="mx-auto w-full max-w-4xl rounded-2xl border border-border bg-background p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
-              <div><h2 className="text-xl font-semibold text-foreground">Consultation Workspace</h2><p className="mt-1 text-sm text-muted-foreground">Capture the encounter for {consultationEntry.patientName} and send tests to the lab when needed.</p></div>
+              <div><h2 className="text-xl font-semibold text-foreground">Consultation Workspace</h2><p className="mt-1 text-sm text-muted-foreground">Capture the encounter and send tests to the lab when needed.</p></div>
               <button onClick={closeConsultation} className="rounded-lg border border-border p-2 text-muted-foreground"><XCircle className="h-4 w-4" /></button>
             </div>
 

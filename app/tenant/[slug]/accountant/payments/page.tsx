@@ -1,5 +1,8 @@
 "use client";
 
+import { PageHeader, SectionCard, KPICard } from "@/components/ui";
+
+
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import {
@@ -321,54 +324,53 @@ export default function AccountantPaymentsPage() {
   };
 
   return (
-    <div ref={exportRef} className="space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Accountant Dashboard</p>
-          <h1 className="text-3xl font-bold text-foreground mt-1">Payment Processing</h1>
-          <p className="text-sm text-muted-foreground mt-1">Track and manage all payment transactions.</p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => fetchPayments()}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all disabled:opacity-50"
-          >
-            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-          <button
-            onClick={() => exportPayments("pdf")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
-          >
-            <Download className="size-4" />
-            Export PDF
-          </button>
-          <button
-            onClick={() => exportPayments("png")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
-          >
-            <Eye className="size-4" />
-            Export PNG
-          </button>
-          <button
-            onClick={() => exportPayments("csv")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
-          >
-            <FileText className="size-4" />
-            Export CSV
-          </button>
-          <Link
-            href={tenantPath("/accountant/payments/new")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold shadow-sm hover:opacity-90"
-            style={{ backgroundColor: orange }}
-          >
-            <Plus className="size-4" />
-            Record Payment
-          </Link>
-        </div>
-      </div>
+    <div ref={exportRef} className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Financial Operations"
+        title="Payment Processing"
+        subtitle="Track and manage all payment transactions."
+        actions={
+          <div className="flex gap-2">
+            <button
+              onClick={() => fetchPayments()}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all disabled:opacity-50"
+            >
+              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+            <button
+              onClick={() => exportPayments("pdf")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
+            >
+              <Download className="size-4" />
+              Export PDF
+            </button>
+            <button
+              onClick={() => exportPayments("png")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
+            >
+              <Eye className="size-4" />
+              Export PNG
+            </button>
+            <button
+              onClick={() => exportPayments("csv")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
+            >
+              <FileText className="size-4" />
+              Export CSV
+            </button>
+            <Link
+              href={tenantPath("/accountant/payments/new")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold shadow-sm hover:opacity-90"
+              style={{ backgroundColor: orange }}
+            >
+              <Plus className="size-4" />
+              Record Payment
+            </Link>
+          </div>
+        }
+      />
 
       {errorMessage && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -378,73 +380,42 @@ export default function AccountantPaymentsPage() {
 
       {/* Payment Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Total Payments</p>
-              <p className="text-2xl font-bold text-foreground">
-                {stats?.totalPayments || 0}
-              </p>
-            </div>
-            <div className="size-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-              <DollarSign className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Total Payments"
+          value={<>{stats?.totalPayments || 0}</>}
+          icon={DollarSign}
+          tone="info"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Completed</p>
-              <p className="text-2xl font-bold text-foreground">
-                {stats?.completedPayments || 0}
-              </p>
-              <p className="text-xs text-green-600 mt-1">
-                {stats?.totalPayments ? Math.round((stats.completedPayments / stats.totalPayments) * 100) : 0}% success rate
-              </p>
-            </div>
-            <div className="size-12 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-              <CheckCircle className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Completed"
+          value={<>{stats?.completedPayments || 0}</>}
+          subtitle={<>{stats?.totalPayments ? Math.round((stats.completedPayments / stats.totalPayments) * 100) : 0}% success rate</>}
+          icon={CheckCircle}
+          tone="success"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Total Revenue</p>
-              <p className="text-2xl font-bold text-foreground">
-                ${stats?.totalAmount?.toLocaleString() || '0'}
-              </p>
-              <p className="text-xs text-blue-600 mt-1">This month</p>
-            </div>
-            <div className="size-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-              <TrendingUp className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Total Revenue"
+          value={<>${stats?.totalAmount?.toLocaleString() || '0'}</>}
+          subtitle={<>This month</>}
+          icon={TrendingUp}
+          tone="info"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Failed Payments</p>
-              <p className="text-2xl font-bold text-foreground">
-                {stats?.failedPayments || 0}
-              </p>
-              <p className="text-xs text-red-600 mt-1">Require attention</p>
-            </div>
-            <div className="size-12 rounded-full bg-red-50 flex items-center justify-center text-red-600">
-              <AlertCircle className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Failed Payments"
+          value={<>{stats?.failedPayments || 0}</>}
+          subtitle={<>Require attention</>}
+          icon={AlertCircle}
+          tone="destructive"
+        />
       </div>
 
       {/* Payment Methods Breakdown */}
-      <div className="bg-card border border-border rounded-xl p-6">
+      <SectionCard title="Payment Methods">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-foreground">Payment Methods</h3>
-          <BarChart3 className="size-5 text-muted-foreground" />
+                    <BarChart3 className="size-5 text-muted-foreground" />
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
           {methodStats.length === 0 ? (
@@ -473,7 +444,7 @@ export default function AccountantPaymentsPage() {
             </button>
           ))}
         </div>
-      </div>
+      </SectionCard>
 
       {/* Filters and Search */}
       <div className="bg-card border border-border rounded-xl p-4">
@@ -574,7 +545,7 @@ export default function AccountantPaymentsPage() {
       )}
 
       {/* Payments Table */}
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
+      <SectionCard flush title="Payments Table">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 border-b border-border">
@@ -738,7 +709,7 @@ export default function AccountantPaymentsPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
 
       {refundTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">

@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader, KPICard } from "@/components/ui";
+
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -123,40 +125,38 @@ export default function AccountantReportDetailsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="space-y-2">
-          <Link href={tenantPath("/accountant/reports")} className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="size-4" />
-            Back To Reports
-          </Link>
-          <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Generated Report</p>
-            <h1 className="mt-1 text-3xl font-bold text-foreground">{report.name}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{report.description}</p>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Generated Report"
+        title={report.name}
+        subtitle={report.description}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link href={tenantPath("/accountant/reports")} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
+              <ArrowLeft className="size-4" />
+              Back To Reports
+            </Link>
+            <ActionButton
+              label="PDF"
+              icon={<Download className="size-4" />}
+              active={downloadingFormat === "pdf"}
+              onClick={() => downloadReport("pdf")}
+            />
+            <ActionButton
+              label="CSV"
+              icon={<FileSpreadsheet className="size-4" />}
+              active={downloadingFormat === "csv"}
+              onClick={() => downloadReport("csv")}
+            />
+            <ActionButton
+              label="HTML"
+              icon={<Mail className="size-4" />}
+              active={downloadingFormat === "html"}
+              onClick={() => downloadReport("html")}
+            />
           </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <ActionButton
-            label="PDF"
-            icon={<Download className="size-4" />}
-            active={downloadingFormat === "pdf"}
-            onClick={() => downloadReport("pdf")}
-          />
-          <ActionButton
-            label="CSV"
-            icon={<FileSpreadsheet className="size-4" />}
-            active={downloadingFormat === "csv"}
-            onClick={() => downloadReport("csv")}
-          />
-          <ActionButton
-            label="HTML"
-            icon={<Mail className="size-4" />}
-            active={downloadingFormat === "html"}
-            onClick={() => downloadReport("html")}
-          />
-        </div>
-      </div>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
@@ -165,10 +165,7 @@ export default function AccountantReportDetailsPage() {
           { label: "Size", value: report.size },
           { label: "Generated", value: new Date(report.generatedAt).toLocaleString() },
         ].map((item) => (
-          <div key={item.label} className="rounded-xl border border-border bg-card p-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{item.label}</p>
-            <p className="mt-2 text-sm font-semibold text-foreground">{item.value}</p>
-          </div>
+          <KPICard key={item.label} title={item.label} value={item.value} />
         ))}
       </div>
 

@@ -1,6 +1,11 @@
 "use client";
-import { Card } from "@/components/ui/card";
-import { TrendingUp, Users, DollarSign, Activity, Clock, Calendar } from "lucide-react";
+import {
+  Activity,
+  Clock,
+  DollarSign,
+  Users,
+} from "lucide-react";
+import { Button, PageHeader, SectionCard, StatCard } from "@/components/ui";
 
 export default function AnalyticsPage() {
   const hospitalStats = {
@@ -29,95 +34,81 @@ export default function AnalyticsPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Header Card */}
-      <Card className="p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Hospital Analytics</h1>
-            <p className="text-gray-600 dark:text-gray-400 mt-1">
-              Performance insights and operational metrics
-            </p>
-          </div>
-          <div className="flex items-center space-x-4">
-            <select className="px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="WORKSPACE / ANALYTICS"
+        title="Hospital Analytics"
+        subtitle="Performance insights and operational metrics"
+        className="mb-0"
+        actions={
+          <>
+            <select
+              aria-label="Reporting period"
+              className="h-9 rounded-lg border border-border bg-card px-3 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+            >
               <option>Last 24 hours</option>
               <option>Last 7 days</option>
               <option>Last 30 days</option>
             </select>
-            <button className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
-              Export Report
-            </button>
-          </div>
-        </div>
-      </Card>
+            <Button>Export Report</Button>
+          </>
+        }
+      />
 
-      {/* Key Performance Indicators */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <Card className="p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Patients Today</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">{hospitalStats.patientsToday}</p>
-              <p className="text-sm text-green-600 mt-1">+12% from yesterday</p>
-            </div>
-            <Users className="w-8 h-8 text-blue-600" />
-          </div>
-        </Card>
-        <Card className="p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Avg Wait Time</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">{hospitalStats.avgWaitTime}min</p>
-              <p className="text-sm text-red-600 mt-1">+3min from yesterday</p>
-            </div>
-            <Clock className="w-8 h-8 text-orange-600" />
-          </div>
-        </Card>
-        <Card className="p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Bed Occupancy</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">{hospitalStats.bedOccupancy}%</p>
-              <p className="text-sm text-green-600 mt-1">Optimal range</p>
-            </div>
-            <Activity className="w-8 h-8 text-green-600" />
-          </div>
-        </Card>
-        <Card className="p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Revenue Today</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">${hospitalStats.revenueToday.toLocaleString()}</p>
-              <p className="text-sm text-green-600 mt-1">+8% from yesterday</p>
-            </div>
-            <DollarSign className="w-8 h-8 text-purple-600" />
-          </div>
-        </Card>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          title="Patients Today"
+          value={hospitalStats.patientsToday}
+          subtitle="from yesterday"
+          icon={Users}
+          tone="info"
+          trend={{ value: "+12%", direction: "up" }}
+        />
+        <StatCard
+          title="Avg Wait Time"
+          value={`${hospitalStats.avgWaitTime}min`}
+          subtitle="from yesterday"
+          icon={Clock}
+          tone="warning"
+          trend={{ value: "+3min", direction: "down" }}
+        />
+        <StatCard
+          title="Bed Occupancy"
+          value={`${hospitalStats.bedOccupancy}%`}
+          subtitle="Optimal range"
+          icon={Activity}
+          tone="success"
+        />
+        <StatCard
+          title="Revenue Today"
+          value={`$${hospitalStats.revenueToday.toLocaleString()}`}
+          subtitle="from yesterday"
+          icon={DollarSign}
+          tone="primary"
+          trend={{ value: "+8%", direction: "up" }}
+        />
       </div>
 
-      {/* Department Performance */}
-      <Card className="p-6">
-        <h2 className="text-xl font-bold mb-6">Department Performance</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <SectionCard title="Department Performance" description="Volume, wait time and satisfaction by service line">
+        <div className="grid gap-4 md:grid-cols-2">
           {departmentPerformance.map((dept, index) => (
-            <div key={index} className="p-4 border border-gray-200 dark:border-slate-600 rounded-lg">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-gray-900 dark:text-white">{dept.name}</h3>
-                <span className="text-sm text-gray-600 dark:text-gray-400">{dept.patients} patients</span>
+            <div key={index} className="rounded-xl border border-border bg-muted/20 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold text-foreground">{dept.name}</h3>
+                <span className="text-xs tabular-nums text-muted-foreground">{dept.patients} patients</span>
               </div>
-              <div className="space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600 dark:text-gray-400">Avg Wait Time</span>
-                  <span className="font-medium">{dept.avgWait} min</span>
+              <div className="mt-3 space-y-2 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">Avg Wait Time</span>
+                  <span className="font-medium tabular-nums text-foreground">{dept.avgWait} min</span>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600 dark:text-gray-400">Satisfaction</span>
-                  <span className="font-medium">{dept.satisfaction}/5.0 ⭐</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">Satisfaction</span>
+                  <span className="font-medium tabular-nums text-foreground">{dept.satisfaction}/5.0 ⭐</span>
                 </div>
-                <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-2 mt-2">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                   <div
-                    className="bg-blue-600 h-2 rounded-full"
+                    className="h-2 rounded-full bg-primary"
                     style={{ width: `${(dept.satisfaction / 5) * 100}%` }}
                   />
                 </div>
@@ -125,77 +116,68 @@ export default function AnalyticsPage() {
             </div>
           ))}
         </div>
-      </Card>
+      </SectionCard>
 
-      {/* Hourly Traffic & Staff Metrics */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="p-6">
-          <h2 className="text-xl font-bold mb-6">Hourly Patient Traffic</h2>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <SectionCard title="Hourly Patient Traffic" description="Arrival volume by time block">
           <div className="space-y-3">
             {hourlyTraffic.map((hour, index) => (
-              <div key={index} className="flex items-center justify-between">
-                <span className="text-sm font-medium w-16">{hour.hour}</span>
-                <div className="flex-1 mx-4">
-                  <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-3">
-                    <div
-                      className="bg-blue-600 h-3 rounded-full"
-                      style={{ width: `${(hour.patients / 50) * 100}%` }}
-                    />
-                  </div>
+              <div key={index} className="flex items-center gap-3">
+                <span className="w-14 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{hour.hour}</span>
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-2 rounded-full bg-primary"
+                    style={{ width: `${(hour.patients / 50) * 100}%` }}
+                  />
                 </div>
-                <span className="text-sm font-medium w-12 text-right">{hour.patients}</span>
+                <span className="w-10 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">{hour.patients}</span>
               </div>
             ))}
           </div>
-        </Card>
+        </SectionCard>
 
-        <Card className="p-6">
-          <h2 className="text-xl font-bold mb-6">Staff & Resource Metrics</h2>
-          <div className="space-y-4">
-            <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-slate-800 rounded-lg">
-              <span className="text-sm font-medium">Staff on Duty</span>
-              <span className="text-lg font-bold text-blue-600">{hospitalStats.staffOnDuty}</span>
-            </div>
-            <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-slate-800 rounded-lg">
-              <span className="text-sm font-medium">Appointments Completed</span>
-              <span className="text-lg font-bold text-green-600">{hospitalStats.appointmentsCompleted}</span>
-            </div>
-            <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-slate-800 rounded-lg">
-              <span className="text-sm font-medium">Patient Satisfaction</span>
-              <span className="text-lg font-bold text-purple-600">4.6/5.0</span>
-            </div>
-            <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-slate-800 rounded-lg">
-              <span className="text-sm font-medium">Equipment Utilization</span>
-              <span className="text-lg font-bold text-emerald-600">87%</span>
-            </div>
+        <SectionCard title="Staff & Resource Metrics" description="Current operating position">
+          <div className="space-y-2">
+            {[
+              { label: "Staff on Duty", value: hospitalStats.staffOnDuty, tone: "text-primary-soft-foreground" },
+              { label: "Appointments Completed", value: hospitalStats.appointmentsCompleted, tone: "text-success-soft-foreground" },
+              { label: "Patient Satisfaction", value: "4.6/5.0", tone: "text-info-soft-foreground" },
+              { label: "Equipment Utilization", value: "87%", tone: "text-primary-soft-foreground" },
+            ].map((metric) => (
+              <div
+                key={metric.label}
+                className="flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/20 px-4 py-3"
+              >
+                <span className="text-sm font-medium text-foreground">{metric.label}</span>
+                <span className={`text-base font-semibold tabular-nums ${metric.tone}`}>{metric.value}</span>
+              </div>
+            ))}
           </div>
-        </Card>
+        </SectionCard>
       </div>
 
-      {/* Trends & Insights */}
-      <Card className="p-6">
-        <h2 className="text-xl font-bold mb-6">Key Insights & Trends</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-4 bg-blue-50 dark:bg-blue-900 rounded-lg">
-            <h3 className="font-semibold text-blue-800 dark:text-blue-200 mb-2">Peak Hours</h3>
-            <p className="text-sm text-blue-700 dark:text-blue-300">
+      <SectionCard title="Key Insights & Trends" description="Signals for operational review">
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="rounded-xl border border-info/20 bg-info-soft p-4">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-info-soft-foreground">Peak Hours</h3>
+            <p className="mt-2 text-sm leading-relaxed text-foreground">
               Highest patient traffic between 12:00-16:00. Consider additional staffing during peak hours.
             </p>
           </div>
-          <div className="p-4 bg-green-50 dark:bg-green-900 rounded-lg">
-            <h3 className="font-semibold text-green-800 dark:text-green-200 mb-2">Performance</h3>
-            <p className="text-sm text-green-700 dark:text-green-300">
+          <div className="rounded-xl border border-success/20 bg-success-soft p-4">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-success-soft-foreground">Performance</h3>
+            <p className="mt-2 text-sm leading-relaxed text-foreground">
               Emergency department showing excellent response times. Keep up the great work!
             </p>
           </div>
-          <div className="p-4 bg-orange-50 dark:bg-orange-900 rounded-lg">
-            <h3 className="font-semibold text-orange-800 dark:text-orange-200 mb-2">Improvement Area</h3>
-            <p className="text-sm text-orange-700 dark:text-orange-300">
+          <div className="rounded-xl border border-warning/20 bg-warning-soft p-4">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-warning-soft-foreground">Improvement Area</h3>
+            <p className="mt-2 text-sm leading-relaxed text-foreground">
               Cardiology wait times have increased. Consider process optimization.
             </p>
           </div>
         </div>
-      </Card>
+      </SectionCard>
     </div>
   );
 }

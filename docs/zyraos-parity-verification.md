@@ -104,8 +104,8 @@ Joan’s authenticated UI now uses the Zyraos stationery vocabulary while keepin
 
 - Cool neutral page surfaces, warm orange accent, hairline borders, 14px radii and restrained shadows in `app/globals.css`.
 - Shared `PageHeader`, `StatCard` and `SectionCard` primitives use compact uppercase labels, tabular figures, gradient-tinted card surfaces and the thin accent rule seen in the Zyraos dashboard and mail system.
-- New `components/zyraos-dashboard.tsx` adds `DashboardMasthead`, `DashboardDefinitionList` and `DashboardQuickAction`, using monospaced system metadata and definition-list rows rather than school/auth wording.
-- The hospital control tower and platform command center use the masthead treatment with workspace/snapshot metadata. No student, school, Roxanne or credential language is introduced.
+- New `components/zyraos-dashboard.tsx` adds `DashboardMasthead`, `DashboardDefinitionList` and `DashboardQuickAction`, using monospaced system metadata and definition-list rows rather than institutional or credential wording.
+- The hospital control tower and platform command center use the masthead treatment with workspace/snapshot metadata. No student, institution, persona or credential language is introduced.
 
 Tenant branding still overrides the semantic `--primary` tokens, so each hospital’s configured colors continue to win over the platform default.
 

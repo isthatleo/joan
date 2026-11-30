@@ -4,7 +4,19 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { withTenantPrefix } from "@/lib/tenant-routing";
-import { ArrowLeft, BarChart3, Download, Loader2, RefreshCw, TrendingUp } from "lucide-react";
+import {
+  ArrowLeft,
+  BarChart3,
+  CheckCircle2,
+  Clock,
+  Download,
+  Loader2,
+  RefreshCw,
+  ShieldAlert,
+  TrendingUp,
+} from "lucide-react";
+import { PageHeader, SectionCard, StatCard } from "@/components/ui";
+import { DashboardDefinitionList } from "@/components/zyraos-dashboard";
 
 export default function LabAnalyticsPage() {
   const params = useParams();
@@ -39,16 +51,73 @@ export default function LabAnalyticsPage() {
   const priorityRows = useMemo(() => Object.entries(analytics?.ordersByPriority || {}), [analytics]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4"><div><Link href={path("/lab")} className="mb-3 inline-flex items-center gap-2 text-sm text-primary hover:underline"><ArrowLeft className="h-4 w-4" />Back to dashboard</Link><h1 className="text-3xl font-bold text-foreground">Analytics</h1><p className="mt-1 text-sm text-muted-foreground">Live order mix, turnaround, QC pass rate, and stock pressure.</p></div><div className="flex gap-2"><button onClick={() => load(true)} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />Refresh</button><button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"><Download className="h-4 w-4" />Export CSV</button></div></div>
-      {loading ? <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> : <>
-        <div className="grid gap-4 md:grid-cols-5">{[["Total Orders", analytics?.totalOrders], ["Completed", analytics?.completedOrders], ["Pending", analytics?.pendingOrders], ["Turnaround", `${analytics?.averageTurnaroundTime || 0}h`], ["QC Pass Rate", `${analytics?.qcPassRate || 0}%`]].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-border bg-card p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold text-foreground">{value || 0}</p></div>)}</div>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-2xl border border-border bg-card p-5"><div className="mb-4 flex items-center gap-2 font-semibold text-foreground"><BarChart3 className="h-5 w-5 text-primary" />Tests by Category</div><div className="space-y-3">{categoryRows.length === 0 ? <p className="text-sm text-muted-foreground">No category data yet.</p> : categoryRows.map(([name, count]) => <div key={name} className="flex items-center justify-between rounded-lg border border-border bg-background px-4 py-3"><span className="font-medium text-foreground">{name}</span><span className="text-muted-foreground">{String(count)}</span></div>)}</div></section>
-          <section className="rounded-2xl border border-border bg-card p-5"><div className="mb-4 flex items-center gap-2 font-semibold text-foreground"><TrendingUp className="h-5 w-5 text-primary" />Orders by Priority</div><div className="space-y-3">{priorityRows.length === 0 ? <p className="text-sm text-muted-foreground">No priority data yet.</p> : priorityRows.map(([name, count]) => <div key={name} className="flex items-center justify-between rounded-lg border border-border bg-background px-4 py-3"><span className="font-medium text-foreground">{name}</span><span className="text-muted-foreground">{String(count)}</span></div>)}</div></section>
-        </div>
-        <section className="rounded-2xl border border-border bg-card p-5"><h2 className="text-lg font-semibold text-foreground">Daily Volume</h2><p className="mb-4 text-sm text-muted-foreground">Recent order traffic from the live tenant dataset.</p><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">{(analytics?.dailyVolume || []).slice(-8).map((item: any) => <div key={item.date} className="rounded-xl border border-border bg-background p-4"><p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{new Date(item.date).toLocaleDateString()}</p><p className="mt-2 text-2xl font-semibold text-foreground">{item.count}</p><p className="mt-1 text-sm text-muted-foreground">orders</p></div>)}</div></section>
-      </>}
+    <div className="flex flex-col gap-6">
+      <Link href={path("/lab")} className="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-primary">
+        <ArrowLeft className="h-4 w-4" />Back to dashboard
+      </Link>
+      <PageHeader
+        eyebrow="Laboratory Analytics"
+        title="Analytics"
+        subtitle="Live order mix, turnaround, QC pass rate, and stock pressure."
+        className="mb-0"
+        actions={
+          <>
+            <button onClick={() => load(true)} className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2 text-sm font-medium text-foreground transition hover:bg-muted">
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />Refresh
+            </button>
+            <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90">
+              <Download className="h-4 w-4" />Export CSV
+            </button>
+          </>
+        }
+      />
+
+      {loading ? (
+        <div className="flex min-h-[40vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <StatCard title="Total Orders" value={analytics?.totalOrders ?? 0} icon={BarChart3} tone="primary" />
+            <StatCard title="Completed" value={analytics?.completedOrders ?? 0} icon={CheckCircle2} tone="success" />
+            <StatCard title="Pending" value={analytics?.pendingOrders ?? 0} icon={Clock} tone="warning" />
+            <StatCard title="Turnaround" value={`${analytics?.averageTurnaroundTime || 0}h`} icon={TrendingUp} tone="info" />
+            <StatCard title="QC Pass Rate" value={`${analytics?.qcPassRate || 0}%`} icon={ShieldAlert} tone="neutral" />
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <SectionCard title="Tests by Category" description="Order volume grouped by test category." leadIcon={<BarChart3 className="h-4 w-4" />}>
+              {categoryRows.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No category data yet.</p>
+              ) : (
+                <DashboardDefinitionList items={categoryRows.map(([name, count]) => ({ label: name, value: String(count), mono: true }))} />
+              )}
+            </SectionCard>
+            <SectionCard title="Orders by Priority" description="Worklist mix by assigned priority." leadIcon={<TrendingUp className="h-4 w-4" />}>
+              {priorityRows.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No priority data yet.</p>
+              ) : (
+                <DashboardDefinitionList items={priorityRows.map(([name, count]) => ({ label: name, value: String(count), mono: true }))} />
+              )}
+            </SectionCard>
+          </div>
+
+          <SectionCard title="Daily Volume" description="Recent order traffic from the live tenant dataset.">
+            {(analytics?.dailyVolume || []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No daily volume recorded yet.</p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {(analytics?.dailyVolume || []).slice(-8).map((item: any) => (
+                  <div key={item.date} className="rounded-xl border border-border bg-background p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{new Date(item.date).toLocaleDateString()}</p>
+                    <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{item.count}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">orders</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SectionCard>
+        </>
+      )}
     </div>
   );
 }

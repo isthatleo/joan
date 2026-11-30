@@ -1,59 +1,85 @@
 "use client";
+import { AlertCircle, FileText, Receipt } from "lucide-react";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 import { useInvoices } from "@/hooks/use-queries";
 
 export default function BillingPage() {
   const { data: invoices, isLoading } = useInvoices();
 
-  if (isLoading) return <div>Loading...</div>;
+  if (isLoading) {
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="rounded-xl border border-border bg-card px-5 py-4 text-sm text-muted-foreground shadow-sm">
+          Loading...
+        </div>
+      </div>
+    );
+  }
 
   const totalRevenue = invoices?.reduce((sum: number, inv: any) => sum + parseFloat(inv.totalAmount || 0), 0) || 0;
   const outstanding = invoices?.filter((inv: any) => inv.status !== "paid").length || 0;
 
   return (
-    <div>
-      <h1 className="text-3xl font-bold mb-6">Billing</h1>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="ADMINISTRATION / FINANCE"
+        title="Billing"
+        subtitle="Invoice activity and outstanding account balances"
+        className="mb-0"
+      />
 
-      <div className="grid grid-cols-3 gap-4 mb-6">
-        <div className="bg-white p-4 rounded-lg shadow">
-          <p className="text-gray-600">Total Revenue</p>
-          <h2 className="text-2xl font-bold">${totalRevenue.toFixed(2)}</h2>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow">
-          <p className="text-gray-600">Outstanding</p>
-          <h2 className="text-2xl font-bold">{outstanding}</h2>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow">
-          <p className="text-gray-600">Invoices</p>
-          <h2 className="text-2xl font-bold">{invoices?.length || 0}</h2>
-        </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <StatCard
+          title="Total Revenue"
+          value={`$${totalRevenue.toFixed(2)}`}
+          icon={Receipt}
+          tone="success"
+        />
+        <StatCard
+          title="Outstanding"
+          value={outstanding}
+          subtitle="Invoices awaiting settlement"
+          icon={AlertCircle}
+          tone="warning"
+        />
+        <StatCard
+          title="Invoices"
+          value={invoices?.length || 0}
+          icon={FileText}
+          tone="info"
+        />
       </div>
 
-      <div className="bg-white rounded-lg shadow overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-gray-100">
-            <tr>
-              <th className="p-4 text-left">Invoice ID</th>
-              <th className="p-4 text-left">Patient</th>
-              <th className="p-4 text-left">Amount</th>
-              <th className="p-4 text-left">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {invoices?.map((inv: any) => (
-              <tr key={inv.id} className="border-t">
-                <td className="p-4">{inv.id}</td>
-                <td className="p-4">{inv.patientId}</td>
-                <td className="p-4">${parseFloat(inv.totalAmount || 0).toFixed(2)}</td>
-                <td className="p-4">
-                  <span className={`px-2 py-1 rounded ${inv.status === "paid" ? "bg-green-100" : "bg-yellow-100"}`}>
-                    {inv.status}
-                  </span>
-                </td>
+      <SectionCard title="Invoice Ledger" description="Billing records" flush>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-y border-border bg-muted/40">
+              <tr className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                <th className="px-5 py-3 text-left">Invoice ID</th>
+                <th className="px-5 py-3 text-left">Patient</th>
+                <th className="px-5 py-3 text-right">Amount</th>
+                <th className="px-5 py-3 text-left">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {invoices?.map((inv: any) => (
+                <tr key={inv.id} className="transition-colors hover:bg-muted/30">
+                  <td className="px-5 py-3 font-mono text-xs tabular-nums text-foreground">{inv.id}</td>
+                  <td className="px-5 py-3 text-muted-foreground">{inv.patientId}</td>
+                  <td className="px-5 py-3 text-right font-medium tabular-nums text-foreground">
+                    ${parseFloat(inv.totalAmount || 0).toFixed(2)}
+                  </td>
+                  <td className="px-5 py-3">
+                    <StatusPill tone={inv.status === "paid" ? "success" : "warning"} withDot>
+                      {inv.status}
+                    </StatusPill>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </SectionCard>
     </div>
   );
 }

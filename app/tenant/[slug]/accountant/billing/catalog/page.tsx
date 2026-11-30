@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader, KPICard } from "@/components/ui";
+
 import { useEffect, useMemo, useState } from "react";
 import { useParams, usePathname } from "next/navigation";
 import { AlertTriangle, CheckCircle2, CreditCard, Loader2, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
@@ -126,44 +128,43 @@ export default function AccountantPricingCatalogPage() {
   const moneyLabel = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value || 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-[0.3em] text-muted-foreground">Accountant Billing Control</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Pricing Catalog</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Set consultation fees, lab tariffs, and medication overrides. Currency is inherited from hospital admin tenant settings.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={() => fetchCatalog(true)} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted">
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-          <button
-            disabled={saving || hasInvalidRows}
-            onClick={saveCatalog}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-          >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            Save Pricing
-          </button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Billing Control"
+        title="Pricing Catalog"
+        subtitle="Set consultation fees, lab tariffs, and medication overrides. Currency is inherited from hospital admin tenant settings."
+        actions={
+          <div className="flex gap-2">
+            <button onClick={() => fetchCatalog(true)} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted">
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+            <button
+              disabled={saving || hasInvalidRows}
+              onClick={saveCatalog}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              Save Pricing
+            </button>
+          </div>
+        }
+      />
 
       <div className="grid gap-4 md:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Tenant Currency</p>
-          <p className="mt-3 text-2xl font-semibold text-foreground">{currency}</p>
-          <p className="mt-2 text-xs text-muted-foreground">Managed by hospital admin system settings.</p>
-        </div>
-        <MetricCard label="Consultation Fee" value={moneyLabel(Number(consultationFee))} />
-        <MetricCard label="Lab Default" value={moneyLabel(Number(labDefaultFee))} />
-        <MetricCard label="Medication Default" value={moneyLabel(Number(medicationDefaultUnitPrice))} />
+        <KPICard
+          title="Tenant Currency"
+          value={currency}
+          subtitle="Managed by hospital admin system settings."
+          tone="info"
+        />
+        <KPICard title="Consultation Fee" value={moneyLabel(Number(consultationFee))} tone="primary" />
+        <KPICard title="Lab Default" value={moneyLabel(Number(labDefaultFee))} tone="primary" />
+        <KPICard title="Medication Default" value={moneyLabel(Number(medicationDefaultUnitPrice))} tone="primary" />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
             <div className="mb-4 flex items-center gap-3">
               <CreditCard className="h-5 w-5 text-primary" />
@@ -198,7 +199,7 @@ export default function AccountantPricingCatalogPage() {
           />
         </div>
 
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
             <div className="mb-4 flex items-center gap-3">
               <AlertTriangle className="h-5 w-5 text-amber-500" />
@@ -256,14 +257,6 @@ export default function AccountantPricingCatalogPage() {
   );
 }
 
-function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{label}</p>
-      <p className="mt-3 text-2xl font-semibold text-foreground">{value}</p>
-    </div>
-  );
-}
 
 function MoneyField({
   label,

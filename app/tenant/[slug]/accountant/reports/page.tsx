@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader, SectionCard } from "@/components/ui";
+
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import {
@@ -299,24 +301,24 @@ export default function AccountantReportsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Accountant Dashboard</p>
-          <h1 className="text-3xl font-bold text-foreground mt-1">Reports & Analytics</h1>
-          <p className="text-sm text-muted-foreground mt-1">Generate branded financial reports from live tenant data.</p>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={() => fetchReportsData({ silent: true })} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all">
-            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-          <Link href={tenantPath("/accountant/reports/custom")} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold shadow-sm hover:opacity-90" style={{ backgroundColor: orange }}>
-            <Plus className="size-4" />
-            Custom Report
-          </Link>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Financial Operations"
+        title="Reports & Analytics"
+        subtitle="Generate branded financial reports from live tenant data."
+        actions={
+          <div className="flex gap-2">
+            <button onClick={() => fetchReportsData({ silent: true })} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all">
+              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+            <Link href={tenantPath("/accountant/reports/custom")} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold shadow-sm hover:opacity-90" style={{ backgroundColor: orange }}>
+              <Plus className="size-4" />
+              Custom Report
+            </Link>
+          </div>
+        }
+      />
 
       <div className="bg-card border border-border rounded-xl p-1">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-1">
@@ -361,10 +363,9 @@ export default function AccountantReportsPage() {
       </div>
 
       {activeTab === "scheduled" && scheduleEditor && (
-        <div className="bg-card border border-border rounded-xl p-6 space-y-4">
+        <SectionCard title={scheduleEditor.mode === "create" ? "Schedule Report" : "Edit Scheduled Report"}>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-foreground">{scheduleEditor.mode === "create" ? "Schedule Report" : "Edit Scheduled Report"}</h2>
               <p className="text-sm text-muted-foreground">Control recipients, frequency, and delivery format.</p>
             </div>
             <button onClick={() => setScheduleEditor(null)} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted">Cancel</button>
@@ -390,7 +391,7 @@ export default function AccountantReportsPage() {
             {savingSchedule ? <Loader2 className="size-4 animate-spin" /> : <Calendar className="size-4" />}
             Save Schedule
           </button>
-        </div>
+        </SectionCard>
       )}
 
       {activeTab === "generated" && (

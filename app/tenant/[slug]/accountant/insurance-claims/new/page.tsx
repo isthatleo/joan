@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader, SectionCard } from "@/components/ui";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -121,11 +123,14 @@ export default function NewInsuranceClaimPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Link href={tenantPath("/accountant/insurance-claims")} className="rounded-lg border border-border p-2 hover:bg-muted"><ArrowLeft className="size-4" /></Link>
-        <div><p className="text-xs uppercase tracking-wider text-muted-foreground">New Claim</p><h1 className="text-3xl font-bold">Create insurance claim</h1></div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="New Claim"
+        title="Create insurance claim"
+        actions={
+          <Link href={tenantPath("/accountant/insurance-claims")} className="rounded-lg border border-border p-2 hover:bg-muted" aria-label="Back to claims"><ArrowLeft className="size-4" /></Link>
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 rounded-xl border border-border bg-card p-6 lg:col-span-2">
@@ -159,15 +164,14 @@ export default function NewInsuranceClaimPage() {
           )}
         </div>
         <div className="space-y-4">
-          <div className="rounded-xl border border-border bg-card p-6">
-            <h2 className="mb-4 text-lg font-semibold">Claim Summary</h2>
-            <div className="space-y-3 text-sm">
+          <SectionCard title="Claim Summary">
+                        <div className="space-y-3 text-sm">
               <div className="flex justify-between"><span className="text-muted-foreground">Invoice balance</span><span>${Number(selectedInvoice?.amountDue || selectedInvoice?.totalAmount || 0).toFixed(2)}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Claim amount</span><span>${Number(form.claimAmount || 0).toFixed(2)}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Status</span><span className="capitalize">{form.status.replace(/_/g, " ")}</span></div>
             </div>
             <button onClick={submit} disabled={saving || loading} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}Create Claim</button>
-          </div>
+          </SectionCard>
           <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800"><div className="mb-2 flex items-center gap-2 font-semibold"><AlertCircle className="size-4" />Claim Guidance</div>Claims should match the linked invoice balance where possible and include the correct policy metadata for downstream adjudication.</div>
         </div>
       </div>

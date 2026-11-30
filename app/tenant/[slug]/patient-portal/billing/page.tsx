@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { CreditCard, RefreshCw, Wallet } from "lucide-react";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 
 type BillingData = {
   invoices: Array<{ id: string; invoiceNumber: string; description: string; status: string; amount: number; amountDue: number; dueDate?: string | null; createdAt?: string | null; notes?: string | null; items: any[]; payments: Array<{ id: string; method: string; amount: number; status: string; processedAt?: string | null }>; claims: Array<{ id: string; status: string; claimAmount: number; approvedAmount: number }> }>;
@@ -10,6 +11,13 @@ type BillingData = {
   policies: Array<{ id: string; provider?: string | null; policyNumber?: string | null }>;
   summary: { totalOutstanding: number; paidInvoices: number; openInvoices: number };
   currency: string;
+};
+
+const INVOICE_TONES: Record<string, "success" | "warning" | "info" | "destructive" | "neutral"> = {
+  paid: "success",
+  open: "info",
+  overdue: "warning",
+  cancelled: "destructive",
 };
 
 export default function PatientBillingPage() {
@@ -66,54 +74,52 @@ export default function PatientBillingPage() {
     }
   }
 
-  if (loading || !data) return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading billing workspace...</div>;
+  if (loading || !data) return <div className="flex min-h-64 items-center justify-center rounded-2xl border border-border bg-card text-sm text-muted-foreground">Loading billing workspace...</div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-border bg-card p-6 shadow-sm">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">Billing</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Visit billing and payment options</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Pay with enabled tenant methods here, or settle by cash, card, or insurance with the accountant.</p>
-        </div>
-        <button onClick={() => loadData()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><RefreshCw className={`mr-2 inline h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />Refresh</button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Billing"
+        title="Visit billing and payment options"
+        subtitle="Pay with enabled tenant methods here, or settle by cash, card, or insurance with the accountant."
+        actions={
+          <button onClick={() => loadData()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        }
+      />
 
       <div className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Outstanding</p><p className="mt-2 text-3xl font-semibold text-foreground">{formatter.format(data.summary.totalOutstanding)}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Open invoices</p><p className="mt-2 text-3xl font-semibold text-foreground">{data.summary.openInvoices}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Paid invoices</p><p className="mt-2 text-3xl font-semibold text-foreground">{data.summary.paidInvoices}</p></div>
+        <StatCard title="Outstanding" value={formatter.format(data.summary.totalOutstanding)} icon={Wallet} tone="warning" />
+        <StatCard title="Open invoices" value={data.summary.openInvoices} icon={CreditCard} tone="info" />
+        <StatCard title="Paid invoices" value={data.summary.paidInvoices} icon={CreditCard} tone="success" />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.3fr_0.95fr]">
-        <div className="space-y-4">
-          {data.invoices.map((invoice) => (
-            <button key={invoice.id} onClick={() => { setSelectedInvoice(invoice.id); setAmount(String(invoice.amountDue)); }} className={`w-full rounded-2xl border p-5 text-left shadow-sm transition ${selectedInvoice === invoice.id ? "border-primary bg-primary/5" : "border-border bg-card hover:bg-muted"}`}>
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p className="text-lg font-semibold text-foreground">{invoice.description}</p>
-                  <p className="text-sm text-muted-foreground">Invoice #{invoice.invoiceNumber}</p>
-                  <p className="mt-2 text-sm text-muted-foreground">Due {invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : "not set"}</p>
+        <SectionCard title="Invoices" description="Select an invoice to review or pay" leadIcon={<Wallet className="h-4 w-4" />}>
+          <div className="space-y-3">
+            {data.invoices.map((invoice) => (
+              <button key={invoice.id} onClick={() => { setSelectedInvoice(invoice.id); setAmount(String(invoice.amountDue)); }} className={`w-full rounded-xl border p-4 text-left shadow-sm transition ${selectedInvoice === invoice.id ? "border-primary bg-primary/5" : "border-border bg-background hover:bg-muted"}`}>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className="font-semibold text-foreground">{invoice.description}</p>
+                    <p className="text-sm text-muted-foreground">Invoice #{invoice.invoiceNumber}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">Due {invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : "not set"}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-lg font-semibold tabular-nums text-foreground">{formatter.format(invoice.amountDue)}</p>
+                    <StatusPill tone={INVOICE_TONES[invoice.status] || "neutral"} withDot className="mt-1 capitalize">{invoice.status}</StatusPill>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-xl font-semibold text-foreground">{formatter.format(invoice.amountDue)}</p>
-                  <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium capitalize text-primary">{invoice.status}</span>
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
+              </button>
+            ))}
+          </div>
+        </SectionCard>
 
         <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-primary/10 p-3 text-primary"><Wallet className="h-5 w-5" /></div>
-              <div>
-                <h2 className="text-lg font-semibold text-foreground">Make a payment</h2>
-                <p className="text-sm text-muted-foreground">Submit payment or payment intent for this invoice.</p>
-              </div>
-            </div>
-            <div className="mt-4 space-y-3">
+          <SectionCard title="Make a payment" description="Submit payment or payment intent for this invoice." leadIcon={<CreditCard className="h-4 w-4" />}>
+            <div className="space-y-3">
               <select value={selectedInvoice} onChange={(e) => setSelectedInvoice(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground">
                 <option value="">Select invoice</option>
                 {data.invoices.map((invoice) => <option key={invoice.id} value={invoice.id}>{invoice.description} - {formatter.format(invoice.amountDue)}</option>)}
@@ -124,27 +130,31 @@ export default function PatientBillingPage() {
               {paymentMethod === "insurance" ? <select value={policyId} onChange={(e) => setPolicyId(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"><option value="">Select insurance policy</option>{data.policies.map((policy) => <option key={policy.id} value={policy.id}>{policy.provider} - {policy.policyNumber}</option>)}</select> : null}
               <input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" min="0" step="0.01" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" placeholder="Amount" />
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} className="min-h-24 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" placeholder="Payment notes" />
-              <button onClick={submitPayment} disabled={submitting} className="w-full rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><CreditCard className="mr-2 inline h-4 w-4" />{submitting ? "Submitting..." : "Submit payment"}</button>
+              <button onClick={submitPayment} disabled={submitting} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+                <CreditCard className="h-4 w-4" />
+                {submitting ? "Submitting..." : "Submit payment"}
+              </button>
             </div>
-          </div>
+          </SectionCard>
 
-          {activeInvoice ? <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-foreground">Invoice activity</h2>
-            <div className="mt-4 space-y-3 text-sm text-muted-foreground">
-              {(activeInvoice.payments.length ? activeInvoice.payments : [{ id: "none", method: "none", amount: 0, status: "No payments yet" }]).map((payment) => (
-                <div key={payment.id} className="rounded-xl border border-border bg-background p-3">
-                  <p className="font-medium capitalize text-foreground">{payment.status}</p>
-                  <p>{payment.method.replace(/_/g, " ")} - {formatter.format(payment.amount)}</p>
-                </div>
-              ))}
-              {activeInvoice.claims.map((claim) => (
-                <div key={claim.id} className="rounded-xl border border-border bg-background p-3">
-                  <p className="font-medium capitalize text-foreground">Insurance claim {claim.status}</p>
-                  <p>Claimed {formatter.format(claim.claimAmount)} � Approved {formatter.format(claim.approvedAmount)}</p>
-                </div>
-              ))}
-            </div>
-          </div> : null}
+          {activeInvoice ? (
+            <SectionCard title="Invoice activity" description="Payments and claims recorded for this invoice">
+              <div className="space-y-3 text-sm text-muted-foreground">
+                {(activeInvoice.payments.length ? activeInvoice.payments : [{ id: "none", method: "none", amount: 0, status: "No payments yet" }]).map((payment) => (
+                  <div key={payment.id} className="rounded-xl border border-border bg-background p-3">
+                    <p className="font-medium capitalize text-foreground">{payment.status}</p>
+                    <p>{payment.method.replace(/_/g, " ")} - {formatter.format(payment.amount)}</p>
+                  </div>
+                ))}
+                {activeInvoice.claims.map((claim) => (
+                  <div key={claim.id} className="rounded-xl border border-border bg-background p-3">
+                    <p className="font-medium capitalize text-foreground">Insurance claim {claim.status}</p>
+                    <p>Claimed {formatter.format(claim.claimAmount)} - Approved {formatter.format(claim.approvedAmount)}</p>
+                  </div>
+                ))}
+              </div>
+            </SectionCard>
+          ) : null}
         </div>
       </div>
     </div>

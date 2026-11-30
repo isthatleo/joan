@@ -1,35 +1,40 @@
+import { AlertTriangle, ArrowLeft } from "lucide-react";
+import { Button, PageHeader, SectionCard } from "@/components/ui";
+
 export default function EmergencyModePage() {
   return (
-    <div className="h-screen bg-red-50 flex items-center justify-center">
-      <div className="max-w-2xl w-full space-y-6">
-        <div className="text-center">
-          <h1 className="text-5xl font-bold text-red-600 mb-4">EMERGENCY MODE</h1>
-          <p className="text-xl text-gray-600">Fast-track patient intake - no friction</p>
-        </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="OPERATIONS / EMERGENCY"
+        title="EMERGENCY MODE"
+        subtitle="Fast-track patient intake - no friction"
+        className="mb-0 border-destructive/30 bg-destructive-soft"
+      />
 
-        <div className="bg-white rounded-lg shadow-lg p-8 space-y-6">
-          <div className="space-y-4">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+        <SectionCard title="Rapid Patient Intake" description="Captures the details needed to route an urgent arrival">
+          <div className="space-y-5">
             <label className="block">
-              <span className="text-lg font-semibold">Patient Name</span>
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Patient Name</span>
               <input
                 type="text"
-                className="w-full mt-2 border rounded-lg px-4 py-3 text-lg"
+                className="mt-2 h-11 w-full rounded-lg border border-border bg-card px-4 text-base text-foreground shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                 placeholder="Enter name"
               />
             </label>
 
             <label className="block">
-              <span className="text-lg font-semibold">Critical Symptoms</span>
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Critical Symptoms</span>
               <textarea
-                className="w-full mt-2 border rounded-lg px-4 py-3"
+                className="mt-2 w-full rounded-lg border border-border bg-card px-4 py-3 text-base text-foreground shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                 rows={4}
                 placeholder="List critical symptoms..."
               />
             </label>
 
             <label className="block">
-              <span className="text-lg font-semibold">Priority</span>
-              <select className="w-full mt-2 border rounded-lg px-4 py-3">
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Priority</span>
+              <select className="mt-2 h-11 w-full rounded-lg border border-border bg-card px-4 text-base text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20">
                 <option>CRITICAL</option>
                 <option>EMERGENCY</option>
                 <option>URGENT</option>
@@ -37,23 +42,23 @@ export default function EmergencyModePage() {
             </label>
           </div>
 
-          <button className="w-full bg-red-600 text-white py-4 rounded-lg text-lg font-bold hover:bg-red-700">
-            ⚠ ADMIT IMMEDIATELY
-          </button>
+          <Button variant="destructive" className="mt-6 h-12 w-full text-base font-semibold">
+            <AlertTriangle className="size-4" /> ⚠ ADMIT IMMEDIATELY
+          </Button>
 
-          <div className="bg-red-100 border border-red-600 p-4 rounded">
-            <p className="text-red-900">
+          <div className="mt-6 rounded-xl border border-destructive/30 bg-destructive-soft p-4">
+            <p className="text-sm leading-relaxed text-destructive-soft-foreground">
               ✓ Priority queue override active
               <br />✓ Bypass registration
               <br />✓ Direct to triage
             </p>
           </div>
-        </div>
+        </SectionCard>
 
         <div className="text-center">
-          <button className="text-blue-600 hover:underline text-sm">
-            Back to normal mode
-          </button>
+          <Button variant="link" className="text-sm text-muted-foreground">
+            <ArrowLeft className="size-4" /> Back to normal mode
+          </Button>
         </div>
       </div>
     </div>

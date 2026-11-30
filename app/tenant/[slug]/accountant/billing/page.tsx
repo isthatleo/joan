@@ -1,5 +1,8 @@
 "use client";
 
+import { PageHeader, SectionCard, KPICard } from "@/components/ui";
+
+
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
@@ -213,97 +216,66 @@ export default function AccountantBillingPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Accountant Dashboard</p>
-          <h1 className="text-3xl font-bold text-foreground mt-1">Billing Management</h1>
-          <p className="text-sm text-muted-foreground mt-1">Comprehensive billing oversight and financial tracking.</p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => exportInvoices('csv')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
-          >
-            <Download className="size-4" />
-            Export CSV
-          </button>
-          <Link
-            href={createInvoiceHref}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold shadow-sm hover:opacity-90"
-            style={{ backgroundColor: orange }}
-          >
-            <Plus className="size-4" />
-            Create Invoice
-          </Link>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Financial Operations"
+        title="Billing Management"
+        subtitle="Comprehensive billing oversight and financial tracking."
+        actions={
+          <div className="flex gap-2">
+            <button
+              onClick={() => exportInvoices('csv')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
+            >
+              <Download className="size-4" />
+              Export CSV
+            </button>
+            <Link
+              href={createInvoiceHref}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold shadow-sm hover:opacity-90"
+              style={{ backgroundColor: orange }}
+            >
+              <Plus className="size-4" />
+              Create Invoice
+            </Link>
+          </div>
+        }
+      />
 
       {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Total Revenue</p>
-              <p className="text-2xl font-bold text-foreground">
-                ${metrics?.totalRevenue?.toLocaleString() || '0'}
-              </p>
-              <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
-                <TrendingUp className="size-3" />
-                ${metrics?.monthlyRevenue?.toLocaleString() || '0'} collected this month
-              </p>
-            </div>
-            <div className="size-12 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-              <DollarSign className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Total Revenue"
+          value={<>${metrics?.totalRevenue?.toLocaleString() || '0'}</>}
+          subtitle={<><TrendingUp className="size-3" />
+${metrics?.monthlyRevenue?.toLocaleString() || '0'} collected this month</>}
+          icon={DollarSign}
+          tone="success"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Pending Invoices</p>
-              <p className="text-2xl font-bold text-foreground">
-                {metrics?.pendingInvoices || 0}
-              </p>
-              <p className="text-xs text-yellow-600 mt-1">Requiring attention</p>
-            </div>
-            <div className="size-12 rounded-full bg-yellow-50 flex items-center justify-center text-yellow-600">
-              <Clock className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Pending Invoices"
+          value={<>{metrics?.pendingInvoices || 0}</>}
+          subtitle={<>Requiring attention</>}
+          icon={Clock}
+          tone="warning"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Collection Rate</p>
-              <p className="text-2xl font-bold text-foreground">
-                {metrics?.collectionRate || 0}%
-              </p>
-              <p className="text-xs text-blue-600 mt-1">Based on current collectible invoices</p>
-            </div>
-            <div className="size-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-              <BarChart3 className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Collection Rate"
+          value={<>{metrics?.collectionRate || 0}%</>}
+          subtitle={<>Based on current collectible invoices</>}
+          icon={BarChart3}
+          tone="info"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Avg Invoice Value</p>
-              <p className="text-2xl font-bold text-foreground">
-                ${metrics?.averageInvoiceValue?.toFixed(2) || '0.00'}
-              </p>
-              <p className="text-xs text-purple-600 mt-1">Per transaction</p>
-            </div>
-            <div className="size-12 rounded-full bg-purple-50 flex items-center justify-center text-purple-600">
-              <Receipt className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Avg Invoice Value"
+          value={<>${metrics?.averageInvoiceValue?.toFixed(2) || '0.00'}</>}
+          subtitle={<>Per transaction</>}
+          icon={Receipt}
+          tone="primary"
+        />
       </div>
 
       {/* Filters and Search */}
@@ -397,7 +369,7 @@ export default function AccountantBillingPage() {
       )}
 
       {/* Invoices Table */}
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
+      <SectionCard flush title="Invoices Table">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 border-b border-border">
@@ -515,15 +487,14 @@ export default function AccountantBillingPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
 
       {/* Payment Methods Configuration */}
-      <div className="bg-card border border-border rounded-xl p-6">
+      <SectionCard title="Payment Methods">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
             <Settings className="size-5 text-muted-foreground" />
-            <h3 className="text-lg font-semibold text-foreground">Payment Methods</h3>
-          </div>
+                      </div>
           <span className="text-sm text-muted-foreground">Managed by hospital admin</span>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -537,7 +508,7 @@ export default function AccountantBillingPage() {
             </div>
           ))}
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }

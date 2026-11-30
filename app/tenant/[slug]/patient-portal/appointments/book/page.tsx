@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTenantPath } from "@/hooks/useTenantPath";
 import { CalendarDays, Save } from "lucide-react";
+import { PageHeader, SectionCard } from "@/components/ui";
 
 type OptionsData = { doctors: Array<{ id: string; name: string; email: string }>; appointmentTypes: string[] };
 type AppointmentData = { appointments: Array<{ id: string; doctorId?: string | null; appointmentType: string; reason: string; notes: string; scheduledAt?: string | null }> };
@@ -60,15 +61,15 @@ export default function PatientBookAppointmentPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-3xl border border-border bg-card p-6 shadow-sm">
-        <p className="text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">Appointment Booking</p>
-        <h1 className="mt-1 text-3xl font-semibold text-foreground">{appointmentId ? "Reschedule appointment" : "Book a new appointment"}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Choose a doctor, visit type, and schedule. This writes directly to the tenant appointment ledger.</p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Appointment Booking"
+        title={appointmentId ? "Reschedule appointment" : "Book a new appointment"}
+        subtitle="Choose a doctor, visit type, and schedule. This writes directly to the tenant appointment ledger."
+      />
 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_0.9fr]">
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+        <SectionCard title="Visit details" description="Complete the scheduling fields below." leadIcon={<CalendarDays className="h-4 w-4" />}>
           <div className="grid gap-4 md:grid-cols-2">
             <label className="space-y-2 text-sm text-foreground">
               <span>Doctor</span>
@@ -97,25 +98,21 @@ export default function PatientBookAppointmentPage() {
             </label>
           </div>
           <div className="mt-6 flex gap-3">
-            <button onClick={submit} disabled={saving} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Save className="mr-2 inline h-4 w-4" />{saving ? "Saving..." : appointmentId ? "Save changes" : "Book appointment"}</button>
-            <button onClick={() => router.push(tenantPath("/patient-portal/appointments"))} className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted">Back</button>
+            <button onClick={submit} disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+              <Save className="h-4 w-4" />
+              {saving ? "Saving..." : appointmentId ? "Save changes" : "Book appointment"}
+            </button>
+            <button onClick={() => router.push(tenantPath("/patient-portal/appointments"))} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted">Back</button>
           </div>
-        </div>
+        </SectionCard>
 
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="rounded-2xl bg-primary/10 p-3 text-primary"><CalendarDays className="h-5 w-5" /></div>
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">Booking guidance</h2>
-              <p className="text-sm text-muted-foreground">Use this form for new bookings and reschedules.</p>
-            </div>
-          </div>
-          <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
+        <SectionCard title="Booking guidance" description="How this form interacts with the clinic schedule" leadIcon={<CalendarDays className="h-4 w-4" />}>
+          <ul className="space-y-3 text-sm text-muted-foreground">
             <li>Bookings appear in receptionist and doctor appointment workflows automatically.</li>
             <li>Rescheduling preserves the same appointment record and updates timing, doctor, and notes.</li>
             <li>Use the notes field for prep instructions or questions you want visible at check-in.</li>
           </ul>
-        </div>
+        </SectionCard>
       </div>
     </div>
   );

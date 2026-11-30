@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { Topbar } from "@/components/Topbar";
+import { PageHeader, SectionCard } from "@/components/ui";
 import { toast } from "sonner";
 
 export default function BookAppointmentPage() {
@@ -61,62 +61,62 @@ export default function BookAppointmentPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <Topbar breadcrumbs={[{ label: "Dashboard", href: "/" }, { label: "Appointments", href: "/appointments" }, { label: "New Appointment" }]} />
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="WORKSPACE / SCHEDULING"
+        title="New Appointment"
+        subtitle="Schedule a live appointment from your current patient roster."
+        className="mb-0"
+      />
 
-      <div>
-        <h1 className="text-3xl font-semibold text-foreground">New Appointment</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Schedule a live appointment from your current patient roster.
-        </p>
-      </div>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+        <SectionCard title="Appointment Details" description="Choose a patient, date and time, and the initial appointment status.">
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="space-y-2 text-sm md:col-span-2">
+              <span className="font-medium text-foreground">Patient</span>
+              <select
+                required
+                value={form.patientId}
+                onChange={(event) => setForm((current) => ({ ...current, patientId: event.target.value }))}
+                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-foreground"
+              >
+                <option value="">Select a patient</option>
+                {patients.map((patient: any) => (
+                  <option key={patient.id} value={patient.id}>
+                    {patient.fullName || `${patient.firstName} ${patient.lastName}`.trim()}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-      <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-card p-6 shadow-sm">
-        <div className="grid gap-4 md:grid-cols-2">
-          <label className="space-y-2 text-sm md:col-span-2">
-            <span className="font-medium text-foreground">Patient</span>
-            <select
-              required
-              value={form.patientId}
-              onChange={(event) => setForm((current) => ({ ...current, patientId: event.target.value }))}
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-foreground"
-            >
-              <option value="">Select a patient</option>
-              {patients.map((patient: any) => (
-                <option key={patient.id} value={patient.id}>
-                  {patient.fullName || `${patient.firstName} ${patient.lastName}`.trim()}
-                </option>
-              ))}
-            </select>
-          </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium text-foreground">Date &amp; Time</span>
+              <input
+                required
+                type="datetime-local"
+                value={form.scheduledAt}
+                onChange={(event) => setForm((current) => ({ ...current, scheduledAt: event.target.value }))}
+                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-foreground"
+              />
+            </label>
 
-          <label className="space-y-2 text-sm">
-            <span className="font-medium text-foreground">Date & Time</span>
-            <input
-              required
-              type="datetime-local"
-              value={form.scheduledAt}
-              onChange={(event) => setForm((current) => ({ ...current, scheduledAt: event.target.value }))}
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-foreground"
-            />
-          </label>
+            <label className="space-y-2 text-sm">
+              <span className="font-medium text-foreground">Status</span>
+              <select
+                value={form.status}
+                onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}
+                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-foreground"
+              >
+                <option value="scheduled">Scheduled</option>
+                <option value="waiting">Waiting</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </label>
+          </div>
+        </SectionCard>
 
-          <label className="space-y-2 text-sm">
-            <span className="font-medium text-foreground">Status</span>
-            <select
-              value={form.status}
-              onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-foreground"
-            >
-              <option value="scheduled">Scheduled</option>
-              <option value="waiting">Waiting</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </label>
-        </div>
-
-        <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <div className="flex flex-wrap justify-end gap-3">
           <button
             type="button"
             onClick={() => router.push("/appointments")}

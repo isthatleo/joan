@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { CalendarDays, FileText, Search, TestTube2, UserPlus } from "lucide-react";
+import { Baby, CalendarDays, CheckCircle2, FileText, Search, ShieldCheck, TestTube2, UserPlus } from "lucide-react";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 
 type Child = {
   id: string;
@@ -45,6 +46,13 @@ function ageLabel(dob?: string | null) {
   return `${Math.max(0, age)}y`;
 }
 
+const HEALTH_TONES: Record<string, "success" | "warning" | "destructive" | "neutral"> = {
+  excellent: "success",
+  good: "success",
+  fair: "warning",
+  poor: "destructive",
+};
+
 export default function GuardianChildrenPage() {
   const params = useParams();
   const slug = params?.slug as string;
@@ -77,39 +85,35 @@ export default function GuardianChildrenPage() {
     [data?.children, search, status],
   );
 
-  if (!data) return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading child profiles...</div>;
+  if (!data) return <div className="flex min-h-64 items-center justify-center rounded-2xl border border-border bg-card text-sm text-muted-foreground">Loading child profiles...</div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-border bg-card p-6 shadow-sm">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">Child Profiles</p>
-          <h1 className="mt-1 text-3xl font-semibold text-foreground">Children in your care network</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Profile-level allergies, conditions, appointments, permissions, and health status from the tenant care workflows.
-          </p>
-        </div>
-        <Link href={`/tenant/${slug}/guardian/children/add`} className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted">
-          <UserPlus className="mr-2 inline h-4 w-4" />
-          Add Child
-        </Link>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Child Profiles"
+        title="Children in your care network"
+        subtitle="Profile-level allergies, conditions, appointments, permissions, and health status from the tenant care workflows."
+        actions={
+          <Link href={`/tenant/${slug}/guardian/children/add`} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted">
+            <UserPlus className="h-4 w-4" />
+            Add Child
+          </Link>
+        }
+      />
 
       <div className="grid gap-4 md:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Total</p><p className="mt-2 text-3xl font-semibold text-foreground">{data.stats.totalChildren}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Active</p><p className="mt-2 text-3xl font-semibold text-foreground">{data.stats.activeChildren}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">With appointments</p><p className="mt-2 text-3xl font-semibold text-foreground">{data.stats.childrenWithAppointments}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm"><p className="text-sm text-muted-foreground">Vaccination follow-up</p><p className="mt-2 text-3xl font-semibold text-foreground">{data.stats.childrenNeedingVaccinations}</p></div>
+        <StatCard title="Total" value={data.stats.totalChildren} icon={Baby} tone="primary" />
+        <StatCard title="Active" value={data.stats.activeChildren} icon={CheckCircle2} tone="success" />
+        <StatCard title="With appointments" value={data.stats.childrenWithAppointments} icon={CalendarDays} tone="info" />
+        <StatCard title="Vaccination follow-up" value={data.stats.childrenNeedingVaccinations} icon={ShieldCheck} tone="warning" />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_220px]">
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <SectionCard title="Find a profile" description="Search profiles and filter by health state" contentClassName="p-4">
+        <div className="grid gap-3 lg:grid-cols-[1fr_220px]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search child profiles" className="w-full rounded-xl border border-border bg-background py-2 pl-10 pr-3 text-sm text-foreground" />
           </div>
-        </div>
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <select value={status} onChange={(event) => setStatus(event.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground">
             <option value="all">All health states</option>
             <option value="excellent">Excellent</option>
@@ -118,46 +122,39 @@ export default function GuardianChildrenPage() {
             <option value="poor">Poor</option>
           </select>
         </div>
-      </div>
+      </SectionCard>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {children.map((child) => (
-          <div key={child.id} className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-semibold text-foreground">{child.fullName}</p>
-                <p className="text-sm text-muted-foreground">{child.gender} - {ageLabel(child.dob)}</p>
+      <SectionCard title="Linked profiles" description={`${children.length} profile${children.length === 1 ? "" : "s"} in this view`}>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {children.map((child) => (
+            <div key={child.id} className="rounded-xl border border-border bg-background p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-foreground">{child.fullName}</p>
+                  <p className="text-sm text-muted-foreground">{child.gender} - {ageLabel(child.dob)}</p>
+                </div>
+                <StatusPill tone={HEALTH_TONES[child.healthStatus] || "neutral"} withDot className="capitalize">{child.healthStatus}</StatusPill>
               </div>
-              <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium capitalize text-primary">{child.healthStatus}</span>
+              <div className="mt-4 space-y-2 text-sm text-muted-foreground">
+                <p>Allergies: {child.allergies.length ? child.allergies.join(", ") : "None recorded"}</p>
+                <p>Conditions: {child.conditions.length ? child.conditions.join(", ") : "None recorded"}</p>
+                <p>Next appointment: {child.nextAppointment ? new Date(child.nextAppointment).toLocaleDateString() : "None"}</p>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2 text-xs">
+                <StatusPill tone={child.permissions.canViewRecords ? "success" : "neutral"}>{child.permissions.canViewRecords ? "Records access" : "Records blocked"}</StatusPill>
+                <StatusPill tone={child.permissions.canSchedule ? "success" : "neutral"}>{child.permissions.canSchedule ? "Scheduling enabled" : "Scheduling blocked"}</StatusPill>
+                {child.permissions.emergencyContact ? <StatusPill tone="info">Emergency contact</StatusPill> : null}
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <Link href={`/tenant/${slug}/guardian/children/${child.id}`} className="rounded-lg border border-border px-3 py-2 text-center text-sm font-medium text-foreground transition hover:bg-muted">View</Link>
+                <Link href={`/tenant/${slug}/guardian/book?child=${child.id}`} className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-center text-sm font-medium text-primary-foreground transition hover:opacity-90"><CalendarDays className="h-4 w-4" />Book</Link>
+                <Link href={`/tenant/${slug}/guardian/records?childId=${child.id}`} className="inline-flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-center text-sm font-medium text-foreground transition hover:bg-muted"><FileText className="h-4 w-4" />Records</Link>
+                <Link href={`/tenant/${slug}/guardian/lab-results?childId=${child.id}`} className="inline-flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-center text-sm font-medium text-foreground transition hover:bg-muted"><TestTube2 className="h-4 w-4" />Results</Link>
+              </div>
             </div>
-            <div className="mt-4 space-y-2 text-sm text-muted-foreground">
-              <p>Allergies: {child.allergies.length ? child.allergies.join(", ") : "None recorded"}</p>
-              <p>Conditions: {child.conditions.length ? child.conditions.join(", ") : "None recorded"}</p>
-              <p>Next appointment: {child.nextAppointment ? new Date(child.nextAppointment).toLocaleDateString() : "None"}</p>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2 text-xs">
-              <span className="rounded-full border border-border px-2 py-1 text-muted-foreground">{child.permissions.canViewRecords ? "Records access" : "Records blocked"}</span>
-              <span className="rounded-full border border-border px-2 py-1 text-muted-foreground">{child.permissions.canSchedule ? "Scheduling enabled" : "Scheduling blocked"}</span>
-              {child.permissions.emergencyContact ? <span className="rounded-full border border-border px-2 py-1 text-muted-foreground">Emergency contact</span> : null}
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <Link href={`/tenant/${slug}/guardian/children/${child.id}`} className="rounded-xl border border-border px-3 py-2 text-center text-sm font-medium text-foreground hover:bg-muted">View</Link>
-              <Link href={`/tenant/${slug}/guardian/book?child=${child.id}`} className="rounded-xl bg-primary px-3 py-2 text-center text-sm font-medium text-primary-foreground hover:opacity-90">
-                <CalendarDays className="mr-2 inline h-4 w-4" />
-                Book
-              </Link>
-              <Link href={`/tenant/${slug}/guardian/records?childId=${child.id}`} className="rounded-xl border border-border px-3 py-2 text-center text-sm font-medium text-foreground hover:bg-muted">
-                <FileText className="mr-2 inline h-4 w-4" />
-                Records
-              </Link>
-              <Link href={`/tenant/${slug}/guardian/lab-results?childId=${child.id}`} className="rounded-xl border border-border px-3 py-2 text-center text-sm font-medium text-foreground hover:bg-muted">
-                <TestTube2 className="mr-2 inline h-4 w-4" />
-                Results
-              </Link>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      </SectionCard>
     </div>
   );
 }

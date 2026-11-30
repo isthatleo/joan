@@ -57,8 +57,10 @@ export default function SuperAdminHospitals() {
   const premium = list.filter((t) => t.plan === "Premium").length;
 
   return (
-    <div>
+    <div className="flex flex-col gap-6">
       <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / HOSPITALS"
         title="Hospital Management"
         subtitle="Manage all registered hospitals in the network"
         actions={
@@ -70,7 +72,7 @@ export default function SuperAdminHospitals() {
       />
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Total Hospitals" value={total} subtitle="Across the platform" icon={Building2} tone="primary" />
         <StatCard title="Active" value={active} subtitle="Currently operational" icon={CheckCircle} tone="success" />
         <StatCard title="Inactive" value={inactive} subtitle="Suspended / paused" icon={XCircle} tone="destructive" />
@@ -78,7 +80,7 @@ export default function SuperAdminHospitals() {
       </div>
 
       {/* Search & Filter */}
-      <SectionCard className="mb-6">
+      <SectionCard>
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

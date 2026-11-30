@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader, SectionCard } from "@/components/ui";
+
 import { ChangeEvent, ReactNode, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -237,30 +239,32 @@ export default function CustomReportPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => router.push(tenantPath("/accountant/reports"))}
-            className="rounded-lg border border-border p-2 hover:bg-muted"
-          >
-            <ArrowLeft className="size-4" />
-          </button>
-          <div>
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">Custom Template Designer</p>
-            <h1 className="text-3xl font-bold text-foreground">Build a finance-grade report template</h1>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Custom Template Designer"
+        title="Build a finance-grade report template"
+        subtitle="Configure datasets, branding, governance, and delivery for a reusable finance report."
+        actions={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => router.push(tenantPath("/accountant/reports"))}
+              className="rounded-lg border border-border p-2 hover:bg-muted"
+              aria-label="Back to reports"
+            >
+              <ArrowLeft className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={resetDesigner}
+              className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-semibold hover:bg-muted"
+            >
+              <RefreshCw className={`size-4 ${refreshingDesigner ? "animate-spin" : ""}`} />
+              Refresh Designer
+            </button>
           </div>
-        </div>
-        <button
-          type="button"
-          onClick={resetDesigner}
-          className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-semibold hover:bg-muted"
-        >
-          <RefreshCw className={`size-4 ${refreshingDesigner ? "animate-spin" : ""}`} />
-          Refresh Designer
-        </button>
-      </div>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.25fr_0.75fr]">
         <div className="space-y-5 rounded-xl border border-border bg-card p-6">
@@ -406,7 +410,7 @@ export default function CustomReportPage() {
         </div>
 
         <div className="space-y-4">
-          <div className="rounded-xl border border-border bg-card p-6">
+          <SectionCard title={preview.title}>
             <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Eye className="size-4 text-orange-600" />
               Live Direction Preview
@@ -426,8 +430,7 @@ export default function CustomReportPage() {
                       <div className="mb-2 inline-flex rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em]" style={{ backgroundColor: `${preview.accent}18`, color: preview.accent }}>
                         {form.type} report
                       </div>
-                      <h2 className="text-xl font-bold text-slate-900">{preview.title}</h2>
-                      <p className="mt-1 text-sm text-slate-500">{preview.letterheadTitle}</p>
+                                            <p className="mt-1 text-sm text-slate-500">{preview.letterheadTitle}</p>
                       <p className="text-xs text-slate-400">{preview.letterheadSubtitle}</p>
                     </div>
                   </div>
@@ -483,7 +486,7 @@ export default function CustomReportPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </SectionCard>
 
           <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
             This template is saved for later reuse in the accountant reports library. The uploaded logo, letterhead, footer notes, and sign-off settings will follow the template when reports are generated.

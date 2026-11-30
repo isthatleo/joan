@@ -24,35 +24,35 @@ export default function Page() {
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">CC-7821 — J. Doe</p>
+                <p className="text-sm font-medium text-foreground truncate">CC-7821 â€” Patient A</p>
               </div>
               <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">$2,450</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">ACH-3402 — M. Chen</p>
+                <p className="text-sm font-medium text-foreground truncate">ACH-3402 â€” M. Chen</p>
               </div>
               <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">$1,890</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">CC-7822 — S. Johnson</p>
+                <p className="text-sm font-medium text-foreground truncate">CC-7822 â€” S. Johnson</p>
               </div>
               <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">$890</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">Cash-001 — E. Davis</p>
+                <p className="text-sm font-medium text-foreground truncate">Cash-001 â€” E. Davis</p>
               </div>
               <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">$320</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-                <p className="text-sm font-medium text-foreground truncate">CC-7823 — Refund J. Wilson</p>
+                <p className="text-sm font-medium text-foreground truncate">CC-7823 â€” Refund J. Wilson</p>
               </div>
               <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">-$140</span>
             </div>

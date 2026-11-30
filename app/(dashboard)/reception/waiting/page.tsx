@@ -24,35 +24,35 @@ export default function Page() {
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-                <p className="text-sm font-medium text-foreground truncate">Sarah Johnson — Dr. Smith</p>
+                <p className="text-sm font-medium text-foreground truncate">Sarah Johnson â€” Dr. Smith</p>
               </div>
               <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">Waiting 22m</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-                <p className="text-sm font-medium text-foreground truncate">Michael Chen — Dr. Lee</p>
+                <p className="text-sm font-medium text-foreground truncate">Michael Chen â€” Dr. Lee</p>
               </div>
               <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground shrink-0 ml-3">Waiting 18m</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-info" />
-                <p className="text-sm font-medium text-foreground truncate">Emma Davis — Dr. Patel</p>
+                <p className="text-sm font-medium text-foreground truncate">Patient A â€” Dr. Patel</p>
               </div>
               <span className="rounded-md bg-info-soft px-2 py-0.5 text-xs font-medium text-info-soft-foreground shrink-0 ml-3">Waiting 14m</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-info" />
-                <p className="text-sm font-medium text-foreground truncate">James Wilson — Dr. Kim</p>
+                <p className="text-sm font-medium text-foreground truncate">James Wilson â€” Dr. Kim</p>
               </div>
               <span className="rounded-md bg-info-soft px-2 py-0.5 text-xs font-medium text-info-soft-foreground shrink-0 ml-3">Waiting 8m</span>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <p className="text-sm font-medium text-foreground truncate">Linda Garcia — Dr. Smith</p>
+                <p className="text-sm font-medium text-foreground truncate">Linda Garcia â€” Dr. Smith</p>
               </div>
               <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground shrink-0 ml-3">Waiting 5m</span>
             </div>

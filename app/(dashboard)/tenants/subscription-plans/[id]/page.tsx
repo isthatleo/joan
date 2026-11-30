@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Trash2 } from "lucide-react";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 import { emptyPlan, normalizePlanPayload, PlanForm, type PlanFormValue } from "../plan-form";
 
 type Invoice = { id: string; invoiceNumber: string; status: string; total: string; dueAt: string };
@@ -90,45 +91,71 @@ export default function SubscriptionPlanDetailsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-subtle -m-6 p-4 md:p-8">
-      <div className="mx-auto max-w-5xl">
-        <Link href="/tenants/subscription-plans" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" /> Back to plans
-        </Link>
-        {loading ? (
-          <div className="flex min-h-[360px] items-center justify-center rounded-xl border border-border bg-card"><Loader2 className="size-6 animate-spin text-orange-500" /></div>
-        ) : (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / SUBSCRIPTIONS"
+        title="Plan Details"
+        subtitle="Edit pricing, entitlements, limits, and provisioning behavior."
+        actions={
+          <>
+            <Link href="/tenants/subscription-plans" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground shadow-sm transition hover:bg-muted">
+              <ArrowLeft className="size-4" /> Back to plans
+            </Link>
+            <button onClick={deletePlan} className="inline-flex items-center gap-2 rounded-lg border border-destructive/30 px-3 py-2 text-sm font-medium text-destructive transition hover:bg-destructive/10">
+              <Trash2 className="size-4" /> Delete
+            </button>
+          </>
+        }
+      />
+
+      {loading ? (
+        <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-border bg-card shadow-sm">
+          <Loader2 className="size-6 animate-spin text-primary" />
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard title="Monthly price" value={`${form.currency} ${form.monthlyPrice}`} subtitle="Catalog amount" tone="primary" />
+            <StatCard title="Annual price" value={`${form.currency} ${form.yearlyPrice}`} subtitle="Catalog amount" tone="info" />
+            <StatCard title="Staff limit" value={form.staffLimit} subtitle="Advisory capacity" tone="success" />
+            <StatCard title="Client limit" value={form.clientLimit} subtitle="Advisory capacity" tone="neutral" />
+          </div>
+
           <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-              <div className="mb-6 flex items-start justify-between gap-3">
-                <div>
-                  <h1 className="text-2xl font-bold text-foreground">Plan Details</h1>
-                  <p className="mt-1 text-sm text-muted-foreground">Edit pricing, entitlements, limits, and provisioning behavior.</p>
-                </div>
-                <button onClick={deletePlan} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-600">
-                  <Trash2 className="size-4" /> Delete
-                </button>
-              </div>
-              {error && <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+            <SectionCard
+              title="Plan Configuration"
+              description="Edit catalog pricing and entitlements."
+              actions={
+                <span className="flex flex-wrap items-center gap-2">
+                  <StatusPill tone={form.isActive ? "success" : "neutral"} withDot>{form.isActive ? "Active" : "Inactive"}</StatusPill>
+                  {form.isDefault && <StatusPill tone="primary">Default</StatusPill>}
+                </span>
+              }
+            >
+              {error && <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
               <form onSubmit={submit}>
                 <PlanForm value={form} onChange={setForm} submitting={submitting} submitLabel="Save Changes" />
               </form>
-            </div>
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-              <h2 className="font-bold text-foreground">Recent Plan Invoices</h2>
-              <div className="mt-4 space-y-3">
+            </SectionCard>
+
+            <SectionCard title="Recent Plan Invoices" description="Audit history for this catalog tier">
+              <div className="space-y-3">
                 {invoices.length === 0 && <p className="text-sm text-muted-foreground">No invoices generated for this plan yet.</p>}
                 {invoices.map((invoice) => (
                   <div key={invoice.id} className="rounded-lg border border-border p-3 text-sm">
-                    <p className="font-semibold text-foreground">{invoice.invoiceNumber}</p>
-                    <p className="text-muted-foreground">{invoice.status} · {invoice.total} · due {new Date(invoice.dueAt).toLocaleDateString()}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-foreground">{invoice.invoiceNumber}</p>
+                      <StatusPill tone={invoice.status.toLowerCase() === "paid" ? "success" : "warning"}>{invoice.status}</StatusPill>
+                    </div>
+                    <p className="mt-1 text-muted-foreground">{invoice.total} · due {new Date(invoice.dueAt).toLocaleDateString()}</p>
                   </div>
                 ))}
               </div>
-            </div>
+            </SectionCard>
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

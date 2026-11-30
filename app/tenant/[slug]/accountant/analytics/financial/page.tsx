@@ -1,5 +1,8 @@
 "use client";
 
+import { PageHeader, SectionCard, KPICard } from "@/components/ui";
+
+
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import {
@@ -165,39 +168,38 @@ export default function AccountantFinancialAnalysisPage() {
     chartPoints.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point[key]}`).join(" ");
 
   return (
-    <div ref={exportRef} className="space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Accountant Dashboard</p>
-          <h1 className="text-3xl font-bold text-foreground mt-1">Financial Analysis</h1>
-          <p className="text-sm text-muted-foreground mt-1">Comprehensive financial performance analysis and ratio calculations.</p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all disabled:opacity-50"
-          >
-            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-          <button
-            onClick={() => exportAnalysis("pdf")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
-          >
-            <Download className="size-4" />
-            Export PDF
-          </button>
-          <button
-            onClick={() => exportAnalysis("png")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
-          >
-            <Eye className="size-4" />
-            Export PNG
-          </button>
-        </div>
-      </div>
+    <div ref={exportRef} className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Financial Operations"
+        title="Financial Analysis"
+        subtitle="Comprehensive financial performance analysis and ratio calculations."
+        actions={
+          <div className="flex gap-2">
+            <button
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all disabled:opacity-50"
+            >
+              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+            <button
+              onClick={() => exportAnalysis("pdf")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
+            >
+              <Download className="size-4" />
+              Export PDF
+            </button>
+            <button
+              onClick={() => exportAnalysis("png")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
+            >
+              <Eye className="size-4" />
+              Export PNG
+            </button>
+          </div>
+        }
+      />
 
       {/* Time Range Selector */}
       <div className="bg-card border border-border rounded-xl p-4">
@@ -228,76 +230,45 @@ export default function AccountantFinancialAnalysisPage() {
 
       {/* Key Financial Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Net Profit</p>
-              <p className="text-2xl font-bold text-foreground">
-                {formatCurrency(metrics?.netProfit || 0)}
-              </p>
-              <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
-                <TrendingUp className="size-3" />
-                {formatPercentage(latestGrowth)} from last period
-              </p>
-            </div>
-            <div className="size-12 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-              <DollarSign className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Net Profit"
+          value={<>{formatCurrency(metrics?.netProfit || 0)}</>}
+          subtitle={<><TrendingUp className="size-3" />
+{formatPercentage(latestGrowth)} from last period</>}
+          icon={DollarSign}
+          tone="success"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Profit Margin</p>
-              <p className="text-2xl font-bold text-foreground">
-                {metrics?.profitMargin?.toFixed(1) || 0}%
-              </p>
-              <p className="text-xs text-blue-600 mt-1">Industry avg: 15.2%</p>
-            </div>
-            <div className="size-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-              <Percent className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Profit Margin"
+          value={<>{metrics?.profitMargin?.toFixed(1) || 0}%</>}
+          subtitle={<>Industry avg: 15.2%</>}
+          icon={Percent}
+          tone="info"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Current Ratio</p>
-              <p className="text-2xl font-bold text-foreground">
-                {metrics?.currentRatio?.toFixed(2) || 0}
-              </p>
-              <p className="text-xs text-purple-600 mt-1">Liquidity measure</p>
-            </div>
-            <div className="size-12 rounded-full bg-purple-50 flex items-center justify-center text-purple-600">
-              <Activity className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Current Ratio"
+          value={<>{metrics?.currentRatio?.toFixed(2) || 0}</>}
+          subtitle={<>Liquidity measure</>}
+          icon={Activity}
+          tone="primary"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Cash Flow</p>
-              <p className="text-2xl font-bold text-foreground">
-                {formatCurrency(cashFlow?.netCashFlow || 0)}
-              </p>
-              <p className="text-xs text-orange-600 mt-1">Operating cash flow</p>
-            </div>
-            <div className="size-12 rounded-full bg-orange-50 flex items-center justify-center text-orange-600">
-              <TrendingUp className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Cash Flow"
+          value={<>{formatCurrency(cashFlow?.netCashFlow || 0)}</>}
+          subtitle={<>Operating cash flow</>}
+          icon={TrendingUp}
+          tone="warning"
+        />
       </div>
 
       {/* Financial Performance Chart */}
-      <div className="bg-card border border-border rounded-xl p-6">
+      <SectionCard title="Profit & Loss Trends">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-4">
-            <h3 className="text-lg font-semibold text-foreground">Profit & Loss Trends</h3>
-            <div className="flex gap-2">
+                        <div className="flex gap-2">
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <div className="size-3 rounded-full bg-green-500"></div>
                 <span>Revenue</span>
@@ -354,14 +325,13 @@ export default function AccountantFinancialAnalysisPage() {
             </svg>
           </div>
         )}
-      </div>
+      </SectionCard>
 
       {/* Financial Ratios Analysis */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-card border border-border rounded-xl p-6">
+        <SectionCard title="Financial Ratios">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-foreground">Financial Ratios</h3>
-            <Calculator className="size-5 text-muted-foreground" />
+                        <Calculator className="size-5 text-muted-foreground" />
           </div>
           <div className="space-y-4">
             {ratios.map(ratio => (
@@ -386,12 +356,11 @@ export default function AccountantFinancialAnalysisPage() {
               </div>
             ))}
           </div>
-        </div>
+        </SectionCard>
 
-        <div className="bg-card border border-border rounded-xl p-6">
+        <SectionCard title="Cash Flow Statement">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-foreground">Cash Flow Statement</h3>
-            <TrendingUp className="size-5 text-muted-foreground" />
+                        <TrendingUp className="size-5 text-muted-foreground" />
           </div>
           <div className="space-y-4">
             <div className="flex justify-between items-center p-3 rounded-lg bg-green-50 border border-green-200">
@@ -435,14 +404,13 @@ export default function AccountantFinancialAnalysisPage() {
               </div>
             </div>
           </div>
-        </div>
+        </SectionCard>
       </div>
 
       {/* Balance Sheet Summary */}
-      <div className="bg-card border border-border rounded-xl p-6">
+      <SectionCard title="Balance Sheet Overview">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="text-lg font-semibold text-foreground">Balance Sheet Overview</h3>
-          <Target className="size-5 text-muted-foreground" />
+                    <Target className="size-5 text-muted-foreground" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="text-center">
@@ -469,13 +437,12 @@ export default function AccountantFinancialAnalysisPage() {
             <p className="text-xs text-muted-foreground mt-1">Financial leverage measure</p>
           </div>
         </div>
-      </div>
+      </SectionCard>
 
       {/* Financial Health Insights */}
-      <div className="bg-card border border-border rounded-xl p-6">
+      <SectionCard title="Financial Health Insights">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-foreground">Financial Health Insights</h3>
-          <Activity className="size-5 text-muted-foreground" />
+                    <Activity className="size-5 text-muted-foreground" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="p-4 bg-green-50 rounded-lg border border-green-200">
@@ -526,7 +493,7 @@ export default function AccountantFinancialAnalysisPage() {
             </div>
           </div>
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }

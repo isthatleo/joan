@@ -37,6 +37,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
 
 // Fallback Skeleton component if not available
 function Skeleton({ className }: { className?: string }) {
@@ -124,33 +125,6 @@ type TenantDetails = {
     daysUntilPurge: number | null;
   };
 };
-
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  unit,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: string | number;
-  unit?: string;
-}) {
-  return (
-    <Card className="flex flex-col">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-        <Icon className="h-4 w-4 text-orange-500" />
-      </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold text-foreground">
-          {value}
-          {unit && <span className="text-base font-normal text-muted-foreground ml-1">{unit}</span>}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
 
 export default function TenantDetailsPage() {
   const params = useParams();
@@ -306,27 +280,23 @@ export default function TenantDetailsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-subtle -m-6 p-4 md:p-8">
-        <div className="max-w-7xl mx-auto space-y-8">
-          <div className="flex items-center gap-3 mb-8">
+      <div className="flex flex-col gap-6">
+        <SectionCard>
+          <div className="flex items-center gap-3">
             <Skeleton className="h-10 w-10 rounded-lg" />
             <div className="flex-1">
-              <Skeleton className="h-8 w-64 mb-2" />
+              <Skeleton className="mb-2 h-8 w-64" />
               <Skeleton className="h-4 w-96" />
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[...Array(4)].map((_, i) => (
-              <Card key={i} className="flex flex-col">
-                <CardHeader className="pb-3">
-                  <Skeleton className="h-4 w-24" />
-                </CardHeader>
-                <CardContent>
-                  <Skeleton className="h-8 w-16 mb-2" />
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+        </SectionCard>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[...Array(4)].map((_, i) => (
+            <Card key={i} className="flex flex-col">
+              <CardHeader className="pb-3"><Skeleton className="h-4 w-24" /></CardHeader>
+              <CardContent><Skeleton className="mb-2 h-8 w-16" /></CardContent>
+            </Card>
+          ))}
         </div>
       </div>
     );
@@ -334,20 +304,23 @@ export default function TenantDetailsPage() {
 
   if (error || !details) {
     return (
-      <div className="min-h-screen bg-subtle -m-6 p-4 md:p-8">
-        <div className="max-w-7xl mx-auto">
-          <Link
-            href="/tenants"
-            className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground mb-8"
-          >
-            <ArrowLeft className="h-4 w-4" /> Back to Tenants
-          </Link>
-          <div className="bg-card border border-border rounded-xl p-8 text-center">
-            <AlertCircle className="h-8 w-8 text-destructive mx-auto mb-3" />
-            <p className="text-foreground font-semibold mb-1">Failed to Load Details</p>
-            <p className="text-muted-foreground text-sm">{error || "Tenant not found"}</p>
-          </div>
-        </div>
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          className="mb-0"
+          eyebrow="PLATFORM / TENANT REGISTRY"
+          title="Tenant Details"
+          subtitle="Workspace configuration and operational metadata"
+          actions={
+            <Link href="/tenants" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground shadow-sm transition hover:bg-muted">
+              <ArrowLeft className="h-4 w-4" /> Back to Tenants
+            </Link>
+          }
+        />
+        <SectionCard className="p-8 text-center">
+          <AlertCircle className="mx-auto mb-3 h-8 w-8 text-destructive" />
+          <p className="mb-1 font-semibold text-foreground">Failed to Load Details</p>
+          <p className="text-sm text-muted-foreground">{error || "Tenant not found"}</p>
+        </SectionCard>
       </div>
     );
   }
@@ -389,156 +362,134 @@ export default function TenantDetailsPage() {
   const latestAudit = details.recentAudit?.[0];
 
   return (
-    <div className="min-h-screen bg-subtle -m-6 p-4 md:p-8">
-      <div className="max-w-7xl mx-auto space-y-8">
-        {/* Header */}
-        <div>
-          <Link
-            href="/tenants"
-            className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground mb-6"
-          >
-            <ArrowLeft className="h-4 w-4" /> Back to Tenants
-          </Link>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        className="mb-0"
+        eyebrow="PLATFORM / TENANT REGISTRY"
+        title={tenant.name}
+        subtitle={tenant.createdAt ? `Managed since ${new Date(tenant.createdAt).toLocaleDateString()}` : undefined}
+        actions={
+          <>
+            <Link href="/tenants" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground shadow-sm transition hover:bg-muted">
+              <ArrowLeft className="h-4 w-4" /> Back to Tenants
+            </Link>
+            <button
+              className="rounded-lg border border-border p-2 transition hover:bg-muted disabled:opacity-50"
+              title="Edit tenant"
+              onClick={handleEditOpen}
+              disabled={details.lifecycle?.isDeleted}
+            >
+              <Edit2 className="h-4 w-4 text-muted-foreground" />
+            </button>
+            {details.lifecycle?.isDeleted ? (
+              <>
+                <button className="rounded-lg border border-border p-2 transition hover:bg-muted disabled:opacity-50" title="Restore tenant" onClick={handleRestoreTenant} disabled={actionLoading}>
+                  <RotateCcw className="h-4 w-4 text-success" />
+                </button>
+                <button className="rounded-lg border border-destructive/30 p-2 transition hover:bg-destructive/10 disabled:opacity-50" title="Permanently delete tenant" onClick={handlePermanentDelete} disabled={actionLoading || (details.lifecycle.daysUntilPurge ?? 1) > 0}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </button>
+              </>
+            ) : (
+              <button className="rounded-lg border border-border p-2 transition hover:bg-muted" title="More options" onClick={() => setShowDeleteModal(true)}>
+                <MoreVertical className="h-4 w-4 text-muted-foreground" />
+              </button>
+            )}
+          </>
+        }
+      />
 
-          <div className="bg-card border border-border rounded-2xl p-6 md:p-8 shadow-sm">
-            <div className="flex items-start justify-between gap-4 mb-6">
-              <div className="flex items-start gap-4 flex-1">
-                <div className="size-16 rounded-lg bg-muted flex items-center justify-center text-muted-foreground shadow-sm border border-border overflow-hidden">
-                  {tenant.logoUrl ? (
-                    <img src={tenant.logoUrl} alt={`${tenant.name} logo`} className="h-full w-full object-cover" />
-                  ) : (
-                    <Building2 className="h-8 w-8" />
-                  )}
-                </div>
-                <div className="flex-1">
-                  <h1 className="text-3xl font-bold text-foreground mb-2">{tenant.name}</h1>
-                  <p className="text-muted-foreground text-sm mb-3">
-                    Managed since {new Date(tenant.createdAt).toLocaleDateString()}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Badge className={`${getPlanBadgeColor(tenant.plan)} border`}>
-                      {tenant.plan} Plan
-                    </Badge>
-                    <Badge
-                      className={
-                        details.lifecycle?.isDeleted
-                          ? "bg-red-50 text-red-700 border border-red-200"
-                          : tenant.isActive
-                          ? "bg-green-50 text-green-700 border border-green-200"
-                          : "bg-muted text-muted-foreground border border-border"
-                      }
-                    >
-                      {details.lifecycle?.isDeleted ? "Archived" : tenant.isActive ? "Active" : "Inactive"}
-                    </Badge>
-                    {details.lifecycle?.isDeleted && (
-                      <Badge className="bg-orange-50 text-orange-700 border border-orange-200">
-                        {details.lifecycle.daysUntilPurge === 0 ? "Purge available" : `${details.lifecycle.daysUntilPurge} day(s) until purge`}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-col gap-3 items-end">
-                <div className="flex gap-2">
-                  <button
-                    className="p-2 rounded-lg border border-border hover:bg-muted transition-colors"
-                    title="Edit tenant"
-                    onClick={handleEditOpen}
-                    disabled={details.lifecycle?.isDeleted}
-                  >
-                    <Edit2 className="h-4 w-4 text-muted-foreground" />
-                  </button>
-                  {details.lifecycle?.isDeleted ? (
-                    <>
-                      <button className="p-2 rounded-lg border border-border hover:bg-muted transition-colors" title="Restore tenant" onClick={handleRestoreTenant} disabled={actionLoading}>
-                        <RotateCcw className="h-4 w-4 text-emerald-600" />
-                      </button>
-                      <button className="p-2 rounded-lg border border-red-200 hover:bg-red-50 transition-colors disabled:opacity-50" title="Permanently delete tenant" onClick={handlePermanentDelete} disabled={actionLoading || (details.lifecycle.daysUntilPurge ?? 1) > 0}>
-                        <Trash2 className="h-4 w-4 text-red-600" />
-                      </button>
-                    </>
-                  ) : (
-                    <button className="p-2 rounded-lg border border-border hover:bg-muted transition-colors" title="More options" onClick={() => setShowDeleteModal(true)}>
-                      <MoreVertical className="h-4 w-4 text-muted-foreground" />
-                    </button>
-                  )}
-                </div>
-                <div className="text-right">
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">
-                    Slug
-                  </p>
-                  <p className="font-mono text-sm text-foreground bg-muted/50 px-3 py-2 rounded-lg border border-border">
-                    {tenant.slug}
-                  </p>
-                </div>
-              </div>
+      <SectionCard title="Workspace Identity" description="Registry and contact metadata for this workspace.">
+        <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+          <div className="flex items-start gap-4">
+            <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground shadow-sm">
+              {tenant.logoUrl ? (
+                <img src={tenant.logoUrl} alt={`${tenant.name} logo`} className="h-full w-full object-cover" />
+              ) : (
+                <Building2 className="h-8 w-8" />
+              )}
             </div>
-
-            {/* Tenant Info Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-6 border-t border-border">
-              {tenant.contactEmail && (
-                <div className="flex items-center gap-3">
-                  <Mail className="h-4 w-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Contact Email</p>
-                    <p className="text-sm font-medium text-foreground">{tenant.contactEmail}</p>
-                  </div>
-                </div>
-              )}
-              {tenant.contactPhone && (
-                <div className="flex items-center gap-3">
-                  <Phone className="h-4 w-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Phone</p>
-                    <p className="text-sm font-medium text-foreground">{tenant.contactPhone}</p>
-                  </div>
-                </div>
-              )}
-              {tenant.address && (
-                <div className="flex items-start gap-3">
-                  <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Address</p>
-                    <p className="text-sm font-medium text-foreground">
-                      {tenant.address}
-                      {tenant.city && `, ${tenant.city}`}
-                      {tenant.country && `, ${tenant.country}`}
-                    </p>
-                  </div>
-                </div>
-              )}
-              {tenant.createdAt && (
-                <div className="flex items-center gap-3">
-                  <Calendar className="h-4 w-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Provisioned</p>
-                    <p className="text-sm font-medium text-foreground">
-                      {new Date(tenant.createdAt).toLocaleDateString("en-US", {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}
-                    </p>
-                  </div>
-                </div>
-              )}
+            <div>
+              <div className="flex flex-wrap gap-2">
+                <Badge className={`${getPlanBadgeColor(tenant.plan)} border`}>{tenant.plan} Plan</Badge>
+                <StatusPill
+                  tone={details.lifecycle?.isDeleted ? "destructive" : tenant.isActive ? "success" : "neutral"}
+                  withDot
+                >
+                  {details.lifecycle?.isDeleted ? "Archived" : tenant.isActive ? "Active" : "Inactive"}
+                </StatusPill>
+                {details.lifecycle?.isDeleted && (
+                  <StatusPill tone="warning">
+                    {details.lifecycle.daysUntilPurge === 0 ? "Purge available" : `${details.lifecycle.daysUntilPurge} day(s) until purge`}
+                  </StatusPill>
+                )}
+              </div>
+              <div className="mt-3">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Slug</p>
+                <p className="mt-1 rounded-lg border border-border bg-muted/50 px-3 py-2 font-mono text-sm text-foreground">{tenant.slug}</p>
+              </div>
             </div>
           </div>
+          <div className="grid flex-1 gap-4 md:max-w-2xl md:grid-cols-2">
+            {tenant.contactEmail && (
+              <div className="flex items-center gap-3">
+                <Mail className="h-4 w-4 text-muted-foreground" />
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Contact Email</p>
+                  <p className="text-sm font-medium text-foreground">{tenant.contactEmail}</p>
+                </div>
+              </div>
+            )}
+            {tenant.contactPhone && (
+              <div className="flex items-center gap-3">
+                <Phone className="h-4 w-4 text-muted-foreground" />
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Phone</p>
+                  <p className="text-sm font-medium text-foreground">{tenant.contactPhone}</p>
+                </div>
+              </div>
+            )}
+            {tenant.address && (
+              <div className="flex items-start gap-3">
+                <MapPin className="mt-0.5 h-4 w-4 text-muted-foreground" />
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Address</p>
+                  <p className="text-sm font-medium text-foreground">
+                    {tenant.address}
+                    {tenant.city && `, ${tenant.city}`}
+                    {tenant.country && `, ${tenant.country}`}
+                  </p>
+                </div>
+              </div>
+            )}
+            {tenant.createdAt && (
+              <div className="flex items-center gap-3">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Provisioned</p>
+                  <p className="text-sm font-medium text-foreground">
+                    {new Date(tenant.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
+      </SectionCard>
 
         {/* Key Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard icon={Users} label="Total Users" value={users.count} unit="active" />
-          <StatCard icon={Users} label="Active Users" value={users.active} unit={`of ${users.count}`} />
-          <StatCard icon={TrendingUp} label="Total Patients" value={usage.totalPatients} />
-          <StatCard icon={FileText} label="Total Invoices" value={billing.invoiceStats.total} />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="Total users" value={users.count} subtitle="Workspace access" icon={Users} tone="primary" />
+          <StatCard title="Active users" value={users.active} subtitle={`of ${users.count}`} icon={Users} tone="success" />
+          <StatCard title="Total patients" value={usage.totalPatients} subtitle="Clinical metadata" icon={TrendingUp} tone="info" />
+          <StatCard title="Total invoices" value={billing.invoiceStats.total} subtitle="Billing records" icon={FileText} tone="neutral" />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard icon={Calendar} label="Appointments" value={usage.totalAppointments} unit={`${usage.todayAppointments} today`} />
-          <StatCard icon={Building2} label="Departments" value={usage.departments} />
-          <StatCard icon={TrendingUp} label="Visits" value={usage.totalVisits} />
-          <StatCard icon={Clock} label="Activity 30d" value={usage.activity30d} />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="Appointments" value={usage.totalAppointments} subtitle={`${usage.todayAppointments} today`} icon={Calendar} tone="primary" />
+          <StatCard title="Departments" value={usage.departments} subtitle="Configured units" icon={Building2} tone="info" />
+          <StatCard title="Visits" value={usage.totalVisits} subtitle="Recorded activity" icon={TrendingUp} tone="success" />
+          <StatCard title="Activity 30d" value={usage.activity30d} subtitle="Audited events" icon={Clock} tone="neutral" />
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
@@ -1066,7 +1017,6 @@ export default function TenantDetailsPage() {
             </div>
           </div>
         )}
-      </div>
     </div>
   );
 }

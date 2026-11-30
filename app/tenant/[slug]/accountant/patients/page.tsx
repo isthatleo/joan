@@ -1,5 +1,8 @@
 "use client";
 
+import { PageHeader, SectionCard, KPICard } from "@/components/ui";
+
+
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
@@ -130,102 +133,67 @@ export default function ViewPatientsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">
-            Accountant Dashboard
-          </p>
-          <h1 className="text-3xl font-bold text-foreground mt-1">Patient Billing</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            View patient accounts and financial history.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => exportPatients("csv")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
-          >
-            <Download className="size-4" />
-            Export
-          </button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Financial Operations"
+        title="Patient Billing"
+        subtitle="View patient accounts and financial history."
+        actions={
+          <div className="flex gap-2">
+            <button
+              onClick={() => exportPatients("csv")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-all"
+            >
+              <Download className="size-4" />
+              Export
+            </button>
+          </div>
+        }
+      />
 
       {/* Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Total Patients</p>
-              <p className="text-2xl font-bold text-foreground">
-                {totalStats.totalPatients}
-              </p>
-            </div>
-            <div className="size-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-              <Users className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Total Patients"
+          value={<>{totalStats.totalPatients}</>}
+          icon={Users}
+          tone="info"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Active Patients</p>
-              <p className="text-2xl font-bold text-foreground">
-                {totalStats.activePatients}
-              </p>
-              <p className="text-xs text-green-600 mt-1">
-                {totalStats.totalPatients > 0
-                  ? Math.round(
-                      (totalStats.activePatients / totalStats.totalPatients) * 100
-                    )
-                  : 0}
-                % of total
-              </p>
-            </div>
-            <div className="size-12 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-              <CheckCircle className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Active Patients"
+          value={<>{totalStats.activePatients}</>}
+          subtitle={<>{totalStats.totalPatients > 0
+? Math.round(
+(totalStats.activePatients / totalStats.totalPatients) * 100
+)
+: 0}
+% of total</>}
+          icon={CheckCircle}
+          tone="success"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Outstanding Balance</p>
-              <p className="text-2xl font-bold text-foreground">
-                ${totalStats.totalOutstanding.toLocaleString("en-US", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </p>
-              <p className="text-xs text-red-600 mt-1">To be collected</p>
-            </div>
-            <div className="size-12 rounded-full bg-red-50 flex items-center justify-center text-red-600">
-              <AlertCircle className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Outstanding Balance"
+          value={<>${totalStats.totalOutstanding.toLocaleString("en-US", {
+minimumFractionDigits: 2,
+maximumFractionDigits: 2,
+})}</>}
+          subtitle={<>To be collected</>}
+          icon={AlertCircle}
+          tone="destructive"
+        />
 
-        <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground font-medium">Total Revenue</p>
-              <p className="text-2xl font-bold text-foreground">
-                ${totalStats.totalRevenue.toLocaleString("en-US", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </p>
-              <p className="text-xs text-green-600 mt-1">Collected</p>
-            </div>
-            <div className="size-12 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-              <TrendingUp className="size-6" />
-            </div>
-          </div>
-        </div>
+        <KPICard
+          title="Total Revenue"
+          value={<>${totalStats.totalRevenue.toLocaleString("en-US", {
+minimumFractionDigits: 2,
+maximumFractionDigits: 2,
+})}</>}
+          subtitle={<>Collected</>}
+          icon={TrendingUp}
+          tone="success"
+        />
       </div>
 
       {/* Filters and Search */}
@@ -277,7 +245,7 @@ export default function ViewPatientsPage() {
       </div>
 
       {/* Patients Table */}
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
+      <SectionCard flush title="Patients Table">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 border-b border-border">
@@ -442,7 +410,7 @@ export default function ViewPatientsPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }

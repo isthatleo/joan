@@ -7,8 +7,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { AlertTriangle, CheckCircle2, Download, Eye, FlaskConical, Loader2, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
-import { Topbar } from "@/components/Topbar";
 import { KPICard } from "@/components/KPICard";
+import { PageHeader, SectionCard, StatusPill } from "@/components/ui";
 
 type LabResultRow = {
   id: string;
@@ -51,28 +51,23 @@ type ResultsResponse = {
 const statuses = ["all", "pending_review", "accepted"];
 const flags = ["all", "normal", "high", "low", "critical", "abnormal"];
 
-function flagTone(flag: string) {
+function flagTone(flag: string): "destructive" | "warning" | "info" | "neutral" | "success" {
   switch (flag) {
     case "critical":
-      return "bg-rose-500/10 text-rose-700 dark:text-rose-300";
+      return "destructive";
     case "high":
-      return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
+      return "warning";
     case "low":
-      return "bg-blue-500/10 text-blue-700 dark:text-blue-300";
+      return "info";
     case "abnormal":
-      return "bg-yellow-500/10 text-yellow-700 dark:text-yellow-300";
+      return "neutral";
     default:
-      return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "success";
   }
 }
 
-function statusTone(status: string) {
-  switch (status) {
-    case "accepted":
-      return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
-    default:
-      return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
-  }
+function resultStatusTone(status: string): "success" | "warning" {
+  return status === "accepted" ? "success" : "warning";
 }
 
 export default function LabResultsPage() {
@@ -124,24 +119,22 @@ export default function LabResultsPage() {
   const stats = resultsQuery.data?.stats;
 
   return (
-    <div className="space-y-6">
-      <Topbar breadcrumbs={[{ label: "Dashboard", href: "/doctor" }, { label: "Lab Results" }]} />
-
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Lab Results</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Review published results, accept completed findings, and request follow-up testing.
-          </p>
-        </div>
-        <button
-          onClick={() => resultsQuery.refetch()}
-          className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground"
-        >
-          <RefreshCw className={`h-4 w-4 ${resultsQuery.isRefetching ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="CLINICAL / LABORATORY"
+        title="Lab Results"
+        subtitle="Review published results, accept completed findings, and request follow-up testing."
+        className="mb-0"
+        actions={
+          <button
+            onClick={() => resultsQuery.refetch()}
+            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted/40"
+          >
+            <RefreshCw className={`h-4 w-4 ${resultsQuery.isRefetching ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
         <KPICard title="Total Results" value={stats?.total ?? 0} subtitle="Doctor scoped" tone="info" icon={FlaskConical} />
@@ -152,17 +145,16 @@ export default function LabResultsPage() {
       </div>
 
       {resultsQuery.isError && (
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive-soft px-4 py-3 text-sm text-destructive-soft-foreground">
           {(resultsQuery.error as Error).message}
         </div>
       )}
 
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground">Result Worklist</h2>
-            <p className="text-sm text-muted-foreground">Filter and act on newly published lab results.</p>
-          </div>
+      <SectionCard
+        title="Result Worklist"
+        description="Filter and act on newly published lab results."
+        flush
+        actions={
           <div className="flex flex-col gap-2 sm:flex-row">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -196,108 +188,108 @@ export default function LabResultsPage() {
               ))}
             </select>
           </div>
-        </div>
-
-        <div className="overflow-hidden rounded-xl border border-border">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-border text-sm">
-              <thead className="bg-muted/40 text-left text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Patient</th>
-                  <th className="px-4 py-3 font-medium">Result</th>
-                  <th className="px-4 py-3 font-medium">Flag</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Performed</th>
-                  <th className="px-4 py-3 font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border bg-card">
-                {resultsQuery.isLoading ? (
+        }
+        >
+          <div className="overflow-hidden rounded-xl border border-border">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-border text-sm">
+                <thead className="bg-muted/40 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                   <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
-                      <Loader2 className="mx-auto h-5 w-5 animate-spin" />
-                    </td>
+                    <th className="px-4 py-3 font-medium">Patient</th>
+                    <th className="px-4 py-3 font-medium">Result</th>
+                    <th className="px-4 py-3 font-medium">Flag</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">Performed</th>
+                    <th className="px-4 py-3 font-medium">Actions</th>
                   </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center">
-                      <FlaskConical className="mx-auto h-8 w-8 text-muted-foreground" />
-                      <p className="mt-3 text-sm font-medium text-foreground">No lab results found.</p>
-                      <p className="mt-1 text-sm text-muted-foreground">Published results will appear here for review.</p>
-                    </td>
-                  </tr>
-                ) : (
-                  rows.map((result) => (
-                    <tr key={result.id}>
-                      <td className="px-4 py-3">
-                        <div className="space-y-1">
-                          <p className="font-medium text-foreground">{result.patientName}</p>
-                          <p className="text-xs text-muted-foreground">{result.globalPatientId || "No patient number"}</p>
-                          <p className="text-xs text-muted-foreground">{result.patientPhone || result.patientEmail || "No contact on file"}</p>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="space-y-1">
-                          <p className="font-medium text-foreground">{result.testName || "Unnamed test"}</p>
-                          <p className="text-xs text-muted-foreground">{result.testCode || "No code"} · {result.category || "General"}</p>
-                          <p className="text-xs text-muted-foreground">{result.summary}</p>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${flagTone(result.flag)}`}>
-                          {result.flag}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusTone(result.status)}`}>
-                          {result.status.replace("_", " ")}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-foreground">
-                        <div>
-                          <p>{result.performedAt ? format(new Date(result.performedAt), "MMM dd, yyyy") : "-"}</p>
-                          <p className="text-xs text-muted-foreground">{result.acceptedAt ? `Accepted ${format(new Date(result.acceptedAt), "MMM dd, h:mm a")}` : "Not yet accepted"}</p>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-2">
-                          <Link
-                            href={`/lab-results/${result.id}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground"
-                          >
-                            <Eye className="h-3 w-3" />
-                            View
-                          </Link>
-                          {result.fileUrl && (
-                            <a
-                              href={result.fileUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground"
-                            >
-                              <Download className="h-3 w-3" />
-                              PDF
-                            </a>
-                          )}
-                          {result.status !== "accepted" && (
-                            <button
-                              onClick={() => acceptResult.mutate(result.id)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground"
-                            >
-                              <CheckCircle2 className="h-3 w-3" />
-                              Accept
-                            </button>
-                          )}
-                        </div>
+                </thead>
+                <tbody className="divide-y divide-border bg-card">
+                  {resultsQuery.isLoading ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
+                        <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-12 text-center">
+                        <FlaskConical className="mx-auto h-8 w-8 text-muted-foreground" />
+                        <p className="mt-3 text-sm font-medium text-foreground">No lab results found.</p>
+                        <p className="mt-1 text-sm text-muted-foreground">Published results will appear here for review.</p>
+                      </td>
+                    </tr>
+                  ) : (
+                    rows.map((result) => (
+                      <tr key={result.id}>
+                        <td className="px-4 py-3">
+                          <div className="space-y-1">
+                            <p className="font-medium text-foreground">{result.patientName}</p>
+                            <p className="text-xs text-muted-foreground">{result.globalPatientId || "No patient number"}</p>
+                            <p className="text-xs text-muted-foreground">{result.patientPhone || result.patientEmail || "No contact on file"}</p>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="space-y-1">
+                            <p className="font-medium text-foreground">{result.testName || "Unnamed test"}</p>
+                            <p className="text-xs text-muted-foreground">{result.testCode || "No code"} · {result.category || "General"}</p>
+                            <p className="text-xs text-muted-foreground">{result.summary}</p>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusPill tone={flagTone(result.flag)} className="capitalize">
+                            {result.flag}
+                          </StatusPill>
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusPill tone={resultStatusTone(result.status)} className="capitalize">
+                            {result.status.replace("_", " ")}
+                          </StatusPill>
+                        </td>
+                        <td className="px-4 py-3 text-foreground">
+                          <div className="tabular-nums">
+                            <p>{result.performedAt ? format(new Date(result.performedAt), "MMM dd, yyyy") : "-"}</p>
+                            <p className="text-xs text-muted-foreground">{result.acceptedAt ? `Accepted ${format(new Date(result.acceptedAt), "MMM dd, h:mm a")}` : "Not yet accepted"}</p>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-2">
+                            <Link
+                              href={`/lab-results/${result.id}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/40"
+                            >
+                              <Eye className="h-3 w-3" />
+                              View
+                            </Link>
+                            {result.fileUrl && (
+                              <a
+                                href={result.fileUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/40"
+                              >
+                                <Download className="h-3 w-3" />
+                                PDF
+                              </a>
+                            )}
+                            {result.status !== "accepted" && (
+                              <button
+                                onClick={() => acceptResult.mutate(result.id)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                              >
+                                <CheckCircle2 className="h-3 w-3" />
+                                Accept
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      </section>
+        </SectionCard>
     </div>
   );
 }

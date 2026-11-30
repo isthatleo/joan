@@ -1,3 +1,6 @@
+import { CheckCircle2, Clock3, FileCheck2 } from "lucide-react";
+import { PageHeader, SectionCard, StatCard, StatusPill } from "@/components/ui";
+
 export default function InsuranceClaimsPage() {
   const claims = [
     { id: "CLM001", invoice: "INV-001", status: "Approved", amount: "$2,500", submittedDate: "2026-04-10" },
@@ -5,63 +8,59 @@ export default function InsuranceClaimsPage() {
     { id: "CLM003", invoice: "INV-003", status: "Rejected", amount: "$1,800", submittedDate: "2026-04-08" },
   ];
 
-  return (
-    <div>
-      <h1 className="text-3xl font-bold mb-6">Insurance Claims</h1>
+  const toneForStatus = (status: string): "success" | "warning" | "destructive" => {
+    if (status === "Approved") return "success";
+    if (status === "Pending") return "warning";
+    return "destructive";
+  };
 
-      <div className="grid grid-cols-3 gap-4 mb-6">
-        <Card title="Submitted" value="45" />
-        <Card title="Approved" value="38" />
-        <Card title="Pending" value="5" />
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="FINANCE / INSURANCE CLAIMS"
+        title="Insurance Claims"
+        subtitle="Claim submissions and reimbursement status"
+        className="mb-0"
+      />
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <StatCard title="Submitted" value="45" icon={FileCheck2} tone="info" />
+        <StatCard title="Approved" value="38" icon={CheckCircle2} tone="success" />
+        <StatCard title="Pending" value="5" icon={Clock3} tone="warning" />
       </div>
 
-      <div className="bg-white rounded-lg shadow overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-gray-100">
-            <tr>
-              <th className="p-4 text-left">Claim ID</th>
-              <th className="p-4 text-left">Invoice</th>
-              <th className="p-4 text-left">Amount</th>
-              <th className="p-4 text-left">Status</th>
-              <th className="p-4 text-left">Submitted</th>
-              <th className="p-4 text-left">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {claims.map((claim) => (
-              <tr key={claim.id} className="border-t hover:bg-gray-50">
-                <td className="p-4 font-semibold">{claim.id}</td>
-                <td className="p-4">{claim.invoice}</td>
-                <td className="p-4">{claim.amount}</td>
-                <td className="p-4">
-                  <span className={`px-3 py-1 rounded text-sm ${
-                    claim.status === "Approved"
-                      ? "bg-green-100 text-green-800"
-                      : claim.status === "Pending"
-                      ? "bg-yellow-100 text-yellow-800"
-                      : "bg-red-100 text-red-800"
-                  }`}>
-                    {claim.status}
-                  </span>
-                </td>
-                <td className="p-4">{claim.submittedDate}</td>
-                <td className="p-4">
-                  <button className="text-blue-600 hover:underline">Details</button>
-                </td>
+      <SectionCard title="Claims Register" description="Submitted claims and current decisions" flush>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-y border-border bg-muted/40">
+              <tr className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                <th className="px-5 py-3 text-left">Claim ID</th>
+                <th className="px-5 py-3 text-left">Invoice</th>
+                <th className="px-5 py-3 text-right">Amount</th>
+                <th className="px-5 py-3 text-left">Status</th>
+                <th className="px-5 py-3 text-left">Submitted</th>
+                <th className="px-5 py-3 text-right">Action</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-function Card({ title, value }: { title: string; value: string }) {
-  return (
-    <div className="bg-white rounded-lg shadow p-4">
-      <p className="text-gray-600">{title}</p>
-      <h2 className="text-2xl font-bold">{value}</h2>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {claims.map((claim) => (
+                <tr key={claim.id} className="transition-colors hover:bg-muted/30">
+                  <td className="px-5 py-3 font-medium text-foreground">{claim.id}</td>
+                  <td className="px-5 py-3 font-mono text-xs text-muted-foreground">{claim.invoice}</td>
+                  <td className="px-5 py-3 text-right font-medium tabular-nums text-foreground">{claim.amount}</td>
+                  <td className="px-5 py-3">
+                    <StatusPill tone={toneForStatus(claim.status)} withDot>{claim.status}</StatusPill>
+                  </td>
+                  <td className="px-5 py-3 tabular-nums text-muted-foreground">{claim.submittedDate}</td>
+                  <td className="px-5 py-3 text-right">
+                    <button className="text-sm font-medium text-primary hover:underline">Details</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </SectionCard>
     </div>
   );
 }
