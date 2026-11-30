@@ -98,7 +98,7 @@ Because the platform registry uses `drizzle-orm/neon-http`, these writes use ide
 
 ## Result: production smoke checks
 
-Production deployment in this verification round: `dpl_AUTyVs9NErRMfyo4dgvVrHDHQHdV`.
+Production deployment in this verification round: `FEU7DgHcjDx4j3NL2sAdQtb9sLat` (commit `46df71d`).
 
 - `https://joanhealth.tech/login` → 404
 - `https://joanhealth.tech/master` → 200
@@ -122,10 +122,19 @@ Authenticated `joan-e2e` checks:
 - Resend domain `joanhealth.tech` is verified; receiving is enabled with MX `@` → `receive-euw1.forge.rmta.net` priority `10`.
 - Resend webhook `606a0626-99be-4336-8011-3d714223355e` is enabled for `email.received` at `https://joanhealth.tech/api/resend/email-received`.
 - Resend lifecycle events, three templates, and three automations are live; the temporary setup API keys were deleted.
+- `RESEND_RECEIVING_WEBHOOK_SECRET` is configured in Vercel Production only.
 - The old Vercel Protection Bypass secret was revoked.
+
+## Result: live billing and inbound verification
+
+- Public contact send after deployment returned `201` with `emailDelivered: true`; Resend shows `Joan HealthCare <no-reply@joanhealth.tech>`.
+- A verified platform invoice send from the admin billing transition produced Resend message `01a229c3-89b8-796c-9175-430d8c0c1b7e`. Resend and the tenant email log both show `Joan HealthCare <billing@joanhealth.tech>`. The verification invoice and its notification/audit rows were removed afterwards.
+- The invoice automation template shows From `Joan HealthCare <billing@joanhealth.tech>` and Reply-To `billing@joanhealth.tech`; the three lifecycle automations are enabled with `0` runs, so advisory automation delivery has not yet been exercised.
+- A signed `email.received` event addressed to `billing@joanhealth.tech` was POSTed to `/api/resend/email-received` with the live webhook signing secret. The first request returned `{"ok":true}`; the identical second request returned `{"ok":true,"deduped":true}`.
+- The resulting audit row contained only metadata: email id, short hashes of sender/message id, recipient count, attachment counts, subject length, and received timestamp. No body, headers, attachments, credentials, or PHI were stored. The test audit row was removed after verification.
 
 ## Still requires account access
 
-- Post-deploy verification that `RESEND_RECEIVING_WEBHOOK_SECRET` is active in Vercel Production.
-- Live Resend log verification of the sender display name and invoice/provisioning templates after the new deployment.
 - Live Neon console verification of branch metadata; no `NEON_API_KEY` is available in the local shell.
+- A fresh provisioning run is needed before authoritative `tenant_modules` rows exist in production; the existing E2E tenant still uses registry metadata/defaults, and no reachable API path maps to the default-disabled `emergency` or `telemedicine` modules.
+- Live provisioning-report, onboarding-invoice, and subscription-invoice messages have not yet been triggered under this deployment; their templates and automation configuration were verified in Resend.
