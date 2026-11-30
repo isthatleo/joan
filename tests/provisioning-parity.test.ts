@@ -10,6 +10,8 @@ import { purgeNoticeStage } from "../lib/purge-notifications";
 import { moduleKeyForApiPath, requiredModuleForRoles } from "../lib/tenant-module-gate";
 import { isTenantModuleEnabled, normalizeTenantModules } from "../lib/tenant-modules";
 import { WORKFLOW_EVENTS } from "../lib/email/catalog";
+import { buildRichEmail } from "../lib/email/zyraos/templates";
+import { portalRootUrl } from "../lib/email/zyraos/context";
 
 test("provisioning webhook targets require HTTPS and honor the domain allowlist", () => {
   assert.equal(validateProvisioningWebhookUrl("http://example.test/hook"), null);
@@ -69,4 +71,41 @@ test("server module gate resolves API paths and role requirements", () => {
   assert.deepEqual(requiredModuleForRoles(["guardian", "hospital_admin"]), ["guardians"]);
   assert.ok(WORKFLOW_EVENTS.includes("tenant.purge.scheduled"));
   assert.ok(WORKFLOW_EVENTS.includes("tenant.purge.completed"));
+});
+
+test("portal roots are normalized before sign-in paths are appended", () => {
+  assert.equal(
+    portalRootUrl("https://north-star.joanhealth.tech/login"),
+    "https://north-star.joanhealth.tech",
+  );
+  assert.equal(
+    portalRootUrl("https://north-star.joanhealth.tech/"),
+    "https://north-star.joanhealth.tech",
+  );
+
+  const rich = buildRichEmail({
+    event: "tenant.provisioning.report",
+    recipientName: "Admin User",
+    tenantName: "North Star Hospital",
+    slug: "north-star",
+    data: {
+      workspaceName: "North Star Hospital",
+      workspaceSlug: "north-star",
+      portalUrl: "https://north-star.joanhealth.tech/login",
+      setupAmount: "1500.00",
+      setupInvoiceNumber: "SET-2041",
+      dueDate: "2026-12-14",
+      administratorName: "Admin User",
+      administratorEmail: "admin@north-star.test",
+      planName: "Regional Hospital",
+      departments: ["Emergency"],
+      enabledModules: ["patients"],
+    },
+  });
+
+  assert.ok(rich, "provisioning reports must use the rich renderer");
+  assert.ok(!rich.html.includes("/login/login"), "HTML must not duplicate the sign-in path");
+  assert.ok(!rich.text.includes("/login/login"), "plain text must not duplicate the sign-in path");
+  assert.match(rich.html, /https:\/\/north-star\.joanhealth\.tech\/login/);
+  assert.match(rich.text, /https:\/\/north-star\.joanhealth\.tech\/login/);
 });

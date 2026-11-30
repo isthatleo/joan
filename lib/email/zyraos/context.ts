@@ -22,6 +22,17 @@ function buildPortalUrl(slug: string, base: string): string {
   return `${root.protocol}//${slug}.${root.hostname}`;
 }
 
+/**
+ * Templates append the canonical sign-in path themselves. Callers may supply
+ * either a portal root or a full tenant login URL, so normalize both to the
+ * root to avoid generating links such as `/login/login`.
+ */
+export function portalRootUrl(value: unknown, fallback = ""): string {
+  const raw = String(value ?? "").trim();
+  if (!raw) return fallback;
+  return raw.replace(/\/+$/, "").replace(/\/login$/i, "");
+}
+
 /** Stable, non-sensitive message reference for support traceability. */
 export function messageReference(seed?: string): string {
   let hash = 2166136261;
@@ -118,7 +129,10 @@ export function resolveEmailContext(input: ResolveEmailContextInput): EmailConte
   const toneName: ToneName = spec.tone;
   const tone = TONE[toneName];
   const slug = String(input.tenant?.slug || "").trim().toLowerCase();
-  const providedPortal = String(input.portalUrl || input.tenant?.portalUrl || "").trim().replace(/\/+$/, "");
+  const providedPortal = portalRootUrl(
+    input.portalUrl || input.tenant?.portalUrl,
+    "",
+  ).replace(/\/+$/, "");
   const portal =
     providedPortal ||
     (slug ? buildPortalUrl(slug, base) : base);

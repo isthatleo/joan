@@ -257,6 +257,7 @@ type HandoffResult = {
   channel: "email" | "webhook";
   kind: string;
   ok: boolean;
+  skipped?: boolean;
   provider?: string | null;
   messageId?: string | null;
   error?: string;
@@ -269,11 +270,13 @@ function recordHandoffResult(
   result: unknown,
 ) {
   const value = result && typeof result === "object" ? (result as Record<string, any>) : {};
-  const ok = value.ok === true;
+  const skipped = value.skipped === true;
+  const ok = value.ok === true || skipped;
   results.push({
     channel,
     kind,
     ok,
+    ...(skipped ? { skipped: true } : {}),
     ...(typeof value.provider === "string" && value.provider ? { provider: value.provider } : {}),
     ...(typeof value.messageId === "string" && value.messageId ? { messageId: value.messageId } : {}),
     ...(!ok && typeof value.error === "string" && value.error
@@ -310,8 +313,9 @@ async function deliverProvisioningWebhook(input: {
       rawUrl = integrations.provisioningWebhookUrl.trim();
     }
   }
+  if (!rawUrl) return { ok: true, skipped: true };
   const url = validateProvisioningWebhookUrl(rawUrl, allowedDomains);
-  if (!url) return null;
+  if (!url) return { ok: false, error: "Webhook URL is not permitted" };
 
   const signingSecretRaw = await platformConfigValue("provisioningWebhookSigningSecret");
   const signingSecret =
@@ -886,7 +890,17 @@ export async function POST(request: NextRequest) {
       ...requestInfo,
       metadata: { delivery, ok: handoffOk, request: requestInfo },
     });
-    stage("handoff", "done", { ok: handoffOk, channels: delivery.length });
+    stage("handoff", "done", {
+      ok: handoffOk,
+      channels: delivery.length,
+      results: delivery.map(({ channel, kind, ok, skipped, error }) => ({
+        channel,
+        kind,
+        ok,
+        ...(skipped ? { skipped: true } : {}),
+        ...(error ? { error } : {}),
+      })),
+    });
 
     currentStage = "invoice";
     stage("invoice", "start");

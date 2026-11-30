@@ -29,6 +29,7 @@ import {
 } from "./components";
 import {
   emailBaseUrl,
+  portalRootUrl,
   resolveEmailContext,
   type EmailContext,
   type ResolveEmailContextInput,
@@ -293,7 +294,7 @@ function normalize(data: RichEmailData): Normalized {
     logoUrl: first(data.logoUrl, commercial.logoUrl),
     administratorName: first(data.administratorName, data.adminName),
     administratorEmail: first(data.administratorEmail, data.adminEmail),
-    portalUrl: first(data.portalUrl, data.tenantLoginUrl),
+    portalUrl: portalRootUrl(first(data.portalUrl, data.tenantLoginUrl)),
     planName: first(data.planName, sub.planName),
     goLiveAt: first(data.goLiveAt, data.generatedAt),
     enabledModules: asList(first(data.enabledModules, data.modules, commercial.modules)).map(moduleLabel),
