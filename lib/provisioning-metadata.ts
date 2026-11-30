@@ -282,7 +282,8 @@ export async function createCommercialChain(input: {
   const agreementNumber = reference("JAG");
   const contractNumber = reference("JCT");
   const snapshotKey = reference("JSN");
-  const signUrl = `${input.portalUrl.replace(/\/$/, "")}/billing/platform-invoices`;
+  const portalRoot = input.portalUrl.replace(/\/+$/, "").replace(/\/login$/i, "");
+  const signUrl = `${portalRoot}/billing/platform-invoices`;
   const currency = input.quote.setup.currency;
   const values = {
     setupAmount: input.quote.setup.amount,

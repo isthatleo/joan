@@ -694,7 +694,7 @@ export async function POST(request: NextRequest) {
       quote,
       adminName: data.adminFullName,
       adminEmail: data.adminEmail,
-      portalUrl: buildTenantUrl(slug),
+      portalUrl: buildTenantUrl(slug, "/"),
       requestedBy: access.user?.fullName || access.user?.email || undefined,
     });
     const { setupInvoice, subscriptionInvoice } = await createProvisioningInvoices({
@@ -720,7 +720,7 @@ export async function POST(request: NextRequest) {
       adminUserId,
       adminName: data.adminFullName,
       adminEmail: data.adminEmail,
-      portalUrl: buildTenantUrl(slug),
+      portalUrl: buildTenantUrl(slug, "/"),
       enabledModules: data.modules,
       departments: deptNames,
       agreementNumber: commercial.agreementNumber,
